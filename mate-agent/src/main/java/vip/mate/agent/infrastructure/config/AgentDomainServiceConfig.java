@@ -9,6 +9,7 @@ import vip.mate.agent.domain.service.MbtiPersonaCatalogService;
 import vip.mate.agent.domain.service.MemoryRetrievalDomainService;
 import vip.mate.agent.domain.service.PayloadOffloadDomainService;
 import vip.mate.agent.domain.service.SandboxCommandPolicyService;
+import vip.mate.agent.domain.service.SkillDistillationDomainService;
 import vip.mate.agent.domain.service.SloRollbackPolicyService;
 import vip.mate.agent.domain.service.ToolGovernanceDomainService;
 
@@ -58,5 +59,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public BridgeFederationDomainService bridgeFederationDomainService() {
         return new BridgeFederationDomainService();
+    }
+
+    @Bean
+    public SkillDistillationDomainService skillDistillationDomainService() {
+        return new SkillDistillationDomainService();
     }
 }

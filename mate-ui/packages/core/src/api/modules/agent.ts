@@ -786,6 +786,36 @@ export const agentApi = {
   deleteProject(id: string) {
     return client.delete<any, Result<void>>(`/agent/projects/${encodeURIComponent(id)}`)
   },
+
+  listDistillations(status?: DistillationStatus) {
+    return client.get<any, Result<SkillDistillationView[]>>('/agent/distillations', {
+      params: status ? { status } : undefined,
+    })
+  },
+  distillFromTask(taskId: string) {
+    return client.post<any, Result<SkillDistillationView>>(`/agent/distillations/from-task/${encodeURIComponent(taskId)}`)
+  },
+  promoteDistillation(id: string) {
+    return client.post<any, Result<SkillDistillationView>>(`/agent/distillations/${encodeURIComponent(id)}/promote`)
+  },
+  dismissDistillation(id: string) {
+    return client.post<any, Result<SkillDistillationView>>(`/agent/distillations/${encodeURIComponent(id)}/dismiss`)
+  },
+}
+
+export type DistillationStatus = 'CANDIDATE' | 'PROMOTED' | 'DISMISSED'
+
+export interface SkillDistillationView {
+  id: string
+  sourceTaskId: string
+  agentCode: string
+  status: DistillationStatus
+  proposedSkillCode: string
+  proposedTitle: string
+  extractedPattern: string
+  confidence: number
+  promotedSkillId?: string
+  promotedMemoryId?: string
 }
 
 export type ProjectStatus = 'ACTIVE' | 'ARCHIVED'

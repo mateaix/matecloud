@@ -31,9 +31,12 @@
               <el-progress :percentage="tokenPct(row)" :stroke-width="6" />
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="180" fixed="right">
+          <el-table-column label="操作" width="230" fixed="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="goChat(row.id)">进入工作台</el-button>
+              <el-button v-if="row.status === 'SUCCEEDED'" link type="success" @click="distillTask(row.id)">
+                提炼技能
+              </el-button>
               <el-button v-if="row.status === 'RUNNING' || row.status === 'WAITING_APPROVAL'" link type="danger" @click="cancel(row.id)">
                 取消
               </el-button>
@@ -441,6 +444,11 @@ async function toggleArchiveProject(id: string, archived: boolean) {
 async function deleteProject(id: string) {
   await agentApi.deleteProject(id)
   await loadProjects()
+}
+
+async function distillTask(taskId: string) {
+  const res = await agentApi.distillFromTask(taskId)
+  MateMessage.success(`已生成技能候选：${res.data.proposedTitle}`)
 }
 
 onMounted(() => Promise.all([loadTasks(), loadApprovals(), loadReleases(), loadSchedules(), loadProjects()]))

@@ -13,6 +13,7 @@ import vip.mate.agent.domain.model.aggregate.ConnectorInstanceAggregate;
 import vip.mate.agent.domain.model.aggregate.DeployReleaseAggregate;
 import vip.mate.agent.domain.model.aggregate.EdgeRunnerNodeAggregate;
 import vip.mate.agent.domain.model.aggregate.ScheduledAgentTaskAggregate;
+import vip.mate.agent.domain.model.aggregate.SkillDistillationAggregate;
 import vip.mate.agent.domain.model.aggregate.SkillPackageAggregate;
 import vip.mate.agent.domain.model.aggregate.SreIncidentAggregate;
 import vip.mate.agent.domain.model.aggregate.TenantQuotaAggregate;
@@ -36,6 +37,7 @@ import vip.mate.agent.infrastructure.dao.po.EdgeRunnerNodePO;
 import vip.mate.agent.infrastructure.dao.po.KnowledgeDocPO;
 import vip.mate.agent.infrastructure.dao.po.ProjectMemberPO;
 import vip.mate.agent.infrastructure.dao.po.ScheduledAgentTaskPO;
+import vip.mate.agent.infrastructure.dao.po.SkillDistillationPO;
 import vip.mate.agent.infrastructure.dao.po.SkillPackagePO;
 import vip.mate.agent.infrastructure.dao.po.SreIncidentPO;
 import vip.mate.agent.infrastructure.dao.po.TeamDelegationPO;
@@ -48,6 +50,7 @@ import vip.mate.agent.types.enums.BridgePeerStatus;
 import vip.mate.agent.types.enums.ConnectorAuthKind;
 import vip.mate.agent.types.enums.ConnectorMcpMode;
 import vip.mate.agent.types.enums.DelegationStatus;
+import vip.mate.agent.types.enums.DistillationStatus;
 import vip.mate.agent.types.enums.HandoffStatus;
 import vip.mate.agent.types.enums.HitlPolicy;
 import vip.mate.agent.types.enums.IncidentStatus;
@@ -163,6 +166,11 @@ public interface AgentInfraConvertor {
 
     ProjectMemberEntity toProjectMemberDomain(ProjectMemberPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    SkillDistillationPO toDistillationPO(SkillDistillationAggregate aggregate);
+
+    SkillDistillationAggregate toDistillationDomain(SkillDistillationPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -234,4 +242,7 @@ public interface AgentInfraConvertor {
 
     default String fromProjectRole(ProjectRole v) { return v == null ? null : v.name(); }
     default ProjectRole toProjectRole(String v) { return v == null ? null : ProjectRole.valueOf(v); }
+
+    default String fromDistillationStatus(DistillationStatus v) { return v == null ? null : v.name(); }
+    default DistillationStatus toDistillationStatus(String v) { return v == null ? null : DistillationStatus.valueOf(v); }
 }
