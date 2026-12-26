@@ -1628,7 +1628,7 @@ main                    # 主分支
 | 语言 | Java | 21 |
 | 框架 | Spring Boot | 4.0.5 |
 | 微服务 | Spring Cloud | 2025.1.1 |
-| RPC | Dubbo | 3.3.6 |
+| RPC | Dubbo | 3.3.8 |
 | 注册中心 | Nacos | — |
 | ORM | MyBatis Plus | 3.5.19 |
 | 认证 | Sa-Token | 1.46.0 |

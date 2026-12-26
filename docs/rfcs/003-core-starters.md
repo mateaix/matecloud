@@ -20,7 +20,7 @@
 ## Starter 1: mate-ds-starter
 
 2026-12-26 升级状态：MyBatis-Plus 使用官方 Boot 4 starter 3.5.19，
-动态数据源使用 Boot 4 starter 4.5.0。SqlSessionFactory、SqlSessionTemplate 与
+动态数据源使用 Boot 4 starter 4.6.0。SqlSessionFactory、SqlSessionTemplate 与
 mybatis-plus 属性绑定由官方自动配置负责；MateCloud 保留全限定 Mapper 名称、
 拦截器顺序、字段填充和 Flyway 策略。Druid 使用核心库并由 MateCloud 创建和绑定数据源。
 全局 type-aliases-package 已取消，避免单体模式同名 PO 冲突。

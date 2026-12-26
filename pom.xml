@@ -64,21 +64,21 @@
         <spring-boot.version>4.0.8</spring-boot.version>
         <spring-cloud.version>2025.1.2</spring-cloud.version>
         <spring-cloud-alibaba.version>2025.1.0.0</spring-cloud-alibaba.version>
-        <!-- Nacos client 单独升级:对齐 nacos-server 3.2.1(spring-cloud-alibaba BOM 默认 3.1.1)。
+        <!-- Nacos client 单独升级到 3.3.1(spring-cloud-alibaba BOM 默认 3.1.1)。
              BOM 仅管 nacos-client, 其 basic/auth/encryption 等兄弟件随它传递, 故只需 pin 这一个。 -->
-        <nacos-client.version>3.2.1</nacos-client.version>
+        <nacos-client.version>3.3.1</nacos-client.version>
 
         <!-- RPC -->
-        <dubbo.version>3.3.6</dubbo.version>
+        <dubbo.version>3.3.8</dubbo.version>
 
         <!-- ORM -->
         <mybatis-plus.version>3.5.19</mybatis-plus.version>
         <mybatis-plus-generator.version>${mybatis-plus.version}</mybatis-plus-generator.version>
-        <dynamic-datasource.version>4.5.0</dynamic-datasource.version>
+        <dynamic-datasource.version>4.6.0</dynamic-datasource.version>
 
         <!-- Database -->
         <mysql.version>8.3.0</mysql.version>
-        <druid.version>1.2.24</druid.version>
+        <druid.version>1.2.28</druid.version>
         <p6spy.version>3.9.1</p6spy.version>
 
         <!-- Security -->
@@ -147,7 +147,7 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <!-- nacos-client 单独升级到 3.2.1, 覆盖上面 spring-cloud-alibaba BOM 里的 3.1.1。
+            <!-- nacos-client 单独升级到 3.3.1, 覆盖上面 spring-cloud-alibaba BOM 里的 3.1.1。
                  直接声明的 managed 依赖优先级高于 imported BOM。 -->
             <dependency>
                 <groupId>com.alibaba.nacos</groupId>
