@@ -4,6 +4,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import vip.mate.agent.domain.model.aggregate.AgentMemoryAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
+import vip.mate.agent.domain.model.aggregate.AgentProjectAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentTaskAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentWorkspaceAggregate;
 import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
@@ -18,9 +19,11 @@ import vip.mate.agent.domain.model.aggregate.TenantQuotaAggregate;
 import vip.mate.agent.domain.model.entity.AgentSkillBindingEntity;
 import vip.mate.agent.domain.model.entity.AgentStepEntity;
 import vip.mate.agent.domain.model.entity.KnowledgeDocEntity;
+import vip.mate.agent.domain.model.entity.ProjectMemberEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
 import vip.mate.agent.infrastructure.dao.po.AgentMemoryPO;
 import vip.mate.agent.infrastructure.dao.po.AgentProfilePO;
+import vip.mate.agent.infrastructure.dao.po.AgentProjectPO;
 import vip.mate.agent.infrastructure.dao.po.AgentSkillBindingPO;
 import vip.mate.agent.infrastructure.dao.po.AgentStepPO;
 import vip.mate.agent.infrastructure.dao.po.AgentTaskPO;
@@ -31,6 +34,7 @@ import vip.mate.agent.infrastructure.dao.po.ConnectorInstancePO;
 import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
 import vip.mate.agent.infrastructure.dao.po.EdgeRunnerNodePO;
 import vip.mate.agent.infrastructure.dao.po.KnowledgeDocPO;
+import vip.mate.agent.infrastructure.dao.po.ProjectMemberPO;
 import vip.mate.agent.infrastructure.dao.po.ScheduledAgentTaskPO;
 import vip.mate.agent.infrastructure.dao.po.SkillPackagePO;
 import vip.mate.agent.infrastructure.dao.po.SreIncidentPO;
@@ -48,6 +52,9 @@ import vip.mate.agent.types.enums.HandoffStatus;
 import vip.mate.agent.types.enums.HitlPolicy;
 import vip.mate.agent.types.enums.IncidentStatus;
 import vip.mate.agent.types.enums.MemoryTier;
+import vip.mate.agent.types.enums.ProjectMemberType;
+import vip.mate.agent.types.enums.ProjectRole;
+import vip.mate.agent.types.enums.ProjectStatus;
 import vip.mate.agent.types.enums.ReleaseStatus;
 import vip.mate.agent.types.enums.ResourceShareScope;
 import vip.mate.agent.types.enums.RunnerStatus;
@@ -146,6 +153,16 @@ public interface AgentInfraConvertor {
 
     BridgePeerAggregate toBridgePeerDomain(BridgePeerPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    AgentProjectPO toProjectPO(AgentProjectAggregate aggregate);
+
+    AgentProjectAggregate toProjectDomain(AgentProjectPO po);
+
+    @Mapping(target = "deleted", ignore = true)
+    ProjectMemberPO toProjectMemberPO(ProjectMemberEntity entity);
+
+    ProjectMemberEntity toProjectMemberDomain(ProjectMemberPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -208,4 +225,13 @@ public interface AgentInfraConvertor {
 
     default String fromBridgePeerStatus(BridgePeerStatus v) { return v == null ? null : v.name(); }
     default BridgePeerStatus toBridgePeerStatus(String v) { return v == null ? null : BridgePeerStatus.valueOf(v); }
+
+    default String fromProjectStatus(ProjectStatus v) { return v == null ? null : v.name(); }
+    default ProjectStatus toProjectStatus(String v) { return v == null ? null : ProjectStatus.valueOf(v); }
+
+    default String fromProjectMemberType(ProjectMemberType v) { return v == null ? null : v.name(); }
+    default ProjectMemberType toProjectMemberType(String v) { return v == null ? null : ProjectMemberType.valueOf(v); }
+
+    default String fromProjectRole(ProjectRole v) { return v == null ? null : v.name(); }
+    default ProjectRole toProjectRole(String v) { return v == null ? null : ProjectRole.valueOf(v); }
 }

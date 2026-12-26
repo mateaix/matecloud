@@ -760,6 +760,57 @@ export const agentApi = {
       params: { federatedId },
     })
   },
+
+  listProjects() {
+    return client.get<any, Result<AgentProjectView[]>>('/agent/projects')
+  },
+  getProjectDetail(id: string) {
+    return client.get<any, Result<{ project: AgentProjectView; members: ProjectMemberView[] }>>(
+      `/agent/projects/${encodeURIComponent(id)}`,
+    )
+  },
+  createProject(body: { projectCode: string; name: string; description?: string; repoUrl?: string; defaultBranch?: string; defaultAgentCode?: string }) {
+    return client.post<any, Result<AgentProjectView>>('/agent/projects', body)
+  },
+  archiveProject(id: string, archived: boolean) {
+    return client.put<any, Result<AgentProjectView>>(`/agent/projects/${encodeURIComponent(id)}/archive`, null, {
+      params: { archived },
+    })
+  },
+  addProjectMember(projectId: string, body: { memberType: ProjectMemberType; memberRef: string; role: ProjectRole }) {
+    return client.post<any, Result<ProjectMemberView>>(`/agent/projects/${encodeURIComponent(projectId)}/members`, body)
+  },
+  removeProjectMember(projectId: string, memberId: string) {
+    return client.delete<any, Result<void>>(`/agent/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(memberId)}`)
+  },
+  deleteProject(id: string) {
+    return client.delete<any, Result<void>>(`/agent/projects/${encodeURIComponent(id)}`)
+  },
+}
+
+export type ProjectStatus = 'ACTIVE' | 'ARCHIVED'
+export type ProjectMemberType = 'USER' | 'AGENT'
+export type ProjectRole = 'OWNER' | 'MAINTAINER' | 'VIEWER'
+
+export interface AgentProjectView {
+  id: string
+  tenantId: string
+  projectCode: string
+  name: string
+  description?: string
+  repoUrl?: string
+  defaultBranch: string
+  defaultAgentCode: string
+  status: ProjectStatus
+  ownerId?: string
+}
+
+export interface ProjectMemberView {
+  id: string
+  projectId: string
+  memberType: ProjectMemberType
+  memberRef: string
+  role: ProjectRole
 }
 
 export type BridgePeerStatus = 'PENDING' | 'PAIRED' | 'CONNECTED' | 'DISCONNECTED' | 'FAILED'

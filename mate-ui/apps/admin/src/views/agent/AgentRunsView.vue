@@ -149,6 +149,38 @@
           </el-table-column>
         </el-table>
       </el-tab-pane>
+
+      <el-tab-pane label="项目空间" name="projects">
+        <div class="toolbar">
+          <el-input v-model="projForm.projectCode" placeholder="项目编码（如 proj-order）" style="width: 170px" />
+          <el-input v-model="projForm.name" placeholder="项目名称" style="width: 160px" />
+          <el-input v-model="projForm.repoUrl" placeholder="仓库地址（可选）" style="width: 240px" />
+          <el-button type="primary" @click="handleCreateProject">新建项目空间</el-button>
+          <el-button @click="loadProjects">刷新</el-button>
+        </div>
+        <el-table :data="projects" stripe>
+          <el-table-column prop="projectCode" label="项目编码" width="160" />
+          <el-table-column prop="name" label="名称" width="180" />
+          <el-table-column prop="defaultAgentCode" label="默认团队/专家" width="160" />
+          <el-table-column prop="defaultBranch" label="默认分支" width="100" />
+          <el-table-column prop="status" label="状态" width="110">
+            <template #default="{ row }">
+              <MateBadge :type="row.status === 'ACTIVE' ? 'success' : 'info'">{{ row.status }}</MateBadge>
+            </template>
+          </el-table-column>
+          <el-table-column prop="repoUrl" label="仓库" min-width="200" show-overflow-tooltip />
+          <el-table-column label="操作" width="180" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="warning" @click="toggleArchiveProject(row.id, row.status === 'ACTIVE')">
+                {{ row.status === 'ACTIVE' ? '归档' : '启用' }}
+              </el-button>
+              <el-button v-if="row.status === 'ARCHIVED'" link type="danger" @click="deleteProject(row.id)">
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
     </el-tabs>
 
     <MateDrawer v-model="schedDrawerVisible" title="新建定时任务" size="460px">
@@ -187,6 +219,7 @@ import { useRouter } from 'vue-router'
 import { MateBadge, MateDrawer, MateMessage, MatePageCard, type BadgeType } from '@matecloud/ui'
 import {
   agentApi,
+  type AgentProjectView,
   type AgentTaskView,
   type ApprovalGateView,
   type DeployReleaseView,
@@ -202,7 +235,9 @@ import HitlApprovalCard from './components/HitlApprovalCard.vue'
 defineOptions({ name: 'AgentRunsView' })
 
 const router = useRouter()
-const tab = ref<'tasks' | 'approvals' | 'releases' | 'schedules'>('tasks')
+const tab = ref<'tasks' | 'approvals' | 'releases' | 'schedules' | 'projects'>('tasks')
+const projects = ref<AgentProjectView[]>([])
+const projForm = reactive({ projectCode: '', name: '', repoUrl: '' })
 const statusFilter = ref<TaskStatus | undefined>(undefined)
 const tasks = ref<AgentTaskView[]>([])
 const approvals = ref<ApprovalGateView[]>([])
@@ -385,7 +420,30 @@ async function deleteSchedule(id: string) {
   await loadSchedules()
 }
 
-onMounted(() => Promise.all([loadTasks(), loadApprovals(), loadReleases(), loadSchedules()]))
+async function loadProjects() {
+  const res = await agentApi.listProjects()
+  projects.value = res.data || []
+}
+
+async function handleCreateProject() {
+  if (!projForm.projectCode.trim() || !projForm.name.trim()) return
+  await agentApi.createProject({ ...projForm })
+  MateMessage.success('项目空间已创建')
+  Object.assign(projForm, { projectCode: '', name: '', repoUrl: '' })
+  await loadProjects()
+}
+
+async function toggleArchiveProject(id: string, archived: boolean) {
+  await agentApi.archiveProject(id, archived)
+  await loadProjects()
+}
+
+async function deleteProject(id: string) {
+  await agentApi.deleteProject(id)
+  await loadProjects()
+}
+
+onMounted(() => Promise.all([loadTasks(), loadApprovals(), loadReleases(), loadSchedules(), loadProjects()]))
 </script>
 
 <style scoped>
