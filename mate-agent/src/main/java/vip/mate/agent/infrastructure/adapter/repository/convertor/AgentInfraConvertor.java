@@ -16,6 +16,7 @@ import vip.mate.agent.domain.model.aggregate.ConnectorInstanceAggregate;
 import vip.mate.agent.domain.model.aggregate.ConsoleThemeAggregate;
 import vip.mate.agent.domain.model.aggregate.DeployReleaseAggregate;
 import vip.mate.agent.domain.model.aggregate.EdgeRunnerNodeAggregate;
+import vip.mate.agent.domain.model.aggregate.ManagedAgentPoolAggregate;
 import vip.mate.agent.domain.model.aggregate.RemoteDeviceAggregate;
 import vip.mate.agent.domain.model.aggregate.ScheduledAgentTaskAggregate;
 import vip.mate.agent.domain.model.aggregate.SkillDistillationAggregate;
@@ -47,6 +48,7 @@ import vip.mate.agent.infrastructure.dao.po.ConsoleThemePO;
 import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
 import vip.mate.agent.infrastructure.dao.po.EdgeRunnerNodePO;
 import vip.mate.agent.infrastructure.dao.po.KnowledgeDocPO;
+import vip.mate.agent.infrastructure.dao.po.ManagedAgentPoolPO;
 import vip.mate.agent.infrastructure.dao.po.ProjectMemberPO;
 import vip.mate.agent.infrastructure.dao.po.RemoteDevicePO;
 import vip.mate.agent.infrastructure.dao.po.ScheduledAgentTaskPO;
@@ -71,10 +73,12 @@ import vip.mate.agent.types.enums.DevicePlatform;
 import vip.mate.agent.types.enums.DeviceStatus;
 import vip.mate.agent.types.enums.DistillationStatus;
 import vip.mate.agent.types.enums.HandoffStatus;
+import vip.mate.agent.types.enums.HealthStatus;
 import vip.mate.agent.types.enums.HitlPolicy;
 import vip.mate.agent.types.enums.IncidentStatus;
 import vip.mate.agent.types.enums.MemoryTier;
 import vip.mate.agent.types.enums.PluginStatus;
+import vip.mate.agent.types.enums.PoolStatus;
 import vip.mate.agent.types.enums.ProjectMemberType;
 import vip.mate.agent.types.enums.ProjectRole;
 import vip.mate.agent.types.enums.ProjectStatus;
@@ -228,6 +232,11 @@ public interface AgentInfraConvertor {
 
     AcpInboundSessionAggregate toAcpSessionDomain(AcpInboundSessionPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    ManagedAgentPoolPO toPoolPO(ManagedAgentPoolAggregate aggregate);
+
+    ManagedAgentPoolAggregate toPoolDomain(ManagedAgentPoolPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -326,4 +335,10 @@ public interface AgentInfraConvertor {
 
     default String fromAcpSessionStatus(AcpSessionStatus v) { return v == null ? null : v.name(); }
     default AcpSessionStatus toAcpSessionStatus(String v) { return v == null ? null : AcpSessionStatus.valueOf(v); }
+
+    default String fromPoolStatus(PoolStatus v) { return v == null ? null : v.name(); }
+    default PoolStatus toPoolStatus(String v) { return v == null ? null : PoolStatus.valueOf(v); }
+
+    default String fromHealthStatus(HealthStatus v) { return v == null ? null : v.name(); }
+    default HealthStatus toHealthStatus(String v) { return v == null ? null : HealthStatus.valueOf(v); }
 }

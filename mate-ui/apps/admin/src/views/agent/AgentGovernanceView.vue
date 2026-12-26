@@ -254,6 +254,42 @@
           </el-table-column>
         </el-table>
       </el-tab-pane>
+
+      <!-- Tab 6: Managed Pools, Themes & Inbound ACP -->
+      <el-tab-pane label="托管与协议" name="runtime">
+        <el-divider content-position="left">托管智能体实例池（自动伸缩）</el-divider>
+        <el-table :data="pools" stripe>
+          <el-table-column prop="poolCode" label="池编码" width="170" />
+          <el-table-column prop="agentCode" label="专家编码" width="140" />
+          <el-table-column label="副本 (当前/最小-最大)" width="170">
+            <template #default="{ row }">{{ row.currentReplicas }} / {{ row.minReplicas }}-{{ row.maxReplicas }}</template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态" width="110">
+            <template #default="{ row }"><MateBadge :type="row.status === 'RUNNING' ? 'success' : 'warning'">{{ row.status }}</MateBadge></template>
+          </el-table-column>
+          <el-table-column prop="healthStatus" label="健康度" width="110" />
+          <el-table-column label="操作" width="140" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="warning" @click="togglePool(row)">{{ row.status === 'RUNNING' ? '暂停' : '恢复' }}</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <el-divider content-position="left">控制台主题（严格清单校验）</el-divider>
+        <div class="toolbar">
+          <el-tag v-for="t in themes" :key="t.id" :type="t.active === 1 ? 'success' : 'info'" style="cursor: pointer" @click="switchTheme(t.id)">
+            {{ t.name }} ({{ t.mode }}){{ t.active === 1 ? ' · 当前' : '' }}
+          </el-tag>
+        </div>
+
+        <el-divider content-position="left">入站 ACP JSON-RPC 2.0 会话</el-divider>
+        <el-table :data="acpSessions" stripe>
+          <el-table-column prop="clientName" label="客户端" width="160" />
+          <el-table-column prop="agentCode" label="目标专家" width="160" />
+          <el-table-column prop="protocolVersion" label="协议版本" width="110" />
+          <el-table-column prop="status" label="状态" width="120" />
+        </el-table>
+      </el-tab-pane>
     </el-tabs>
 
     <MateDrawer v-model="memDrawerVisible" title="新增长期记忆" size="460px">
@@ -305,14 +341,17 @@ import { useRouter } from 'vue-router'
 import { MateBadge, MateDrawer, MateMessage, MatePageCard, type BadgeType } from '@matecloud/ui'
 import {
   agentApi,
+  type AcpInboundSessionView,
   type AgentMemoryView,
   type BridgeDispatchResult,
   type BridgePeerView,
+  type ConsoleThemeView,
   type DevicePlatform,
   type EdgeRunnerNodeView,
   type IncidentStatus,
   type KnowledgeDocView,
   type KnowledgeSearchHit,
+  type ManagedAgentPoolView,
   type MemoryRecallHit,
   type MemoryTier,
   type RemoteDeviceView,
@@ -323,7 +362,10 @@ import {
 defineOptions({ name: 'AgentGovernanceView' })
 
 const router = useRouter()
-const tab = ref<'incidents' | 'bridge' | 'knowledge' | 'quota' | 'memory'>('incidents')
+const tab = ref<'incidents' | 'bridge' | 'knowledge' | 'quota' | 'memory' | 'runtime'>('incidents')
+const pools = ref<ManagedAgentPoolView[]>([])
+const themes = ref<ConsoleThemeView[]>([])
+const acpSessions = ref<AcpInboundSessionView[]>([])
 const memories = ref<AgentMemoryView[]>([])
 const memHits = ref<MemoryRecallHit[]>([])
 const memQuery = ref('')
@@ -549,7 +591,30 @@ async function handleExportMem() {
   MateMessage.success(`已导出 ${res.data.count} 条可迁移记忆`)
 }
 
-onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadPeers(), loadDevices(), loadDocs(), loadQuotaAndAudit(), loadMemories()]))
+async function loadRuntime() {
+  const [pRes, tRes, aRes] = await Promise.all([
+    agentApi.listPools().catch(() => ({ data: [] as ManagedAgentPoolView[] })),
+    agentApi.listThemes().catch(() => ({ data: [] as ConsoleThemeView[] })),
+    agentApi.listAcpSessions().catch(() => ({ data: [] as AcpInboundSessionView[] })),
+  ])
+  pools.value = pRes.data || []
+  themes.value = tRes.data || []
+  acpSessions.value = aRes.data || []
+}
+
+async function togglePool(row: ManagedAgentPoolView) {
+  if (row.status === 'RUNNING') await agentApi.pausePool(row.id)
+  else await agentApi.resumePool(row.id)
+  await loadRuntime()
+}
+
+async function switchTheme(id: string) {
+  await agentApi.activateTheme(id)
+  MateMessage.success('主题已切换（通过严格校验）')
+  await loadRuntime()
+}
+
+onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadPeers(), loadDevices(), loadDocs(), loadQuotaAndAudit(), loadMemories(), loadRuntime()]))
 </script>
 
 <style scoped>

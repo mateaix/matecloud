@@ -3,6 +3,7 @@ package vip.mate.agent.infrastructure.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import vip.mate.agent.domain.service.AcpProtocolDomainService;
+import vip.mate.agent.domain.service.AutoScalingPolicyDomainService;
 import vip.mate.agent.domain.service.BridgeFederationDomainService;
 import vip.mate.agent.domain.service.BrowserScriptExportDomainService;
 import vip.mate.agent.domain.service.CronScheduleDomainService;
@@ -94,5 +95,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public AcpProtocolDomainService acpProtocolDomainService() {
         return new AcpProtocolDomainService();
+    }
+
+    @Bean
+    public AutoScalingPolicyDomainService autoScalingPolicyDomainService() {
+        return new AutoScalingPolicyDomainService();
     }
 }

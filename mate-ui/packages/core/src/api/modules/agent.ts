@@ -882,6 +882,31 @@ export const agentApi = {
   listAcpSessions() {
     return client.get<any, Result<AcpInboundSessionView[]>>('/agent/acp/sessions')
   },
+
+  listPools() {
+    return client.get<any, Result<ManagedAgentPoolView[]>>('/agent/pools')
+  },
+  pausePool(id: string) {
+    return client.put<any, Result<ManagedAgentPoolView>>(`/agent/pools/${encodeURIComponent(id)}/pause`)
+  },
+  resumePool(id: string) {
+    return client.put<any, Result<ManagedAgentPoolView>>(`/agent/pools/${encodeURIComponent(id)}/resume`)
+  },
+}
+
+export type PoolStatus = 'RUNNING' | 'PAUSED' | 'DRAINING'
+export type HealthStatus = 'HEALTHY' | 'DEGRADED' | 'UNHEALTHY'
+
+export interface ManagedAgentPoolView {
+  id: string
+  poolCode: string
+  agentCode: string
+  minReplicas: number
+  maxReplicas: number
+  currentReplicas: number
+  targetQueueDepth: number
+  status: PoolStatus
+  healthStatus: HealthStatus
 }
 
 export type AcpSessionStatus = 'INITIALIZED' | 'ACTIVE' | 'CLOSED'
