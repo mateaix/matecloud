@@ -909,6 +909,24 @@ export const agentApi = {
       params: taskId ? { taskId } : undefined,
     })
   },
+
+  executeControlPlane(utterance: string, confirmed: boolean) {
+    return client.post<any, Result<ControlPlaneOpView>>('/agent/control-plane/execute', { utterance, confirmed })
+  },
+  listControlPlaneHistory(limit = 20) {
+    return client.get<any, Result<ControlPlaneOpView[]>>('/agent/control-plane/history', { params: { limit } })
+  },
+}
+
+export type ControlOpStatus = 'EXECUTED' | 'PENDING_APPROVAL' | 'REJECTED'
+
+export interface ControlPlaneOpView {
+  id: string
+  utterance: string
+  intentAction: string
+  riskLevel: string
+  status: ControlOpStatus
+  resultSummary: string
 }
 
 export type AttachmentStatus = 'READY' | 'QUARANTINED' | 'DELETED'

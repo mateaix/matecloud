@@ -7,6 +7,7 @@ import vip.mate.agent.domain.service.AttachmentPolicyDomainService;
 import vip.mate.agent.domain.service.AutoScalingPolicyDomainService;
 import vip.mate.agent.domain.service.BridgeFederationDomainService;
 import vip.mate.agent.domain.service.BrowserScriptExportDomainService;
+import vip.mate.agent.domain.service.ControlPlaneIntentDomainService;
 import vip.mate.agent.domain.service.CronScheduleDomainService;
 import vip.mate.agent.domain.service.ImRoutingDomainService;
 import vip.mate.agent.domain.service.KnowledgeSearchDomainService;
@@ -118,5 +119,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public AttachmentPolicyDomainService attachmentPolicyDomainService() {
         return new AttachmentPolicyDomainService();
+    }
+
+    @Bean
+    public ControlPlaneIntentDomainService controlPlaneIntentDomainService() {
+        return new ControlPlaneIntentDomainService();
     }
 }

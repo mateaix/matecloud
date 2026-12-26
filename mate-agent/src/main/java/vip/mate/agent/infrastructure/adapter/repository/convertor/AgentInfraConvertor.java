@@ -15,6 +15,7 @@ import vip.mate.agent.domain.model.aggregate.BridgePeerAggregate;
 import vip.mate.agent.domain.model.aggregate.BrowserSessionAggregate;
 import vip.mate.agent.domain.model.aggregate.ConnectorInstanceAggregate;
 import vip.mate.agent.domain.model.aggregate.ConsoleThemeAggregate;
+import vip.mate.agent.domain.model.aggregate.ControlPlaneOpAggregate;
 import vip.mate.agent.domain.model.aggregate.DeployReleaseAggregate;
 import vip.mate.agent.domain.model.aggregate.EdgeRunnerNodeAggregate;
 import vip.mate.agent.domain.model.aggregate.ImInboundMessageAggregate;
@@ -49,6 +50,7 @@ import vip.mate.agent.infrastructure.dao.po.BrowserActionPO;
 import vip.mate.agent.infrastructure.dao.po.BrowserSessionPO;
 import vip.mate.agent.infrastructure.dao.po.ConnectorInstancePO;
 import vip.mate.agent.infrastructure.dao.po.ConsoleThemePO;
+import vip.mate.agent.infrastructure.dao.po.ControlPlaneOpPO;
 import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
 import vip.mate.agent.infrastructure.dao.po.EdgeRunnerNodePO;
 import vip.mate.agent.infrastructure.dao.po.ImInboundMessagePO;
@@ -75,6 +77,7 @@ import vip.mate.agent.types.enums.BrowserActionType;
 import vip.mate.agent.types.enums.BrowserSessionStatus;
 import vip.mate.agent.types.enums.ConnectorAuthKind;
 import vip.mate.agent.types.enums.ConnectorMcpMode;
+import vip.mate.agent.types.enums.ControlOpStatus;
 import vip.mate.agent.types.enums.DelegationStatus;
 import vip.mate.agent.types.enums.DevicePlatform;
 import vip.mate.agent.types.enums.DeviceStatus;
@@ -261,6 +264,11 @@ public interface AgentInfraConvertor {
 
     AgentAttachmentAggregate toAttachmentDomain(AgentAttachmentPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    ControlPlaneOpPO toControlOpPO(ControlPlaneOpAggregate aggregate);
+
+    ControlPlaneOpAggregate toControlOpDomain(ControlPlaneOpPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -374,4 +382,7 @@ public interface AgentInfraConvertor {
 
     default String fromAttachmentStatus(AttachmentStatus v) { return v == null ? null : v.name(); }
     default AttachmentStatus toAttachmentStatus(String v) { return v == null ? null : AttachmentStatus.valueOf(v); }
+
+    default String fromControlOpStatus(ControlOpStatus v) { return v == null ? null : v.name(); }
+    default ControlOpStatus toControlOpStatus(String v) { return v == null ? null : ControlOpStatus.valueOf(v); }
 }

@@ -189,6 +189,8 @@ export type {
   UsageCostReport,
   AttachmentStatus,
   AgentAttachmentView,
+  ControlOpStatus,
+  ControlPlaneOpView,
 } from './api/modules/agent'
 export type { TenantInfo, TenantPackageInfo, TenantCommand } from './api/modules/tenant'
 export { aiApi } from './api/modules/ai'
