@@ -39,7 +39,7 @@ public class OperationLogCommandService {
     @Transactional(rollbackFor = Exception.class)
     public void batchDelete(List<String> ids) {
         if (ids != null && !ids.isEmpty()) {
-            operationLogDao.deleteBatchIds(ids);
+            operationLogDao.deleteByIds(ids);
         }
     }
 }

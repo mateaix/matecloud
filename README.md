@@ -116,7 +116,7 @@ pnpm dev                       # → http://localhost:3000
 | Spring Cloud Alibaba | 2025.1.0.0 |
 | Spring AI | 2.0.1 |
 | Dubbo | 3.3.6 |
-| MyBatis Plus | 3.5.16 |
+| MyBatis Plus | 3.5.19 |
 | Sa-Token | 1.45.0 |
 | Redisson | 4.5.0 |
 | Vue | 3.5 |

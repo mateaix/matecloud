@@ -72,7 +72,7 @@
         <dubbo.version>3.3.6</dubbo.version>
 
         <!-- ORM -->
-        <mybatis-plus.version>3.5.17</mybatis-plus.version>
+        <mybatis-plus.version>3.5.19</mybatis-plus.version>
         <mybatis-plus-generator.version>${mybatis-plus.version}</mybatis-plus-generator.version>
         <dynamic-datasource.version>4.5.0</dynamic-datasource.version>
 

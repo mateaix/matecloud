@@ -1630,7 +1630,7 @@ main                    # 主分支
 | 微服务 | Spring Cloud | 2025.1.1 |
 | RPC | Dubbo | 3.3.6 |
 | 注册中心 | Nacos | — |
-| ORM | MyBatis Plus | 3.5.16 |
+| ORM | MyBatis Plus | 3.5.19 |
 | 认证 | Sa-Token | 1.45.0 |
 | 缓存 | Redisson | 4.5.0 |
 | 序列化 | FastJSON2 | 2.0.53 |
