@@ -26,6 +26,7 @@ public class AgentApprovalController {
     private final IAgentTaskQueryService taskQueryService;
 
     public record ApprovalDecisionRequest(String comment, boolean sessionWide) {}
+    public record ImCallbackRequest(String approvalId, String action, String token, String comment) {}
 
     @GetMapping
     @SaCheckPermission("agent:task:list")
@@ -50,6 +51,18 @@ public class AgentApprovalController {
                                @RequestBody(required = false) ApprovalDecisionRequest req) {
         String comment = req == null ? null : req.comment();
         approvalCommandService.reject(id, comment);
+        return Result.ok();
+    }
+
+    /**
+     * External IM approval callback (Feishu / WeCom / DingTalk).
+     * Authenticated strictly by short-lived HMAC-SHA256 callback token rather than Sa-Token session.
+     */
+    @PostMapping("/im-callback/{provider}")
+    public Result<Void> imCallback(@PathVariable String provider,
+                                   @RequestBody ImCallbackRequest req) {
+        approvalCommandService.decideFromImCallback(
+                req.approvalId(), req.action(), provider, req.token(), req.comment());
         return Result.ok();
     }
 }

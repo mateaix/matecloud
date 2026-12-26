@@ -42,6 +42,18 @@ mate:
       opencode:
         enabled: ${MATE_AGENT_ACP_OPENCODE_ENABLED:false}
         binary: ${MATE_AGENT_ACP_OPENCODE_BIN:opencode}
+    prometheus:
+      base-url: ${MATE_AGENT_PROMETHEUS_URL:}
+    im:
+      callback-base-url: ${MATE_AGENT_IM_CALLBACK_BASE_URL:}
+      feishu:
+        webhook-url: ${MATE_AGENT_IM_FEISHU_WEBHOOK:}
+        secret: ${MATE_AGENT_IM_FEISHU_SECRET:}
+      wecom:
+        webhook-url: ${MATE_AGENT_IM_WECOM_WEBHOOK:}
+      dingtalk:
+        webhook-url: ${MATE_AGENT_IM_DINGTALK_WEBHOOK:}
+        secret: ${MATE_AGENT_IM_DINGTALK_SECRET:}
 
 server:
   port: 9070

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vip.mate.agent.domain.adapter.port.AgentEventPublisherPort;
 import vip.mate.agent.domain.adapter.port.AgentLlmPort;
+import vip.mate.agent.domain.adapter.port.ImApprovalNotifierPort;
 import vip.mate.agent.domain.adapter.port.PlatformToolPort;
 import vip.mate.agent.domain.adapter.repository.IAgentProfileRepository;
 import vip.mate.agent.domain.adapter.repository.IAgentStepRepository;
@@ -19,12 +20,14 @@ import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
 import vip.mate.agent.domain.model.entity.AgentStepEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
 import vip.mate.agent.domain.model.valobj.AgentStreamEvent;
+import vip.mate.agent.domain.model.valobj.ImApprovalNotification;
 import vip.mate.agent.domain.model.valobj.OffloadedPayload;
 import vip.mate.agent.domain.model.valobj.ToolDescriptor;
 import vip.mate.agent.domain.model.valobj.ToolExecutionResult;
 import vip.mate.agent.domain.service.PayloadOffloadDomainService;
 import vip.mate.agent.domain.service.ToolGovernanceDomainService;
 import vip.mate.agent.infrastructure.support.AgentAuthContext;
+import vip.mate.agent.infrastructure.support.ImCallbackTokenSigner;
 import vip.mate.agent.types.enums.AcpBackendType;
 import vip.mate.agent.types.enums.AgentRoleType;
 import vip.mate.agent.types.enums.ApprovalStatus;
@@ -62,6 +65,8 @@ public class AgentTaskCommandService {
     private final PayloadOffloadDomainService offloadService;
     private final ToolGovernanceDomainService governanceService;
     private final TeamOrchestrationService teamOrchestrationService;
+    private final ImApprovalNotifierPort imNotifierPort;
+    private final ImCallbackTokenSigner callbackTokenSigner;
     private final ObjectMapper objectMapper;
 
     public record CreateTaskCommand(
@@ -142,33 +147,48 @@ public class AgentTaskCommandService {
         appendStep(task, AgentAuthContext.currentUserId(),
                 AgentAuthContext.currentUserName() == null ? "User" : AgentAuthContext.currentUserName(),
                 StepKind.MESSAGE, null, null, null, message.trim(), null, "SUCCEEDED", 0L, 30);
-        // Trigger governed L2 approval demo when message explicitly mentions gray/灰度/切流.
+        // Trigger governed L2 approval demo when message explicitly mentions gray/限流/超时.
         String lower = message.toLowerCase();
         boolean grayTrigger = lower.contains("灰度") || lower.contains("gray") || lower.contains("切流");
+        boolean rateLimitTrigger = lower.contains("限流") || lower.contains("ratelimit");
+        boolean timeoutTrigger = lower.contains("超时") || lower.contains("timeout");
+        boolean governedTrigger = grayTrigger || rateLimitTrigger || timeoutTrigger;
         boolean waitingApproval = task.getStatus() == TaskStatus.WAITING_APPROVAL;
         if (waitingApproval) {
             boolean hasPendingApproval = approvalRepository.findByTaskId(task.getId()).stream()
                     .anyMatch(g -> g.getStatus() == ApprovalStatus.PENDING);
-            if (hasPendingApproval || !grayTrigger) {
+            if (hasPendingApproval || !governedTrigger) {
                 publishTaskEvent(task, "message.queued", profile.getId(), profile.getName(),
                         Map.of("content", hasPendingApproval
                                 ? "当前任务存在待处理审批门禁，消息已记录。"
                                 : "当前任务等待计划审批，消息已记录。"));
                 return task;
             }
-            // Plan approval wait + explicit gray trigger: advance plan state before L2 approval pause.
+            // Plan approval wait + explicit L2 trigger: advance plan state before L2 approval pause.
             task.approvePlan();
             taskRepository.update(task);
         }
 
-        if (grayTrigger) {
+        if (governedTrigger) {
             AgentProfileAggregate executor = profile.isTeam()
                     ? resolveTeamMember(profile, AgentRoleType.DEPLOYER, AgentRoleType.OPS)
                     : profile;
-            invokeGovernedTool(task, executor, "gateway_gray_apply",
-                    Map.of("service", "mate-system", "version", "canary", "weight", 10),
-                    "将 mate-system 的 10% 流量切至 canary 版本",
-                    "将 mate-system canary 权重立即回退为 0%，并保留旧稳定副本 10 分钟");
+            if (grayTrigger) {
+                invokeGovernedTool(task, executor, "gateway_gray_apply",
+                        Map.of("service", "mate-system", "version", "canary", "weight", 10),
+                        "将 mate-system 的 10% 流量切至 canary 版本",
+                        "将 mate-system canary 权重立即回退为 0%，并保留旧稳定副本 10 分钟");
+            } else if (rateLimitTrigger) {
+                invokeGovernedTool(task, executor, "gateway_ratelimit_apply",
+                        Map.of("service", "mate-system", "key", "IP", "rate", 100, "interval", 1),
+                        "为 mate-system 应用网关限流规则（IP 100 req/s）",
+                        "关闭 mate-system 限流覆盖规则并恢复默认阈值");
+            } else {
+                invokeGovernedTool(task, executor, "gateway_timeout_apply",
+                        Map.of("service", "mate-system", "connectTimeoutMs", 3000, "responseTimeoutMs", 15000),
+                        "为 mate-system 应用网关超时覆盖规则（connect=3s, response=15s）",
+                        "恢复 mate-system 网关全局默认超时配置");
+            }
         } else {
             runDiagnosticSequence(task, profile, message.trim());
         }
@@ -224,6 +244,21 @@ public class AgentTaskCommandService {
                             ? "回退至上一稳定版本/权重 0%" : rollbackPlan
             );
             approvalRepository.save(gate);
+            if (imNotifierPort != null && callbackTokenSigner != null) {
+                try {
+                    String approveTok = callbackTokenSigner.sign(gate.getId(), "approve", ImCallbackTokenSigner.DEFAULT_TTL_MS);
+                    String rejectTok = callbackTokenSigner.sign(gate.getId(), "reject", ImCallbackTokenSigner.DEFAULT_TTL_MS);
+                    imNotifierPort.sendApprovalCard(new ImApprovalNotification(
+                            gate.getId(), task.getId(), toolName, descriptor.riskLevel().name(),
+                            gate.getTitle(), gate.getSummary(), gate.getRollbackPlan(),
+                            "/api/v1/agent/approvals/im-callback/card?approvalId=" + gate.getId() + "&action=approve&token=" + approveTok,
+                            "/api/v1/agent/approvals/im-callback/card?approvalId=" + gate.getId() + "&action=reject&token=" + rejectTok));
+                    publishTaskEvent(task, "approval.im_notified", profile.getId(), profile.getName(),
+                            Map.of("approvalId", gate.getId()));
+                } catch (Exception e) {
+                    log.debug("[mate-agent] IM approval notification skipped: {}", e.getMessage());
+                }
+            }
             publishTaskEvent(task, "approval.required", profile.getId(), profile.getName(),
                     Map.of("approvalId", gate.getId(), "toolName", toolName,
                             "riskLevel", descriptor.riskLevel().name(),

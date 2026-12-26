@@ -79,6 +79,10 @@
             <artifactId>mate-tenant-starter</artifactId>
         </dependency>
         <dependency>
+            <groupId>vip.mate</groupId>
+            <artifactId>mate-channel-starter</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <scope>provided</scope>

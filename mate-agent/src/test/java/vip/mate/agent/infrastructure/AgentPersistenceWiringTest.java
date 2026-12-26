@@ -13,10 +13,12 @@ import vip.mate.agent.infrastructure.dao.AgentStepDao;
 import vip.mate.agent.infrastructure.dao.AgentTaskDao;
 import vip.mate.agent.infrastructure.dao.AgentWorkspaceDao;
 import vip.mate.agent.infrastructure.dao.ApprovalGateDao;
+import vip.mate.agent.infrastructure.dao.DeployReleaseDao;
 import vip.mate.agent.infrastructure.dao.TeamDelegationDao;
 import vip.mate.agent.infrastructure.dao.po.AgentTaskPO;
 import vip.mate.agent.infrastructure.dao.po.AgentWorkspacePO;
 import vip.mate.agent.infrastructure.dao.po.ApprovalGatePO;
+import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
 import vip.mate.agent.infrastructure.dao.po.TeamDelegationPO;
 import vip.mate.starter.ds.config.DataSourceAutoConfiguration;
 
@@ -108,6 +110,20 @@ class AgentPersistenceWiringTest {
                     del.setStatus("SUCCEEDED");
                     assertThat(delDao.insert(del)).isEqualTo(1);
                     assertThat(delDao.selectCount(null)).isEqualTo(1);
+
+                    DeployReleaseDao releaseDao = context.getBean(DeployReleaseDao.class);
+                    DeployReleasePO rel = new DeployReleasePO();
+                    rel.setTenantId("0");
+                    rel.setServiceName("mate-system");
+                    rel.setTargetVersion("v2");
+                    rel.setStableVersion("v1");
+                    rel.setCanaryWeight(10);
+                    rel.setStatus("WAITING_APPROVAL");
+                    rel.setSloErrorRateMax(0.02);
+                    rel.setSloP99MsMax(500.0);
+                    rel.setObservationWindowSec(300);
+                    assertThat(releaseDao.insert(rel)).isEqualTo(1);
+                    assertThat(releaseDao.selectCount(null)).isEqualTo(1);
                 });
     }
 }

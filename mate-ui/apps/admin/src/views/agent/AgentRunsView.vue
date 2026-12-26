@@ -1,5 +1,5 @@
 <template>
-  <MatePageCard title="任务与审批" description="追踪智能体任务执行状态、Token 预算与 L1/L2 人工审批队列">
+  <MatePageCard title="任务与审批" description="追踪智能体任务执行、L1/L2 人工审批队列、灰度发布预检与 Prometheus 自动回滚">
     <el-tabs v-model="tab">
       <el-tab-pane label="任务运行记录" name="tasks">
         <div class="toolbar">
@@ -9,6 +9,7 @@
             <el-option label="RUNNING" value="RUNNING" />
             <el-option label="SUCCEEDED" value="SUCCEEDED" />
             <el-option label="FAILED" value="FAILED" />
+            <el-option label="ROLLED_BACK" value="ROLLED_BACK" />
             <el-option label="CANCELLED" value="CANCELLED" />
           </el-select>
           <el-button @click="loadTasks">刷新</el-button>
@@ -43,26 +44,113 @@
 
       <el-tab-pane label="待审批变更" name="approvals">
         <div v-if="!approvals.length" class="empty-tip">当前没有待审批的高危变更。</div>
-        <HitlApprovalCard
-          v-for="gate in approvals"
-          :key="gate.id"
-          :gate="gate"
-          @approve="approve"
-          @reject="reject"
-        />
+        <div v-for="gate in approvals" :key="gate.id" class="approval-wrap">
+          <HitlApprovalCard
+            :gate="gate"
+            @approve="approve"
+            @reject="reject"
+          />
+          <div class="approval-extra">
+            <el-button size="small" link type="primary" @click="openImPreview(gate.id)">
+              预览 IM 审批卡（飞书 / 企微 / 钉钉）
+            </el-button>
+          </div>
+        </div>
+      </el-tab-pane>
+
+      <el-tab-pane label="发布与观测" name="releases">
+        <div class="release-bar">
+          <el-input v-model="releaseForm.serviceName" placeholder="服务名（如 mate-system）" style="width: 200px" />
+          <el-input v-model="releaseForm.targetVersion" placeholder="目标版本（如 v2-canary）" style="width: 170px" />
+          <el-input-number v-model="releaseForm.canaryWeight" :min="1" :max="100" controls-position="right" style="width: 120px" />
+          <el-button :loading="preflightBusy" @click="handlePreflight">运行预检</el-button>
+          <el-button type="primary" :loading="releaseBusy" @click="handleStartCanary">发起灰度发布</el-button>
+          <el-button @click="loadReleases">刷新</el-button>
+        </div>
+
+        <el-alert
+          v-if="preflightReport"
+          :type="preflightReport.passed ? 'success' : 'error'"
+          :title="`预检结果：${preflightReport.service} → ${preflightReport.targetVersion} (${preflightReport.passed ? '全部通过' : '存在阻塞项'})`"
+          show-icon
+          class="preflight-alert"
+        >
+          <ul class="preflight-list">
+            <li v-for="c in preflightReport.checks" :key="c.name">
+              <strong>[{{ c.passed ? 'PASS' : 'FAIL' }}] {{ c.name }}</strong>：{{ c.detail }}
+            </li>
+          </ul>
+        </el-alert>
+
+        <el-table :data="releases" stripe>
+          <el-table-column prop="serviceName" label="服务" width="150" />
+          <el-table-column label="版本 / 权重" width="170">
+            <template #default="{ row }">
+              {{ row.targetVersion }} ({{ row.canaryWeight }}%)
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态" width="160">
+            <template #default="{ row }">
+              <MateBadge :type="releaseBadge(row.status)">{{ row.status }}</MateBadge>
+            </template>
+          </el-table-column>
+          <el-table-column label="SLO 观测" min-width="200">
+            <template #default="{ row }">
+              <span v-if="row.observedErrorRate != null">
+                错误率 {{ (row.observedErrorRate * 100).toFixed(2) }}% · P99 {{ Math.round(row.observedP99Ms || 0) }}ms · QPS {{ row.observedQps || 0 }}
+              </span>
+              <span v-else class="muted-cell">阈值 &le; {{ (row.sloErrorRateMax * 100).toFixed(1) }}% / {{ row.sloP99MsMax }}ms</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="rollbackReason" label="备注 / 回滚原因" min-width="200" show-overflow-tooltip />
+          <el-table-column label="操作" width="260" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="row.status === 'WAITING_APPROVAL' || row.status === 'PREFLIGHT'" link type="primary" @click="activate(row.id)">
+                应用切流
+              </el-button>
+              <el-button v-if="row.status === 'CANARY_OBSERVING'" link type="primary" @click="observe(row.id)">
+                SLO 观测
+              </el-button>
+              <el-button v-if="row.status === 'CANARY_OBSERVING'" link type="success" @click="promote(row.id)">
+                全量发布
+              </el-button>
+              <el-button v-if="row.status === 'CANARY_OBSERVING' || row.status === 'WAITING_APPROVAL'" link type="danger" @click="rollback(row.id)">
+                立即回滚
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
       </el-tab-pane>
     </el-tabs>
+
+    <MateDrawer v-model="imDrawerVisible" title="IM 审批卡载荷预览" size="540px">
+      <el-tabs v-model="imProviderTab" class="text-only-tabs">
+        <el-tab-pane label="飞书" name="FEISHU" />
+        <el-tab-pane label="企业微信" name="WECOM" />
+        <el-tab-pane label="钉钉" name="DINGTALK" />
+      </el-tabs>
+      <div v-if="activeImPreview" class="im-preview-wrap">
+        <div class="im-meta">{{ activeImPreview.detail }}</div>
+        <pre class="im-pre">{{ activeImPreview.cardPayloadJson }}</pre>
+      </div>
+      <div v-else class="empty-tip">暂无预览数据</div>
+    </MateDrawer>
   </MatePageCard>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { MateBadge, MateMessage, MatePageCard, type BadgeType } from '@matecloud/ui'
+import { MateBadge, MateDrawer, MateMessage, MatePageCard, type BadgeType } from '@matecloud/ui'
 import {
   agentApi,
   type AgentTaskView,
   type ApprovalGateView,
+  type DeployReleaseView,
+  type ImChannelProvider,
+  type ImDispatchResult,
+  type PreflightCheckReport,
+  type ReleaseStatus,
   type TaskStatus,
 } from '@matecloud/core'
 import HitlApprovalCard from './components/HitlApprovalCard.vue'
@@ -70,14 +158,38 @@ import HitlApprovalCard from './components/HitlApprovalCard.vue'
 defineOptions({ name: 'AgentRunsView' })
 
 const router = useRouter()
-const tab = ref<'tasks' | 'approvals'>('tasks')
+const tab = ref<'tasks' | 'approvals' | 'releases'>('tasks')
 const statusFilter = ref<TaskStatus | undefined>(undefined)
 const tasks = ref<AgentTaskView[]>([])
 const approvals = ref<ApprovalGateView[]>([])
+const releases = ref<DeployReleaseView[]>([])
+
+const releaseForm = reactive({
+  serviceName: 'mate-system',
+  targetVersion: 'v2-canary',
+  canaryWeight: 10,
+})
+const preflightBusy = ref(false)
+const releaseBusy = ref(false)
+const preflightReport = ref<PreflightCheckReport | null>(null)
+
+const imDrawerVisible = ref(false)
+const imProviderTab = ref<ImChannelProvider>('FEISHU')
+const imPreviews = ref<ImDispatchResult[]>([])
+const activeImPreview = computed(() =>
+  imPreviews.value.find((p) => p.provider === imProviderTab.value) || null,
+)
 
 function statusBadge(status: TaskStatus): BadgeType {
   if (status === 'SUCCEEDED') return 'success'
   if (status === 'WAITING_APPROVAL') return 'warning'
+  if (status === 'FAILED' || status === 'ROLLED_BACK') return 'danger'
+  return 'info'
+}
+
+function releaseBadge(status: ReleaseStatus): BadgeType {
+  if (status === 'PROMOTED') return 'success'
+  if (status === 'WAITING_APPROVAL' || status === 'CANARY_OBSERVING') return 'warning'
   if (status === 'FAILED' || status === 'ROLLED_BACK') return 'danger'
   return 'info'
 }
@@ -97,6 +209,11 @@ async function loadApprovals() {
   approvals.value = res.data || []
 }
 
+async function loadReleases() {
+  const res = await agentApi.listReleases({ limit: 30 })
+  releases.value = res.data || []
+}
+
 function goChat(id: string) {
   router.push({ path: '/agent/chat', query: { taskId: id } })
 }
@@ -109,20 +226,98 @@ async function cancel(id: string) {
 
 async function approve(id: string, comment: string, sessionWide: boolean) {
   await agentApi.approveGate(id, { comment, sessionWide })
-  MateMessage.success('已批准并执行')
-  await Promise.all([loadTasks(), loadApprovals()])
+  MateMessage.success('已批准')
+  await Promise.all([loadTasks(), loadApprovals(), loadReleases()])
 }
 
 async function reject(id: string, comment: string) {
   await agentApi.rejectGate(id, { comment })
   MateMessage.info('已拒绝')
-  await Promise.all([loadTasks(), loadApprovals()])
+  await Promise.all([loadTasks(), loadApprovals(), loadReleases()])
 }
 
-onMounted(() => Promise.all([loadTasks(), loadApprovals()]))
+async function handlePreflight() {
+  preflightBusy.value = true
+  try {
+    const res = await agentApi.runPreflight({
+      serviceName: releaseForm.serviceName.trim(),
+      targetVersion: releaseForm.targetVersion.trim(),
+    })
+    preflightReport.value = res.data
+  } finally {
+    preflightBusy.value = false
+  }
+}
+
+async function handleStartCanary() {
+  releaseBusy.value = true
+  try {
+    const res = await agentApi.startCanaryRelease({
+      serviceName: releaseForm.serviceName.trim(),
+      targetVersion: releaseForm.targetVersion.trim(),
+      canaryWeight: releaseForm.canaryWeight,
+    })
+    if (res.data.status === 'FAILED') {
+      MateMessage.warning('预检未通过，已阻断灰度发布')
+    } else {
+      MateMessage.success('已创建灰度发布与 L2 审批门禁')
+    }
+    await Promise.all([loadReleases(), loadApprovals()])
+  } finally {
+    releaseBusy.value = false
+  }
+}
+
+async function activate(id: string) {
+  await agentApi.activateRelease(id)
+  MateMessage.success('灰度规则已写入网关，进入 SLO 观测窗口')
+  await loadReleases()
+}
+
+async function observe(id: string) {
+  const res = await agentApi.observeRelease(id)
+  if (res.data.rolledBack) {
+    MateMessage.warning(`SLO 违约，已自动回滚：${res.data.reason}`)
+  } else {
+    MateMessage.success(`SLO 健康：${res.data.reason}`)
+  }
+  await loadReleases()
+}
+
+async function promote(id: string) {
+  await agentApi.promoteRelease(id)
+  MateMessage.success('已全量切流至目标版本')
+  await loadReleases()
+}
+
+async function rollback(id: string) {
+  await agentApi.rollbackRelease(id, '控制台手动回滚')
+  MateMessage.info('已恢复变更前网关基线规则')
+  await loadReleases()
+}
+
+async function openImPreview(approvalId: string) {
+  const res = await agentApi.previewImCards(approvalId)
+  imPreviews.value = res.data || []
+  imProviderTab.value = 'FEISHU'
+  imDrawerVisible.value = true
+}
+
+onMounted(() => Promise.all([loadTasks(), loadApprovals(), loadReleases()]))
 </script>
 
 <style scoped>
-.toolbar { display: flex; gap: 10px; margin-bottom: 12px; }
+.toolbar, .release-bar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
 .empty-tip { padding: 32px; text-align: center; color: var(--mc-text-muted, #94a3b8); font-size: 13px; }
+.approval-wrap { margin-bottom: 10px; }
+.approval-extra { padding: 4px 2px 0; text-align: right; }
+.preflight-alert { margin-bottom: 12px; }
+.preflight-list { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.6; }
+.muted-cell { font-size: 12px; color: var(--mc-text-muted, #94a3b8); }
+.im-preview-wrap { display: flex; flex-direction: column; gap: 8px; }
+.im-meta { font-size: 12px; color: var(--mc-text-secondary, #475569); }
+.im-pre {
+  margin: 0; padding: 12px; border-radius: 8px; background: #0f172a; color: #e2e8f0;
+  font-size: 11.5px; line-height: 1.5; overflow: auto; max-height: 60vh;
+}
 </style>

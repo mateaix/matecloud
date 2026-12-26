@@ -25,6 +25,9 @@ public enum AgentErrorCode implements ErrorCode {
     TOOL_FORBIDDEN_FOR_ROLE("AGTB013", "Tool is not allowed for this agent profile"),
     WORKSPACE_NOT_FOUND("AGTB014", "Workspace not found"),
     SANDBOX_POLICY_DENIED("AGTB015", "Sandbox command or path denied by policy"),
+    RELEASE_NOT_FOUND("AGTB016", "Deploy release record not found"),
+    PREFLIGHT_FAILED("AGTB017", "Deployment preflight check failed"),
+    IM_CALLBACK_INVALID("AGTB018", "Invalid IM approval callback signature or token"),
     ACP_DELEGATION_FAILED("AGTE002", "ACP outbound delegation failed");
 
     private final String code;

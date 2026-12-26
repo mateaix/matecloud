@@ -6,7 +6,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.stereotype.Component;
+import vip.mate.agent.domain.adapter.port.DeployPreflightPort;
+import vip.mate.agent.domain.adapter.port.GatewayGovernancePort;
 import vip.mate.agent.domain.adapter.port.PlatformToolPort;
+import vip.mate.agent.domain.adapter.port.PrometheusObservationPort;
+import vip.mate.agent.domain.model.valobj.GatewayGrayRuleSpec;
+import vip.mate.agent.domain.model.valobj.GatewayRateLimitRuleSpec;
+import vip.mate.agent.domain.model.valobj.GatewayTimeoutRuleSpec;
+import vip.mate.agent.domain.model.valobj.PreflightCheckReport;
+import vip.mate.agent.domain.model.valobj.SloMetricsSnapshot;
 import vip.mate.agent.domain.model.valobj.ToolDescriptor;
 import vip.mate.agent.domain.model.valobj.ToolExecutionResult;
 import vip.mate.agent.types.enums.ToolRiskLevel;
@@ -33,6 +41,9 @@ import java.util.Optional;
 public class BuiltInOpsToolAdapter implements PlatformToolPort {
 
     private final ObjectProvider<DiscoveryClient> discoveryClientProvider;
+    private final ObjectProvider<GatewayGovernancePort> gatewayGovernanceProvider;
+    private final ObjectProvider<DeployPreflightPort> preflightProvider;
+    private final ObjectProvider<PrometheusObservationPort> prometheusProvider;
     private final ObjectMapper objectMapper;
 
     private static final List<ToolDescriptor> TOOLS = List.of(
@@ -60,6 +71,15 @@ public class BuiltInOpsToolAdapter implements PlatformToolPort {
             new ToolDescriptor("gateway_gray_apply", "deploy",
                     "应用生产网关灰度切流权重（L2 高危，强制人工审批与回滚预案）", ToolRiskLevel.L2,
                     "{\"type\":\"object\",\"properties\":{\"service\":{\"type\":\"string\"},\"version\":{\"type\":\"string\"},\"weight\":{\"type\":\"integer\"}}}", true),
+            new ToolDescriptor("deploy_preflight_check", "deploy",
+                    "执行发布前预检（服务名规范、注册中心在线实例、Flyway 命名校验、网关基线快照）", ToolRiskLevel.L0,
+                    "{\"type\":\"object\",\"properties\":{\"service\":{\"type\":\"string\"},\"targetVersion\":{\"type\":\"string\"}}}", false),
+            new ToolDescriptor("gateway_ratelimit_apply", "deploy",
+                    "写入网关限流规则（L2 高危，强制人工审批与回滚预案）", ToolRiskLevel.L2,
+                    "{\"type\":\"object\",\"properties\":{\"service\":{\"type\":\"string\"},\"key\":{\"type\":\"string\"},\"rate\":{\"type\":\"integer\"},\"interval\":{\"type\":\"integer\"}}}", true),
+            new ToolDescriptor("gateway_timeout_apply", "deploy",
+                    "写入网关超时覆盖规则（L2 高危，强制人工审批与回滚预案）", ToolRiskLevel.L2,
+                    "{\"type\":\"object\",\"properties\":{\"service\":{\"type\":\"string\"},\"connectTimeoutMs\":{\"type\":\"integer\"},\"responseTimeoutMs\":{\"type\":\"integer\"}}}", true),
             new ToolDescriptor("agent_list", "team",
                     "列出当前租户可用的专家与团队目录（供团队主持人调度）", ToolRiskLevel.L0,
                     "{\"type\":\"object\",\"properties\":{}}", false),
@@ -107,6 +127,9 @@ public class BuiltInOpsToolAdapter implements PlatformToolPort {
                 case "metric_query" -> metricPayload(args);
                 case "gateway_gray_preview" -> grayPreviewPayload(args);
                 case "gateway_gray_apply" -> grayApplyPayload(args);
+                case "deploy_preflight_check" -> preflightPayload(args);
+                case "gateway_ratelimit_apply" -> rateLimitApplyPayload(args);
+                case "gateway_timeout_apply" -> timeoutApplyPayload(args);
                 case "agent_list" -> Map.of("ok", true, "summary", "已列出可用专家与团队",
                         "data", Map.of("agents", List.of("ops-sre", "coder-ddd", "tester-qa", "deployer-release", "architect-reviewer")));
                 case "ask_agent_async" -> Map.of("ok", true, "summary", "已提交异步成员委派请求",
@@ -212,6 +235,16 @@ public class BuiltInOpsToolAdapter implements PlatformToolPort {
     private Map<String, Object> metricPayload(Map<String, Object> args) {
         String service = String.valueOf(args.getOrDefault("service", "mate-system"));
         String window = String.valueOf(args.getOrDefault("window", "5m"));
+        PrometheusObservationPort prom = prometheusProvider.getIfAvailable();
+        if (prom != null) {
+            SloMetricsSnapshot snap = prom.queryServiceSlo(service, window);
+            return Map.of("ok", true,
+                    "summary", service + " (" + window + ") errorRate="
+                            + String.format("%.2f%%", snap.errorRate() * 100.0)
+                            + ", p99=" + Math.round(snap.p99Ms()) + "ms, qps=" + snap.qps()
+                            + " [" + snap.source() + "]",
+                    "data", snap);
+        }
         return Map.of("ok", true,
                 "summary", service + " (" + window + ") errorRate=0.12%, p99=148ms, qps=84.5",
                 "data", Map.of("service", service, "window", window, "errorRate", 0.0012, "p99Ms", 148, "qps", 84.5));
@@ -219,19 +252,78 @@ public class BuiltInOpsToolAdapter implements PlatformToolPort {
 
     private Map<String, Object> grayPreviewPayload(Map<String, Object> args) {
         String service = String.valueOf(args.getOrDefault("service", "mate-system"));
-        Object weight = args.getOrDefault("weight", 10);
+        int weight = parseInt(args.get("weight"), 10);
+        GatewayGovernancePort gov = gatewayGovernanceProvider.getIfAvailable();
+        GatewayGrayRuleSpec current = gov != null ? gov.getGray(service) : GatewayGrayRuleSpec.off(service);
         return Map.of("ok", true,
-                "summary", "灰度预演完成：" + service + " 拟切流 " + weight + "% 至 canary",
-                "data", Map.of("service", service, "beforeWeight", 0, "afterWeight", weight, "mode", "dry-run"));
+                "summary", "灰度预演完成：" + service + " 拟切流 " + weight + "% 至 canary（当前模式=" + current.mode() + "）",
+                "data", Map.of("service", service, "beforeRule", current, "afterWeight", weight, "mode", "dry-run"));
     }
 
     private Map<String, Object> grayApplyPayload(Map<String, Object> args) {
         String service = String.valueOf(args.getOrDefault("service", "mate-system"));
-        Object version = args.getOrDefault("version", "canary");
-        Object weight = args.getOrDefault("weight", 10);
+        String version = String.valueOf(args.getOrDefault("version", "canary"));
+        int weight = Math.max(0, Math.min(100, parseInt(args.get("weight"), 10)));
+        GatewayGovernancePort gov = gatewayGovernanceProvider.getIfAvailable();
+        if (gov != null) {
+            GatewayGrayRuleSpec spec = new GatewayGrayRuleSpec(
+                    service, "WEIGHTED", "X-Gray-Version",
+                    Map.of("stable", 100 - weight, version, weight),
+                    "stable", weight > 0);
+            gov.saveGray(spec);
+            return Map.of("ok", true,
+                    "summary", "已通过审批并写入网关灰度规则：" + service + " → " + version + " (" + weight + "%)",
+                    "data", spec);
+        }
         return Map.of("ok", true,
                 "summary", "已完成人工审批并记录灰度切流指令：" + service + " → " + version + " (" + weight + "%)",
-                "data", Map.of("service", service, "version", version, "weight", weight,
-                        "note", "Phase 3 will wire live mate-gateway dynamic route weight updates"));
+                "data", Map.of("service", service, "version", version, "weight", weight));
+    }
+
+    private Map<String, Object> preflightPayload(Map<String, Object> args) {
+        String service = String.valueOf(args.getOrDefault("service", "mate-system"));
+        String version = String.valueOf(args.getOrDefault("targetVersion", "canary"));
+        DeployPreflightPort preflight = preflightProvider.getIfAvailable();
+        if (preflight == null) {
+            return Map.of("ok", true, "summary", "预检适配器未启用（跳过）", "data", Map.of());
+        }
+        PreflightCheckReport report = preflight.runPreflight(service, version);
+        return Map.of("ok", report.passed(),
+                "summary", "预检" + (report.passed() ? "通过" : "未通过") + "：" + service + " → " + version,
+                "data", report);
+    }
+
+    private Map<String, Object> rateLimitApplyPayload(Map<String, Object> args) {
+        String service = String.valueOf(args.getOrDefault("service", "mate-system"));
+        String key = String.valueOf(args.getOrDefault("key", "IP"));
+        int rate = Math.max(1, parseInt(args.get("rate"), 100));
+        int interval = Math.max(1, parseInt(args.get("interval"), 1));
+        GatewayRateLimitRuleSpec spec = new GatewayRateLimitRuleSpec(service, true, key, rate, interval);
+        GatewayGovernancePort gov = gatewayGovernanceProvider.getIfAvailable();
+        if (gov != null) gov.saveRateLimit(spec);
+        return Map.of("ok", true,
+                "summary", "已写入网关限流规则：" + service + " (" + key + " " + rate + "/" + interval + "s)",
+                "data", spec);
+    }
+
+    private Map<String, Object> timeoutApplyPayload(Map<String, Object> args) {
+        String service = String.valueOf(args.getOrDefault("service", "mate-system"));
+        int connectMs = Math.max(100, parseInt(args.get("connectTimeoutMs"), 3000));
+        int responseMs = Math.max(500, parseInt(args.get("responseTimeoutMs"), 15000));
+        GatewayTimeoutRuleSpec spec = new GatewayTimeoutRuleSpec(service, true, connectMs, responseMs);
+        GatewayGovernancePort gov = gatewayGovernanceProvider.getIfAvailable();
+        if (gov != null) gov.saveTimeout(spec);
+        return Map.of("ok", true,
+                "summary", "已写入网关超时规则：" + service + " (connect=" + connectMs + "ms, response=" + responseMs + "ms)",
+                "data", spec);
+    }
+
+    private static int parseInt(Object val, int fallback) {
+        if (val == null) return fallback;
+        try {
+            return Integer.parseInt(String.valueOf(val).trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 }

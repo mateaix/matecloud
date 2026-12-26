@@ -20,6 +20,7 @@ public class AgentWebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new AgentAuthInterceptor(secret, skewMs, signatureRequired))
-                .addPathPatterns("/api/v1/agent/**");
+                .addPathPatterns("/api/v1/agent/**")
+                .excludePathPatterns("/api/v1/agent/approvals/im-callback/**");
     }
 }

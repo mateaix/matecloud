@@ -10,6 +10,14 @@ export type WorkspaceStatus = 'PROVISIONING' | 'READY' | 'DIRTY' | 'CLEANED' | '
 export type HandoffStatus = 'AGENT_CONTROL' | 'USER_CONTROL' | 'RESUMED'
 export type DelegationStatus = 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED'
 export type AcpBackendType = 'BUILTIN' | 'CLAUDE_CODE' | 'CODEX' | 'OPENCODE'
+export type ReleaseStatus =
+  | 'PREFLIGHT'
+  | 'WAITING_APPROVAL'
+  | 'CANARY_OBSERVING'
+  | 'PROMOTED'
+  | 'ROLLED_BACK'
+  | 'FAILED'
+export type ImChannelProvider = 'FEISHU' | 'WECOM' | 'DINGTALK'
 export type TaskStatus =
   | 'PLANNING'
   | 'WAITING_APPROVAL'
@@ -204,6 +212,66 @@ export interface AcpBackendInfo {
   detail: string
 }
 
+export interface PreflightCheckItem {
+  name: string
+  passed: boolean
+  detail: string
+}
+
+export interface PreflightCheckReport {
+  service: string
+  targetVersion: string
+  passed: boolean
+  checks: PreflightCheckItem[]
+}
+
+export interface SloMetricsSnapshot {
+  service: string
+  window: string
+  healthy: boolean
+  errorRate: number
+  p99Ms: number
+  qps: number
+  source: string
+}
+
+export interface DeployReleaseView {
+  id: string
+  tenantId?: string
+  taskId?: string
+  approvalId?: string
+  serviceName: string
+  targetVersion: string
+  stableVersion: string
+  canaryWeight: number
+  status: ReleaseStatus
+  preflightSummary?: string
+  sloErrorRateMax: number
+  sloP99MsMax: number
+  observationWindowSec: number
+  observedErrorRate?: number
+  observedP99Ms?: number
+  observedQps?: number
+  rollbackReason?: string
+  startedAt?: string
+  finishedAt?: string
+}
+
+export interface ObservationOutcomeView {
+  release: DeployReleaseView
+  snapshot: SloMetricsSnapshot
+  rolledBack: boolean
+  reason: string
+}
+
+export interface ImDispatchResult {
+  provider: ImChannelProvider
+  sent: boolean
+  dryRun: boolean
+  cardPayloadJson: string
+  detail: string
+}
+
 export interface AgentTaskDetailView {
   task: AgentTaskView
   steps: AgentStepView[]
@@ -312,5 +380,44 @@ export const agentApi = {
   },
   resumeWorkspace(taskId: string, body?: { note?: string }) {
     return client.post<any, Result<AgentWorkspaceView>>(`/agent/tasks/${encodeURIComponent(taskId)}/workspace/handoff/resume`, body ?? {})
+  },
+
+  listReleases(params?: { status?: ReleaseStatus; limit?: number }) {
+    return client.get<any, Result<DeployReleaseView[]>>('/agent/releases', { params })
+  },
+  runPreflight(body: { serviceName: string; targetVersion: string }) {
+    return client.post<any, Result<PreflightCheckReport>>('/agent/releases/preflight', body)
+  },
+  startCanaryRelease(body: {
+    taskId?: string
+    serviceName: string
+    targetVersion: string
+    stableVersion?: string
+    canaryWeight?: number
+    sloErrorRateMax?: number
+    sloP99MsMax?: number
+    observationWindowSec?: number
+  }) {
+    return client.post<any, Result<DeployReleaseView>>('/agent/releases/canary', body)
+  },
+  activateRelease(id: string) {
+    return client.post<any, Result<DeployReleaseView>>(`/agent/releases/${encodeURIComponent(id)}/activate`)
+  },
+  observeRelease(id: string, override?: SloMetricsSnapshot) {
+    return client.post<any, Result<ObservationOutcomeView>>(
+      `/agent/releases/${encodeURIComponent(id)}/observe`,
+      override ?? null,
+    )
+  },
+  promoteRelease(id: string) {
+    return client.post<any, Result<DeployReleaseView>>(`/agent/releases/${encodeURIComponent(id)}/promote`)
+  },
+  rollbackRelease(id: string, reason?: string) {
+    return client.post<any, Result<DeployReleaseView>>(`/agent/releases/${encodeURIComponent(id)}/rollback`, {
+      reason,
+    })
+  },
+  previewImCards(approvalId: string) {
+    return client.get<any, Result<ImDispatchResult[]>>(`/agent/releases/im/preview/${encodeURIComponent(approvalId)}`)
   },
 }

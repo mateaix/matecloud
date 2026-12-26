@@ -34,6 +34,7 @@ public class AgentProfileAggregate extends BaseEntity {
 
     public static final Set<String> FORBIDDEN_TEAM_HOST_TOOLS = Set.of(
             "shell_exec", "file_write", "git_commit", "deploy_release", "gateway_gray_apply",
+            "gateway_ratelimit_apply", "gateway_timeout_apply",
             "workspace_write_file", "workspace_exec_test"
     );
 

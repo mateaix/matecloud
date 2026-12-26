@@ -6,6 +6,7 @@ import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentTaskAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentWorkspaceAggregate;
 import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
+import vip.mate.agent.domain.model.aggregate.DeployReleaseAggregate;
 import vip.mate.agent.domain.model.entity.AgentStepEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
 import vip.mate.agent.infrastructure.dao.po.AgentProfilePO;
@@ -13,6 +14,7 @@ import vip.mate.agent.infrastructure.dao.po.AgentStepPO;
 import vip.mate.agent.infrastructure.dao.po.AgentTaskPO;
 import vip.mate.agent.infrastructure.dao.po.AgentWorkspacePO;
 import vip.mate.agent.infrastructure.dao.po.ApprovalGatePO;
+import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
 import vip.mate.agent.infrastructure.dao.po.TeamDelegationPO;
 import vip.mate.agent.types.enums.AcpBackendType;
 import vip.mate.agent.types.enums.AgentKind;
@@ -21,6 +23,7 @@ import vip.mate.agent.types.enums.ApprovalStatus;
 import vip.mate.agent.types.enums.DelegationStatus;
 import vip.mate.agent.types.enums.HandoffStatus;
 import vip.mate.agent.types.enums.HitlPolicy;
+import vip.mate.agent.types.enums.ReleaseStatus;
 import vip.mate.agent.types.enums.StepKind;
 import vip.mate.agent.types.enums.TaskMode;
 import vip.mate.agent.types.enums.TaskStatus;
@@ -60,6 +63,11 @@ public interface AgentInfraConvertor {
 
     TeamDelegationEntity toDelegationDomain(TeamDelegationPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    DeployReleasePO toReleasePO(DeployReleaseAggregate aggregate);
+
+    DeployReleaseAggregate toReleaseDomain(DeployReleasePO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -95,4 +103,7 @@ public interface AgentInfraConvertor {
 
     default String fromAcpBackendType(AcpBackendType v) { return v == null ? null : v.name(); }
     default AcpBackendType toAcpBackendType(String v) { return v == null ? null : AcpBackendType.valueOf(v); }
+
+    default String fromReleaseStatus(ReleaseStatus v) { return v == null ? null : v.name(); }
+    default ReleaseStatus toReleaseStatus(String v) { return v == null ? null : ReleaseStatus.valueOf(v); }
 }
