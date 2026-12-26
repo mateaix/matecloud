@@ -899,6 +899,18 @@ export const agentApi = {
   simulateImInbound(body: { channel: ImInboundChannel; senderName?: string; rawText: string }) {
     return client.post<any, Result<ImInboundMessageView>>('/agent/im/inbound/simulate', body)
   },
+
+  getUsageSummary() {
+    return client.get<any, Result<UsageCostReport>>('/agent/usage/summary')
+  },
+}
+
+export interface UsageCostReport {
+  totalTokens: number
+  totalCostUsd: number
+  tokensByAgent: Record<string, number>
+  costByModel: Record<string, number>
+  tokensByDate: Record<string, number>
 }
 
 export type ImInboundChannel = 'FEISHU' | 'WECOM' | 'DINGTALK' | 'SLACK' | 'TELEGRAM' | 'QQ' | 'WECHAT'

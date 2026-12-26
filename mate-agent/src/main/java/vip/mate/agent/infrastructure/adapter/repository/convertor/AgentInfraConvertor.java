@@ -31,6 +31,7 @@ import vip.mate.agent.domain.model.entity.BrowserActionEntity;
 import vip.mate.agent.domain.model.entity.KnowledgeDocEntity;
 import vip.mate.agent.domain.model.entity.ProjectMemberEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
+import vip.mate.agent.domain.model.entity.UsageLedgerEntry;
 import vip.mate.agent.infrastructure.dao.po.AcpInboundSessionPO;
 import vip.mate.agent.infrastructure.dao.po.AgentMemoryPO;
 import vip.mate.agent.infrastructure.dao.po.AgentPluginPO;
@@ -60,6 +61,7 @@ import vip.mate.agent.infrastructure.dao.po.SreIncidentPO;
 import vip.mate.agent.infrastructure.dao.po.TeamDelegationPO;
 import vip.mate.agent.infrastructure.dao.po.TenantQuotaPO;
 import vip.mate.agent.infrastructure.dao.po.TerminalSessionPO;
+import vip.mate.agent.infrastructure.dao.po.UsageLedgerPO;
 import vip.mate.agent.types.enums.AcpBackendType;
 import vip.mate.agent.types.enums.AcpSessionStatus;
 import vip.mate.agent.types.enums.AgentKind;
@@ -245,6 +247,11 @@ public interface AgentInfraConvertor {
     ImInboundMessagePO toImInboundPO(ImInboundMessageAggregate aggregate);
 
     ImInboundMessageAggregate toImInboundDomain(ImInboundMessagePO po);
+
+    @Mapping(target = "deleted", ignore = true)
+    UsageLedgerPO toUsagePO(UsageLedgerEntry entry);
+
+    UsageLedgerEntry toUsageDomain(UsageLedgerPO po);
 
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }

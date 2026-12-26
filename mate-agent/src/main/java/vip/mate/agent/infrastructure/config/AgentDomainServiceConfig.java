@@ -18,6 +18,7 @@ import vip.mate.agent.domain.service.SkillDistillationDomainService;
 import vip.mate.agent.domain.service.SloRollbackPolicyService;
 import vip.mate.agent.domain.service.TerminalAssistantDomainService;
 import vip.mate.agent.domain.service.ThemeManifestDomainService;
+import vip.mate.agent.domain.service.UsageAnalyticsDomainService;
 import vip.mate.agent.domain.service.ToolGovernanceDomainService;
 
 @Configuration
@@ -106,5 +107,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public ImRoutingDomainService imRoutingDomainService() {
         return new ImRoutingDomainService();
+    }
+
+    @Bean
+    public UsageAnalyticsDomainService usageAnalyticsDomainService() {
+        return new UsageAnalyticsDomainService();
     }
 }
