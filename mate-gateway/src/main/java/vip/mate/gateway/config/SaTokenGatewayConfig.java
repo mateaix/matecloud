@@ -45,7 +45,7 @@ import vip.mate.gateway.filter.GatewayTrace;
  * <b>synchronously on the calling thread</b> — which on a WebFlux gateway is a
  * Netty event-loop thread. That callback does {@code StpUtil.checkLogin()} /
  * {@code checkRole()}, both of which hit Redis through Sa-Token's <b>blocking</b>
- * {@code sa-token-redis-jackson} DAO (and {@link vip.mate.gateway.auth.StpUserInterfaceImpl},
+ * {@code sa-token-redis-template} DAO (and {@link vip.mate.gateway.auth.StpUserInterfaceImpl},
  * which uses a blocking {@code StringRedisTemplate}). Blocking the handful of
  * event-loop threads means a Redis stall freezes the whole gateway for every
  * request. We therefore wrap the Sa-Token filter so its blocking auth runs on

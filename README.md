@@ -117,7 +117,7 @@ pnpm dev                       # → http://localhost:3000
 | Spring AI | 2.0.1 |
 | Dubbo | 3.3.6 |
 | MyBatis Plus | 3.5.19 |
-| Sa-Token | 1.45.0 |
+| Sa-Token | 1.46.0 |
 | Redisson | 4.5.0 |
 | Vue | 3.5 |
 | Element Plus | latest |

@@ -51,7 +51,7 @@ import java.util.stream.StreamSupport;
  *
  * <p>{@code StpUtil.getLoginIdByToken(tokenValue)} is a stateless lookup
  * against Sa-Token's session store (Redis here, since we use
- * {@code sa-token-redis-jackson}) and works regardless of reactive context.
+ * {@code sa-token-redis-template}) and works regardless of reactive context.
  * That's what we use below.
  *
  * @author mateaix

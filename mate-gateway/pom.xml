@@ -59,13 +59,13 @@
             <exclusions>
                 <exclusion>
                     <groupId>cn.dev33</groupId>
-                    <artifactId>sa-token-spring-boot3-starter</artifactId>
+                    <artifactId>sa-token-spring-boot4-starter</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>
         <dependency>
             <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-reactor-spring-boot3-starter</artifactId>
+            <artifactId>sa-token-reactor-spring-boot4-starter</artifactId>
         </dependency>
         <dependency>
             <groupId>vip.mate</groupId>
