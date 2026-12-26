@@ -2,6 +2,7 @@ package vip.mate.agent.infrastructure.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import vip.mate.agent.domain.service.CronScheduleDomainService;
 import vip.mate.agent.domain.service.KnowledgeSearchDomainService;
 import vip.mate.agent.domain.service.PayloadOffloadDomainService;
 import vip.mate.agent.domain.service.SandboxCommandPolicyService;
@@ -34,5 +35,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public KnowledgeSearchDomainService knowledgeSearchDomainService() {
         return new KnowledgeSearchDomainService();
+    }
+
+    @Bean
+    public CronScheduleDomainService cronScheduleDomainService() {
+        return new CronScheduleDomainService();
     }
 }

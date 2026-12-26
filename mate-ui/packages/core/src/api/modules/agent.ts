@@ -20,6 +20,7 @@ export type ReleaseStatus =
 export type ImChannelProvider = 'FEISHU' | 'WECOM' | 'DINGTALK'
 export type RunnerStatus = 'ONLINE' | 'OFFLINE' | 'DRAINING'
 export type IncidentStatus = 'DIAGNOSING' | 'DIAGNOSED' | 'HANDED_OFF' | 'RESOLVED' | 'IGNORED'
+export type ScheduleStatus = 'ACTIVE' | 'PAUSED'
 export type TaskStatus =
   | 'PLANNING'
   | 'WAITING_APPROVAL'
@@ -355,6 +356,21 @@ export interface TenantAuditReport {
   monthlyTokenLimit: number
 }
 
+export interface ScheduledAgentTaskView {
+  id: string
+  name: string
+  agentCode: string
+  cronExpression: string
+  prompt: string
+  deliveryChannel: string
+  status: ScheduleStatus
+  lastRunAt?: string
+  nextRunAt?: string
+  lastTaskId?: string
+  lastRunStatus?: string
+  runCount: number
+}
+
 export interface AgentTaskDetailView {
   task: AgentTaskView
   steps: AgentStepView[]
@@ -554,5 +570,23 @@ export const agentApi = {
   },
   getTenantAudit() {
     return client.get<any, Result<TenantAuditReport>>('/agent/governance/audit')
+  },
+
+  listSchedules() {
+    return client.get<any, Result<ScheduledAgentTaskView[]>>('/agent/schedules')
+  },
+  createSchedule(body: { name: string; agentCode: string; cronExpression: string; prompt: string; deliveryChannel?: string }) {
+    return client.post<any, Result<ScheduledAgentTaskView>>('/agent/schedules', body)
+  },
+  toggleSchedule(id: string, active: boolean) {
+    return client.put<any, Result<ScheduledAgentTaskView>>(`/agent/schedules/${encodeURIComponent(id)}/toggle`, null, {
+      params: { active },
+    })
+  },
+  triggerSchedule(id: string) {
+    return client.post<any, Result<ScheduledAgentTaskView>>(`/agent/schedules/${encodeURIComponent(id)}/trigger`)
+  },
+  deleteSchedule(id: string) {
+    return client.delete<any, Result<void>>(`/agent/schedules/${encodeURIComponent(id)}`)
   },
 }

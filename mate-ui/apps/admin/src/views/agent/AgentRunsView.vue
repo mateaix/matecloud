@@ -121,7 +121,50 @@
           </el-table-column>
         </el-table>
       </el-tab-pane>
+
+      <el-tab-pane label="定时任务" name="schedules">
+        <div class="toolbar">
+          <el-button type="primary" @click="schedDrawerVisible = true">新建定时任务</el-button>
+          <el-button @click="loadSchedules">刷新</el-button>
+        </div>
+        <el-table :data="schedules" stripe>
+          <el-table-column prop="name" label="任务名称" min-width="180" />
+          <el-table-column prop="agentCode" label="专家/团队" width="140" />
+          <el-table-column prop="cronExpression" label="Cron" width="130" />
+          <el-table-column prop="status" label="状态" width="110">
+            <template #default="{ row }">
+              <MateBadge :type="row.status === 'ACTIVE' ? 'success' : 'info'">{{ row.status }}</MateBadge>
+            </template>
+          </el-table-column>
+          <el-table-column prop="runCount" label="执行次数" width="90" />
+          <el-table-column prop="lastRunStatus" label="最近状态" width="120" />
+          <el-table-column label="操作" width="220" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="triggerSchedule(row.id)">立即触发</el-button>
+              <el-button link type="warning" @click="toggleSchedule(row.id, row.status !== 'ACTIVE')">
+                {{ row.status === 'ACTIVE' ? '暂停' : '启用' }}
+              </el-button>
+              <el-button link type="danger" @click="deleteSchedule(row.id)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
     </el-tabs>
+
+    <MateDrawer v-model="schedDrawerVisible" title="新建定时任务" size="460px">
+      <el-form :model="schedForm" label-position="top">
+        <el-form-item label="任务名称"><el-input v-model="schedForm.name" placeholder="每日健康巡检" /></el-form-item>
+        <el-form-item label="执行专家编码"><el-input v-model="schedForm.agentCode" placeholder="ops-sre" /></el-form-item>
+        <el-form-item label="Cron 表达式（5 段：分 时 日 月 周）">
+          <el-input v-model="schedForm.cronExpression" placeholder="0 9 * * *" />
+        </el-form-item>
+        <el-form-item label="指令提示词"><el-input v-model="schedForm.prompt" type="textarea" :rows="3" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="schedDrawerVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleCreateSchedule">保存</el-button>
+      </template>
+    </MateDrawer>
 
     <MateDrawer v-model="imDrawerVisible" title="IM 审批卡载荷预览" size="540px">
       <el-tabs v-model="imProviderTab" class="text-only-tabs">
@@ -151,6 +194,7 @@ import {
   type ImDispatchResult,
   type PreflightCheckReport,
   type ReleaseStatus,
+  type ScheduledAgentTaskView,
   type TaskStatus,
 } from '@matecloud/core'
 import HitlApprovalCard from './components/HitlApprovalCard.vue'
@@ -158,11 +202,20 @@ import HitlApprovalCard from './components/HitlApprovalCard.vue'
 defineOptions({ name: 'AgentRunsView' })
 
 const router = useRouter()
-const tab = ref<'tasks' | 'approvals' | 'releases'>('tasks')
+const tab = ref<'tasks' | 'approvals' | 'releases' | 'schedules'>('tasks')
 const statusFilter = ref<TaskStatus | undefined>(undefined)
 const tasks = ref<AgentTaskView[]>([])
 const approvals = ref<ApprovalGateView[]>([])
 const releases = ref<DeployReleaseView[]>([])
+const schedules = ref<ScheduledAgentTaskView[]>([])
+const schedDrawerVisible = ref(false)
+const schedForm = reactive({
+  name: '',
+  agentCode: 'ops-sre',
+  cronExpression: '0 9 * * *',
+  prompt: '巡检平台健康状态与最近错误日志',
+  deliveryChannel: 'SSE',
+})
 
 const releaseForm = reactive({
   serviceName: 'mate-system',
@@ -303,7 +356,36 @@ async function openImPreview(approvalId: string) {
   imDrawerVisible.value = true
 }
 
-onMounted(() => Promise.all([loadTasks(), loadApprovals(), loadReleases()]))
+async function loadSchedules() {
+  const res = await agentApi.listSchedules()
+  schedules.value = res.data || []
+}
+
+async function handleCreateSchedule() {
+  await agentApi.createSchedule(schedForm)
+  MateMessage.success('定时任务已创建')
+  schedDrawerVisible.value = false
+  Object.assign(schedForm, { name: '', agentCode: 'ops-sre', cronExpression: '0 9 * * *', prompt: '巡检平台健康状态与最近错误日志', deliveryChannel: 'SSE' })
+  await loadSchedules()
+}
+
+async function toggleSchedule(id: string, active: boolean) {
+  await agentApi.toggleSchedule(id, active)
+  await loadSchedules()
+}
+
+async function triggerSchedule(id: string) {
+  await agentApi.triggerSchedule(id)
+  MateMessage.success('已立即触发定时任务')
+  await Promise.all([loadSchedules(), loadTasks()])
+}
+
+async function deleteSchedule(id: string) {
+  await agentApi.deleteSchedule(id)
+  await loadSchedules()
+}
+
+onMounted(() => Promise.all([loadTasks(), loadApprovals(), loadReleases(), loadSchedules()]))
 </script>
 
 <style scoped>

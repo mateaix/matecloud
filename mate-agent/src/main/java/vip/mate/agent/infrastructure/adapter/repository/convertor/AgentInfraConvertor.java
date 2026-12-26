@@ -8,6 +8,7 @@ import vip.mate.agent.domain.model.aggregate.AgentWorkspaceAggregate;
 import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
 import vip.mate.agent.domain.model.aggregate.DeployReleaseAggregate;
 import vip.mate.agent.domain.model.aggregate.EdgeRunnerNodeAggregate;
+import vip.mate.agent.domain.model.aggregate.ScheduledAgentTaskAggregate;
 import vip.mate.agent.domain.model.aggregate.SreIncidentAggregate;
 import vip.mate.agent.domain.model.aggregate.TenantQuotaAggregate;
 import vip.mate.agent.domain.model.entity.AgentStepEntity;
@@ -21,6 +22,7 @@ import vip.mate.agent.infrastructure.dao.po.ApprovalGatePO;
 import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
 import vip.mate.agent.infrastructure.dao.po.EdgeRunnerNodePO;
 import vip.mate.agent.infrastructure.dao.po.KnowledgeDocPO;
+import vip.mate.agent.infrastructure.dao.po.ScheduledAgentTaskPO;
 import vip.mate.agent.infrastructure.dao.po.SreIncidentPO;
 import vip.mate.agent.infrastructure.dao.po.TeamDelegationPO;
 import vip.mate.agent.infrastructure.dao.po.TenantQuotaPO;
@@ -34,6 +36,7 @@ import vip.mate.agent.types.enums.HitlPolicy;
 import vip.mate.agent.types.enums.IncidentStatus;
 import vip.mate.agent.types.enums.ReleaseStatus;
 import vip.mate.agent.types.enums.RunnerStatus;
+import vip.mate.agent.types.enums.ScheduleStatus;
 import vip.mate.agent.types.enums.StepKind;
 import vip.mate.agent.types.enums.TaskMode;
 import vip.mate.agent.types.enums.TaskStatus;
@@ -98,6 +101,11 @@ public interface AgentInfraConvertor {
 
     TenantQuotaAggregate toQuotaDomain(TenantQuotaPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    ScheduledAgentTaskPO toSchedulePO(ScheduledAgentTaskAggregate aggregate);
+
+    ScheduledAgentTaskAggregate toScheduleDomain(ScheduledAgentTaskPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -142,4 +150,7 @@ public interface AgentInfraConvertor {
 
     default String fromIncidentStatus(IncidentStatus v) { return v == null ? null : v.name(); }
     default IncidentStatus toIncidentStatus(String v) { return v == null ? null : IncidentStatus.valueOf(v); }
+
+    default String fromScheduleStatus(ScheduleStatus v) { return v == null ? null : v.name(); }
+    default ScheduleStatus toScheduleStatus(String v) { return v == null ? null : ScheduleStatus.valueOf(v); }
 }
