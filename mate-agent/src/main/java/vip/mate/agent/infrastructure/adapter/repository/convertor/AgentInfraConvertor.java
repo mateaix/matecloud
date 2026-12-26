@@ -2,6 +2,7 @@ package vip.mate.agent.infrastructure.adapter.repository.convertor;
 
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import vip.mate.agent.domain.model.aggregate.AcpInboundSessionAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentMemoryAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentPluginAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
@@ -28,6 +29,7 @@ import vip.mate.agent.domain.model.entity.BrowserActionEntity;
 import vip.mate.agent.domain.model.entity.KnowledgeDocEntity;
 import vip.mate.agent.domain.model.entity.ProjectMemberEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
+import vip.mate.agent.infrastructure.dao.po.AcpInboundSessionPO;
 import vip.mate.agent.infrastructure.dao.po.AgentMemoryPO;
 import vip.mate.agent.infrastructure.dao.po.AgentPluginPO;
 import vip.mate.agent.infrastructure.dao.po.AgentProfilePO;
@@ -55,6 +57,7 @@ import vip.mate.agent.infrastructure.dao.po.TeamDelegationPO;
 import vip.mate.agent.infrastructure.dao.po.TenantQuotaPO;
 import vip.mate.agent.infrastructure.dao.po.TerminalSessionPO;
 import vip.mate.agent.types.enums.AcpBackendType;
+import vip.mate.agent.types.enums.AcpSessionStatus;
 import vip.mate.agent.types.enums.AgentKind;
 import vip.mate.agent.types.enums.AgentRoleType;
 import vip.mate.agent.types.enums.ApprovalStatus;
@@ -220,6 +223,11 @@ public interface AgentInfraConvertor {
 
     ConsoleThemeAggregate toThemeDomain(ConsoleThemePO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    AcpInboundSessionPO toAcpSessionPO(AcpInboundSessionAggregate aggregate);
+
+    AcpInboundSessionAggregate toAcpSessionDomain(AcpInboundSessionPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -315,4 +323,7 @@ public interface AgentInfraConvertor {
 
     default String fromThemeMode(ThemeMode v) { return v == null ? null : v.name(); }
     default ThemeMode toThemeMode(String v) { return v == null ? null : ThemeMode.valueOf(v); }
+
+    default String fromAcpSessionStatus(AcpSessionStatus v) { return v == null ? null : v.name(); }
+    default AcpSessionStatus toAcpSessionStatus(String v) { return v == null ? null : AcpSessionStatus.valueOf(v); }
 }

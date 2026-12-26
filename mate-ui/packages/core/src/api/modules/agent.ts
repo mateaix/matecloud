@@ -878,6 +878,22 @@ export const agentApi = {
   activateTheme(id: string) {
     return client.put<any, Result<ConsoleThemeView>>(`/agent/themes/${encodeURIComponent(id)}/activate`)
   },
+
+  listAcpSessions() {
+    return client.get<any, Result<AcpInboundSessionView[]>>('/agent/acp/sessions')
+  },
+}
+
+export type AcpSessionStatus = 'INITIALIZED' | 'ACTIVE' | 'CLOSED'
+
+export interface AcpInboundSessionView {
+  id: string
+  clientName: string
+  clientVersion?: string
+  agentCode: string
+  linkedTaskId?: string
+  protocolVersion: string
+  status: AcpSessionStatus
 }
 
 export type ThemeMode = 'LIGHT' | 'DARK'
