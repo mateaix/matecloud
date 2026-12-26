@@ -828,6 +828,36 @@ export const agentApi = {
   deleteBrowserSession(id: string) {
     return client.delete<any, Result<void>>(`/agent/browser/sessions/${encodeURIComponent(id)}`)
   },
+
+  listTerminalSessions() {
+    return client.get<any, Result<TerminalSessionView[]>>('/agent/terminal/sessions')
+  },
+  analyzeTerminalCommand(command: string) {
+    return client.post<any, Result<TerminalCommandAdvice>>('/agent/terminal/sessions/analyze', { command })
+  },
+  diagnoseTerminalOutput(command: string, stderrText: string) {
+    return client.post<any, Result<string>>('/agent/terminal/sessions/diagnose', { command, stderrText })
+  },
+}
+
+export type TerminalSessionStatus = 'OPEN' | 'CLOSED'
+
+export interface TerminalSessionView {
+  id: string
+  workspaceId?: string
+  title: string
+  shellKind: string
+  status: TerminalSessionStatus
+  historyJson: string
+}
+
+export interface TerminalCommandAdvice {
+  rawCommand: string
+  allowed: boolean
+  riskLevel: string
+  explanation: string
+  warnings: string[]
+  suggestedFix?: string
 }
 
 export type BrowserSessionStatus = 'ACTIVE' | 'RECORDING' | 'STOPPED'

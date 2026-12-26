@@ -213,6 +213,21 @@
         </el-table>
         <pre v-if="exportedScript" class="im-pre" style="margin-top: 12px">{{ exportedScript }}</pre>
       </el-tab-pane>
+
+      <el-tab-pane label="Terminal AI+" name="terminal">
+        <div class="toolbar">
+          <el-input v-model="termCommand" placeholder="输入命令进行沙箱安全评估与解读（如 mvn test -pl mate-agent）" style="width: 420px" @keydown.enter="handleAnalyzeCmd" />
+          <el-button type="primary" @click="handleAnalyzeCmd">安全解读</el-button>
+        </div>
+        <el-alert
+          v-if="termAdvice"
+          :type="termAdvice.allowed ? (termAdvice.riskLevel === 'L2' ? 'warning' : 'success') : 'error'"
+          :title="`[${termAdvice.riskLevel}] ${termAdvice.explanation}`"
+          :description="[...termAdvice.warnings, termAdvice.suggestedFix].filter(Boolean).join(' · ') || '可安全执行'"
+          show-icon
+          class="preflight-alert"
+        />
+      </el-tab-pane>
     </el-tabs>
 
     <MateDrawer v-model="schedDrawerVisible" title="新建定时任务" size="460px">
@@ -262,13 +277,16 @@ import {
   type ReleaseStatus,
   type ScheduledAgentTaskView,
   type TaskStatus,
+  type TerminalCommandAdvice,
 } from '@matecloud/core'
 import HitlApprovalCard from './components/HitlApprovalCard.vue'
 
 defineOptions({ name: 'AgentRunsView' })
 
 const router = useRouter()
-const tab = ref<'tasks' | 'approvals' | 'releases' | 'schedules' | 'projects' | 'browser'>('tasks')
+const tab = ref<'tasks' | 'approvals' | 'releases' | 'schedules' | 'projects' | 'browser' | 'terminal'>('tasks')
+const termCommand = ref('git status')
+const termAdvice = ref<TerminalCommandAdvice | null>(null)
 const browserSessions = ref<BrowserSessionView[]>([])
 const browserForm = reactive({ title: '', startUrl: 'https://example.com' })
 const exportedScript = ref('')
@@ -510,6 +528,12 @@ async function previewBrowserScript(id: string) {
 async function removeBrowserSession(id: string) {
   await agentApi.deleteBrowserSession(id)
   await loadBrowserSessions()
+}
+
+async function handleAnalyzeCmd() {
+  if (!termCommand.value.trim()) return
+  const res = await agentApi.analyzeTerminalCommand(termCommand.value.trim())
+  termAdvice.value = res.data || null
 }
 
 onMounted(() => Promise.all([loadTasks(), loadApprovals(), loadReleases(), loadSchedules(), loadProjects(), loadBrowserSessions()]))

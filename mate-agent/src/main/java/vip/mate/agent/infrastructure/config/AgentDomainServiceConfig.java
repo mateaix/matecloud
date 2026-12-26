@@ -12,6 +12,7 @@ import vip.mate.agent.domain.service.PayloadOffloadDomainService;
 import vip.mate.agent.domain.service.SandboxCommandPolicyService;
 import vip.mate.agent.domain.service.SkillDistillationDomainService;
 import vip.mate.agent.domain.service.SloRollbackPolicyService;
+import vip.mate.agent.domain.service.TerminalAssistantDomainService;
 import vip.mate.agent.domain.service.ToolGovernanceDomainService;
 
 @Configuration
@@ -70,5 +71,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public BrowserScriptExportDomainService browserScriptExportDomainService() {
         return new BrowserScriptExportDomainService();
+    }
+
+    @Bean
+    public TerminalAssistantDomainService terminalAssistantDomainService(SandboxCommandPolicyService policyService) {
+        return new TerminalAssistantDomainService(policyService);
     }
 }

@@ -18,6 +18,7 @@ import vip.mate.agent.domain.model.aggregate.SkillDistillationAggregate;
 import vip.mate.agent.domain.model.aggregate.SkillPackageAggregate;
 import vip.mate.agent.domain.model.aggregate.SreIncidentAggregate;
 import vip.mate.agent.domain.model.aggregate.TenantQuotaAggregate;
+import vip.mate.agent.domain.model.aggregate.TerminalSessionAggregate;
 import vip.mate.agent.domain.model.entity.AgentSkillBindingEntity;
 import vip.mate.agent.domain.model.entity.AgentStepEntity;
 import vip.mate.agent.domain.model.entity.BrowserActionEntity;
@@ -46,6 +47,7 @@ import vip.mate.agent.infrastructure.dao.po.SkillPackagePO;
 import vip.mate.agent.infrastructure.dao.po.SreIncidentPO;
 import vip.mate.agent.infrastructure.dao.po.TeamDelegationPO;
 import vip.mate.agent.infrastructure.dao.po.TenantQuotaPO;
+import vip.mate.agent.infrastructure.dao.po.TerminalSessionPO;
 import vip.mate.agent.types.enums.AcpBackendType;
 import vip.mate.agent.types.enums.AgentKind;
 import vip.mate.agent.types.enums.AgentRoleType;
@@ -71,6 +73,7 @@ import vip.mate.agent.types.enums.ScheduleStatus;
 import vip.mate.agent.types.enums.StepKind;
 import vip.mate.agent.types.enums.TaskMode;
 import vip.mate.agent.types.enums.TaskStatus;
+import vip.mate.agent.types.enums.TerminalSessionStatus;
 import vip.mate.agent.types.enums.ToolRiskLevel;
 import vip.mate.agent.types.enums.WorkspaceStatus;
 
@@ -187,6 +190,11 @@ public interface AgentInfraConvertor {
 
     BrowserActionEntity toBrowserActionDomain(BrowserActionPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    TerminalSessionPO toTerminalSessionPO(TerminalSessionAggregate aggregate);
+
+    TerminalSessionAggregate toTerminalSessionDomain(TerminalSessionPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -267,4 +275,7 @@ public interface AgentInfraConvertor {
 
     default String fromBrowserActionType(BrowserActionType v) { return v == null ? null : v.name(); }
     default BrowserActionType toBrowserActionType(String v) { return v == null ? null : BrowserActionType.valueOf(v); }
+
+    default String fromTerminalSessionStatus(TerminalSessionStatus v) { return v == null ? null : v.name(); }
+    default TerminalSessionStatus toTerminalSessionStatus(String v) { return v == null ? null : TerminalSessionStatus.valueOf(v); }
 }
