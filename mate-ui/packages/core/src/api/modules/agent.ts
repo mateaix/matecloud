@@ -801,6 +801,57 @@ export const agentApi = {
   dismissDistillation(id: string) {
     return client.post<any, Result<SkillDistillationView>>(`/agent/distillations/${encodeURIComponent(id)}/dismiss`)
   },
+
+  listBrowserSessions() {
+    return client.get<any, Result<BrowserSessionView[]>>('/agent/browser/sessions')
+  },
+  createBrowserSession(body: { taskId?: string; title: string; startUrl: string; cdpEndpoint?: string; viewport?: string }) {
+    return client.post<any, Result<BrowserSessionView>>('/agent/browser/sessions', body)
+  },
+  toggleBrowserRecording(id: string, recording: boolean) {
+    return client.put<any, Result<BrowserSessionView>>(`/agent/browser/sessions/${encodeURIComponent(id)}/recording`, null, {
+      params: { recording },
+    })
+  },
+  listBrowserActions(id: string) {
+    return client.get<any, Result<BrowserActionView[]>>(`/agent/browser/sessions/${encodeURIComponent(id)}/actions`)
+  },
+  appendBrowserAction(id: string, body: { actionType: BrowserActionType; selector?: string; targetUrl?: string; inputValue?: string; note?: string }) {
+    return client.post<any, Result<BrowserActionView>>(`/agent/browser/sessions/${encodeURIComponent(id)}/actions`, body)
+  },
+  exportBrowserScript(id: string) {
+    return client.get<any, Result<string>>(`/agent/browser/sessions/${encodeURIComponent(id)}/export-script`)
+  },
+  exportBrowserSkill(id: string) {
+    return client.post<any, Result<SkillPackageView>>(`/agent/browser/sessions/${encodeURIComponent(id)}/export-skill`)
+  },
+  deleteBrowserSession(id: string) {
+    return client.delete<any, Result<void>>(`/agent/browser/sessions/${encodeURIComponent(id)}`)
+  },
+}
+
+export type BrowserSessionStatus = 'ACTIVE' | 'RECORDING' | 'STOPPED'
+export type BrowserActionType = 'NAVIGATE' | 'CLICK' | 'TYPE' | 'WAIT' | 'ASSERT' | 'SCREENSHOT'
+
+export interface BrowserSessionView {
+  id: string
+  taskId?: string
+  title: string
+  startUrl: string
+  cdpEndpoint?: string
+  status: BrowserSessionStatus
+  viewport: string
+}
+
+export interface BrowserActionView {
+  id: string
+  sessionId: string
+  seqNo: number
+  actionType: BrowserActionType
+  selector?: string
+  targetUrl?: string
+  inputValueMasked?: string
+  note?: string
 }
 
 export type DistillationStatus = 'CANDIDATE' | 'PROMOTED' | 'DISMISSED'

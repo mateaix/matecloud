@@ -184,6 +184,35 @@
           </el-table-column>
         </el-table>
       </el-tab-pane>
+
+      <el-tab-pane label="Browser AI+" name="browser">
+        <div class="toolbar">
+          <el-input v-model="browserForm.title" placeholder="会话标题（如 登录冒烟）" style="width: 190px" />
+          <el-input v-model="browserForm.startUrl" placeholder="起始 URL（仅 http/https）" style="width: 280px" />
+          <el-button type="primary" @click="handleCreateBrowser">创建会话</el-button>
+          <el-button @click="loadBrowserSessions">刷新</el-button>
+        </div>
+        <el-table :data="browserSessions" stripe>
+          <el-table-column prop="title" label="标题" width="180" />
+          <el-table-column prop="startUrl" label="起始 URL" min-width="240" show-overflow-tooltip />
+          <el-table-column prop="viewport" label="视口" width="110" />
+          <el-table-column prop="status" label="状态" width="120">
+            <template #default="{ row }">
+              <MateBadge :type="row.status === 'RECORDING' ? 'warning' : 'info'">{{ row.status }}</MateBadge>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="260" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="toggleBrowserRec(row.id, row.status !== 'RECORDING')">
+                {{ row.status === 'RECORDING' ? '停止录制' : '开始录制' }}
+              </el-button>
+              <el-button link type="success" @click="previewBrowserScript(row.id)">导出脚本</el-button>
+              <el-button link type="danger" @click="removeBrowserSession(row.id)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <pre v-if="exportedScript" class="im-pre" style="margin-top: 12px">{{ exportedScript }}</pre>
+      </el-tab-pane>
     </el-tabs>
 
     <MateDrawer v-model="schedDrawerVisible" title="新建定时任务" size="460px">
@@ -225,6 +254,7 @@ import {
   type AgentProjectView,
   type AgentTaskView,
   type ApprovalGateView,
+  type BrowserSessionView,
   type DeployReleaseView,
   type ImChannelProvider,
   type ImDispatchResult,
@@ -238,7 +268,10 @@ import HitlApprovalCard from './components/HitlApprovalCard.vue'
 defineOptions({ name: 'AgentRunsView' })
 
 const router = useRouter()
-const tab = ref<'tasks' | 'approvals' | 'releases' | 'schedules' | 'projects'>('tasks')
+const tab = ref<'tasks' | 'approvals' | 'releases' | 'schedules' | 'projects' | 'browser'>('tasks')
+const browserSessions = ref<BrowserSessionView[]>([])
+const browserForm = reactive({ title: '', startUrl: 'https://example.com' })
+const exportedScript = ref('')
 const projects = ref<AgentProjectView[]>([])
 const projForm = reactive({ projectCode: '', name: '', repoUrl: '' })
 const statusFilter = ref<TaskStatus | undefined>(undefined)
@@ -451,7 +484,35 @@ async function distillTask(taskId: string) {
   MateMessage.success(`已生成技能候选：${res.data.proposedTitle}`)
 }
 
-onMounted(() => Promise.all([loadTasks(), loadApprovals(), loadReleases(), loadSchedules(), loadProjects()]))
+async function loadBrowserSessions() {
+  const res = await agentApi.listBrowserSessions()
+  browserSessions.value = res.data || []
+}
+
+async function handleCreateBrowser() {
+  if (!browserForm.title.trim() || !browserForm.startUrl.trim()) return
+  await agentApi.createBrowserSession({ ...browserForm })
+  MateMessage.success('浏览器会话已创建')
+  Object.assign(browserForm, { title: '', startUrl: 'https://example.com' })
+  await loadBrowserSessions()
+}
+
+async function toggleBrowserRec(id: string, recording: boolean) {
+  await agentApi.toggleBrowserRecording(id, recording)
+  await loadBrowserSessions()
+}
+
+async function previewBrowserScript(id: string) {
+  const res = await agentApi.exportBrowserScript(id)
+  exportedScript.value = res.data || ''
+}
+
+async function removeBrowserSession(id: string) {
+  await agentApi.deleteBrowserSession(id)
+  await loadBrowserSessions()
+}
+
+onMounted(() => Promise.all([loadTasks(), loadApprovals(), loadReleases(), loadSchedules(), loadProjects(), loadBrowserSessions()]))
 </script>
 
 <style scoped>

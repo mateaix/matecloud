@@ -9,6 +9,7 @@ import vip.mate.agent.domain.model.aggregate.AgentTaskAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentWorkspaceAggregate;
 import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
 import vip.mate.agent.domain.model.aggregate.BridgePeerAggregate;
+import vip.mate.agent.domain.model.aggregate.BrowserSessionAggregate;
 import vip.mate.agent.domain.model.aggregate.ConnectorInstanceAggregate;
 import vip.mate.agent.domain.model.aggregate.DeployReleaseAggregate;
 import vip.mate.agent.domain.model.aggregate.EdgeRunnerNodeAggregate;
@@ -19,6 +20,7 @@ import vip.mate.agent.domain.model.aggregate.SreIncidentAggregate;
 import vip.mate.agent.domain.model.aggregate.TenantQuotaAggregate;
 import vip.mate.agent.domain.model.entity.AgentSkillBindingEntity;
 import vip.mate.agent.domain.model.entity.AgentStepEntity;
+import vip.mate.agent.domain.model.entity.BrowserActionEntity;
 import vip.mate.agent.domain.model.entity.KnowledgeDocEntity;
 import vip.mate.agent.domain.model.entity.ProjectMemberEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
@@ -31,6 +33,8 @@ import vip.mate.agent.infrastructure.dao.po.AgentTaskPO;
 import vip.mate.agent.infrastructure.dao.po.AgentWorkspacePO;
 import vip.mate.agent.infrastructure.dao.po.ApprovalGatePO;
 import vip.mate.agent.infrastructure.dao.po.BridgePeerPO;
+import vip.mate.agent.infrastructure.dao.po.BrowserActionPO;
+import vip.mate.agent.infrastructure.dao.po.BrowserSessionPO;
 import vip.mate.agent.infrastructure.dao.po.ConnectorInstancePO;
 import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
 import vip.mate.agent.infrastructure.dao.po.EdgeRunnerNodePO;
@@ -47,6 +51,8 @@ import vip.mate.agent.types.enums.AgentKind;
 import vip.mate.agent.types.enums.AgentRoleType;
 import vip.mate.agent.types.enums.ApprovalStatus;
 import vip.mate.agent.types.enums.BridgePeerStatus;
+import vip.mate.agent.types.enums.BrowserActionType;
+import vip.mate.agent.types.enums.BrowserSessionStatus;
 import vip.mate.agent.types.enums.ConnectorAuthKind;
 import vip.mate.agent.types.enums.ConnectorMcpMode;
 import vip.mate.agent.types.enums.DelegationStatus;
@@ -171,6 +177,16 @@ public interface AgentInfraConvertor {
 
     SkillDistillationAggregate toDistillationDomain(SkillDistillationPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    BrowserSessionPO toBrowserSessionPO(BrowserSessionAggregate aggregate);
+
+    BrowserSessionAggregate toBrowserSessionDomain(BrowserSessionPO po);
+
+    @Mapping(target = "deleted", ignore = true)
+    BrowserActionPO toBrowserActionPO(BrowserActionEntity entity);
+
+    BrowserActionEntity toBrowserActionDomain(BrowserActionPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -245,4 +261,10 @@ public interface AgentInfraConvertor {
 
     default String fromDistillationStatus(DistillationStatus v) { return v == null ? null : v.name(); }
     default DistillationStatus toDistillationStatus(String v) { return v == null ? null : DistillationStatus.valueOf(v); }
+
+    default String fromBrowserSessionStatus(BrowserSessionStatus v) { return v == null ? null : v.name(); }
+    default BrowserSessionStatus toBrowserSessionStatus(String v) { return v == null ? null : BrowserSessionStatus.valueOf(v); }
+
+    default String fromBrowserActionType(BrowserActionType v) { return v == null ? null : v.name(); }
+    default BrowserActionType toBrowserActionType(String v) { return v == null ? null : BrowserActionType.valueOf(v); }
 }

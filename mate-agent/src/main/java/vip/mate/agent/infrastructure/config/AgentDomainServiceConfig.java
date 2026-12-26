@@ -3,6 +3,7 @@ package vip.mate.agent.infrastructure.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import vip.mate.agent.domain.service.BridgeFederationDomainService;
+import vip.mate.agent.domain.service.BrowserScriptExportDomainService;
 import vip.mate.agent.domain.service.CronScheduleDomainService;
 import vip.mate.agent.domain.service.KnowledgeSearchDomainService;
 import vip.mate.agent.domain.service.MbtiPersonaCatalogService;
@@ -64,5 +65,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public SkillDistillationDomainService skillDistillationDomainService() {
         return new SkillDistillationDomainService();
+    }
+
+    @Bean
+    public BrowserScriptExportDomainService browserScriptExportDomainService() {
+        return new BrowserScriptExportDomainService();
     }
 }
