@@ -856,6 +856,36 @@ export const agentApi = {
   deleteDevice(id: string) {
     return client.delete<any, Result<void>>(`/agent/devices/${encodeURIComponent(id)}`)
   },
+
+  listPlugins() {
+    return client.get<any, Result<AgentPluginView[]>>('/agent/plugins')
+  },
+  installPlugin(body: { pluginCode: string; name: string; version: string; author?: string; description?: string; permissions?: string[] }) {
+    return client.post<any, Result<AgentPluginView>>('/agent/plugins', body)
+  },
+  togglePlugin(id: string, enabled: boolean) {
+    return client.put<any, Result<AgentPluginView>>(`/agent/plugins/${encodeURIComponent(id)}/enabled`, null, {
+      params: { enabled },
+    })
+  },
+  uninstallPlugin(id: string) {
+    return client.delete<any, Result<void>>(`/agent/plugins/${encodeURIComponent(id)}`)
+  },
+}
+
+export type PluginStatus = 'INSTALLED' | 'ENABLED' | 'DISABLED'
+
+export interface AgentPluginView {
+  id: string
+  pluginCode: string
+  name: string
+  version: string
+  author?: string
+  description?: string
+  entryPoint?: string
+  permissionsJson?: string
+  status: PluginStatus
+  builtin?: number
 }
 
 export type DevicePlatform = 'MACOS' | 'LINUX' | 'WINDOWS' | 'HEADLESS'

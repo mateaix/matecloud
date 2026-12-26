@@ -15,6 +15,7 @@
       <el-tab-pane label="专家市场" name="market" />
       <el-tab-pane label="技能包" name="skills" />
       <el-tab-pane label="连接器" name="connectors" />
+      <el-tab-pane label="插件市场" name="plugins" />
       <el-tab-pane label="工具目录" name="tools" />
     </el-tabs>
 
@@ -129,6 +130,29 @@
       </MateCatalogCard>
     </div>
 
+    <div v-else-if="activeTab === 'plugins'" class="catalog-grid">
+      <MateCatalogCard
+        v-for="pl in plugins"
+        :key="pl.id"
+        :title="pl.name"
+        :code="pl.pluginCode"
+        :description="pl.description"
+        compact
+      >
+        <template #icon><Wrench :size="20" /></template>
+        <template #status>
+          <MateBadge :type="pl.status === 'ENABLED' ? 'success' : 'info'">{{ pl.status }}</MateBadge>
+          <MateBadge type="warning">v{{ pl.version }}</MateBadge>
+        </template>
+        <template #footer-left><span>{{ pl.author || 'matecloud' }}</span></template>
+        <template #footer-right>
+          <el-button size="small" :type="pl.status === 'ENABLED' ? 'warning' : 'primary'" @click="togglePlugin(pl)">
+            {{ pl.status === 'ENABLED' ? '禁用' : '启用' }}
+          </el-button>
+        </template>
+      </MateCatalogCard>
+    </div>
+
     <div v-else class="tools-tab-body">
       <div v-if="acpBackends.length" class="acp-strip">
         <span class="acp-label">ACP 外委运行时</span>
@@ -218,6 +242,7 @@ import {
   agentApi,
   type AcpBackendInfo,
   type AgentKind,
+  type AgentPluginView,
   type AgentProfileSave,
   type AgentProfileView,
   type AgentToolDescriptor,
@@ -230,7 +255,8 @@ import {
 defineOptions({ name: 'AgentExpertsView' })
 
 const router = useRouter()
-const activeTab = ref<'experts' | 'teams' | 'market' | 'skills' | 'connectors' | 'tools'>('experts')
+const activeTab = ref<'experts' | 'teams' | 'market' | 'skills' | 'connectors' | 'plugins' | 'tools'>('experts')
+const plugins = ref<AgentPluginView[]>([])
 const profiles = ref<AgentProfileView[]>([])
 const marketplace = ref<AgentProfileView[]>([])
 const mbtiList = ref<MbtiPersonaTemplate[]>([])
@@ -262,7 +288,7 @@ const teams = computed(() => profiles.value.filter((p) => p.kind === 'TEAM'))
 const displayedProfiles = computed(() => (activeTab.value === 'teams' ? teams.value : experts.value))
 
 async function load() {
-  const [pRes, tRes, bRes, sRes, ccRes, ciRes, mRes, mbRes] = await Promise.all([
+  const [pRes, tRes, bRes, sRes, ccRes, ciRes, mRes, mbRes, plRes] = await Promise.all([
     agentApi.listProfiles(),
     agentApi.listTools(),
     agentApi.listAcpBackends().catch(() => ({ data: [] as AcpBackendInfo[] })),
@@ -271,6 +297,7 @@ async function load() {
     agentApi.listConnectors().catch(() => ({ data: [] as ConnectorInstanceView[] })),
     agentApi.listMarketplace().catch(() => ({ data: [] as AgentProfileView[] })),
     agentApi.listMbtiCatalog().catch(() => ({ data: [] as MbtiPersonaTemplate[] })),
+    agentApi.listPlugins().catch(() => ({ data: [] as AgentPluginView[] })),
   ])
   profiles.value = pRes.data || []
   tools.value = tRes.data || []
@@ -280,6 +307,12 @@ async function load() {
   connectorInstances.value = ciRes.data || []
   marketplace.value = mRes.data || []
   mbtiList.value = mbRes.data || []
+  plugins.value = plRes.data || []
+}
+
+async function togglePlugin(pl: AgentPluginView) {
+  await agentApi.togglePlugin(pl.id, pl.status !== 'ENABLED')
+  await load()
 }
 
 async function handleFork(m: AgentProfileView) {

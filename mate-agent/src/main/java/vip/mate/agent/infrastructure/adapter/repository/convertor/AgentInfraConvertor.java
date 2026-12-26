@@ -3,6 +3,7 @@ package vip.mate.agent.infrastructure.adapter.repository.convertor;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import vip.mate.agent.domain.model.aggregate.AgentMemoryAggregate;
+import vip.mate.agent.domain.model.aggregate.AgentPluginAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentProjectAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentTaskAggregate;
@@ -27,6 +28,7 @@ import vip.mate.agent.domain.model.entity.KnowledgeDocEntity;
 import vip.mate.agent.domain.model.entity.ProjectMemberEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
 import vip.mate.agent.infrastructure.dao.po.AgentMemoryPO;
+import vip.mate.agent.infrastructure.dao.po.AgentPluginPO;
 import vip.mate.agent.infrastructure.dao.po.AgentProfilePO;
 import vip.mate.agent.infrastructure.dao.po.AgentProjectPO;
 import vip.mate.agent.infrastructure.dao.po.AgentSkillBindingPO;
@@ -67,6 +69,7 @@ import vip.mate.agent.types.enums.HandoffStatus;
 import vip.mate.agent.types.enums.HitlPolicy;
 import vip.mate.agent.types.enums.IncidentStatus;
 import vip.mate.agent.types.enums.MemoryTier;
+import vip.mate.agent.types.enums.PluginStatus;
 import vip.mate.agent.types.enums.ProjectMemberType;
 import vip.mate.agent.types.enums.ProjectRole;
 import vip.mate.agent.types.enums.ProjectStatus;
@@ -204,6 +207,11 @@ public interface AgentInfraConvertor {
 
     RemoteDeviceAggregate toDeviceDomain(RemoteDevicePO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    AgentPluginPO toPluginPO(AgentPluginAggregate aggregate);
+
+    AgentPluginAggregate toPluginDomain(AgentPluginPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -293,4 +301,7 @@ public interface AgentInfraConvertor {
 
     default String fromDeviceStatus(DeviceStatus v) { return v == null ? null : v.name(); }
     default DeviceStatus toDeviceStatus(String v) { return v == null ? null : DeviceStatus.valueOf(v); }
+
+    default String fromPluginStatus(PluginStatus v) { return v == null ? null : v.name(); }
+    default PluginStatus toPluginStatus(String v) { return v == null ? null : PluginStatus.valueOf(v); }
 }
