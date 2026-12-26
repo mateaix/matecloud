@@ -11,9 +11,13 @@ import org.springframework.core.io.ClassPathResource;
 import vip.mate.agent.infrastructure.dao.AgentProfileDao;
 import vip.mate.agent.infrastructure.dao.AgentStepDao;
 import vip.mate.agent.infrastructure.dao.AgentTaskDao;
+import vip.mate.agent.infrastructure.dao.AgentWorkspaceDao;
 import vip.mate.agent.infrastructure.dao.ApprovalGateDao;
+import vip.mate.agent.infrastructure.dao.TeamDelegationDao;
 import vip.mate.agent.infrastructure.dao.po.AgentTaskPO;
+import vip.mate.agent.infrastructure.dao.po.AgentWorkspacePO;
 import vip.mate.agent.infrastructure.dao.po.ApprovalGatePO;
+import vip.mate.agent.infrastructure.dao.po.TeamDelegationPO;
 import vip.mate.starter.ds.config.DataSourceAutoConfiguration;
 
 import javax.sql.DataSource;
@@ -81,6 +85,29 @@ class AgentPersistenceWiringTest {
                     gate.setTitle("Apply gray");
                     gate.setStatus("PENDING");
                     assertThat(approvalDao.insert(gate)).isEqualTo(1);
+
+                    AgentWorkspaceDao wsDao = context.getBean(AgentWorkspaceDao.class);
+                    AgentWorkspacePO ws = new AgentWorkspacePO();
+                    ws.setTenantId("0");
+                    ws.setTaskId(task.getId());
+                    ws.setBranchName("agent/" + task.getId());
+                    ws.setBaseRef("HEAD");
+                    ws.setStatus("READY");
+                    ws.setHandoffStatus("AGENT_CONTROL");
+                    assertThat(wsDao.insert(ws)).isEqualTo(1);
+                    assertThat(ws.getId()).isNotBlank();
+
+                    TeamDelegationDao delDao = context.getBean(TeamDelegationDao.class);
+                    TeamDelegationPO del = new TeamDelegationPO();
+                    del.setTenantId("0");
+                    del.setTaskId(task.getId());
+                    del.setMemberCode("ops-sre");
+                    del.setMemberThreadId(task.getId() + "::ops-sre");
+                    del.setWorkspaceId(ws.getId());
+                    del.setAcpBackend("BUILTIN");
+                    del.setStatus("SUCCEEDED");
+                    assertThat(delDao.insert(del)).isEqualTo(1);
+                    assertThat(delDao.selectCount(null)).isEqualTo(1);
                 });
     }
 }

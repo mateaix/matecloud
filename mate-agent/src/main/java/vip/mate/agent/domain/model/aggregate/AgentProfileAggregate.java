@@ -33,7 +33,8 @@ import java.util.Set;
 public class AgentProfileAggregate extends BaseEntity {
 
     public static final Set<String> FORBIDDEN_TEAM_HOST_TOOLS = Set.of(
-            "shell_exec", "file_write", "git_commit", "deploy_release", "gateway_gray_apply"
+            "shell_exec", "file_write", "git_commit", "deploy_release", "gateway_gray_apply",
+            "workspace_write_file", "workspace_exec_test"
     );
 
     public static final List<String> DEFAULT_TEAM_HOST_TOOLS = List.of(

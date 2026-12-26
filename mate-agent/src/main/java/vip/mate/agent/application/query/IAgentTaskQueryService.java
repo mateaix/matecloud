@@ -70,10 +70,46 @@ public interface IAgentTaskQueryService {
             LocalDateTime createdAt
     ) {}
 
+    record AgentWorkspaceView(
+            String id,
+            String taskId,
+            String repoPath,
+            String worktreePath,
+            String branchName,
+            String baseRef,
+            String status,
+            String handoffStatus,
+            String handoffOwnerId,
+            String handoffNote,
+            String previewUrl,
+            String lastDiffStat,
+            LocalDateTime updatedAt
+    ) {}
+
+    record TeamDelegationView(
+            String id,
+            String taskId,
+            String memberAgentId,
+            String memberCode,
+            String memberName,
+            String memberThreadId,
+            String workspaceId,
+            String acpBackend,
+            String status,
+            String resultSummary,
+            Long latencyMs,
+            Integer tokenCost,
+            String errorMessage,
+            LocalDateTime startedAt,
+            LocalDateTime finishedAt
+    ) {}
+
     record AgentTaskDetailView(
             AgentTaskView task,
             List<AgentStepView> steps,
-            List<ApprovalGateView> approvals
+            List<ApprovalGateView> approvals,
+            AgentWorkspaceView workspace,
+            List<TeamDelegationView> delegations
     ) {}
 
     List<AgentTaskView> listRecent(TaskStatus status, int limit);

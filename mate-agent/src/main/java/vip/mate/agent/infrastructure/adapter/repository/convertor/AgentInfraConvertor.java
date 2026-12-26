@@ -4,20 +4,28 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentTaskAggregate;
+import vip.mate.agent.domain.model.aggregate.AgentWorkspaceAggregate;
 import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
 import vip.mate.agent.domain.model.entity.AgentStepEntity;
+import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
 import vip.mate.agent.infrastructure.dao.po.AgentProfilePO;
 import vip.mate.agent.infrastructure.dao.po.AgentStepPO;
 import vip.mate.agent.infrastructure.dao.po.AgentTaskPO;
+import vip.mate.agent.infrastructure.dao.po.AgentWorkspacePO;
 import vip.mate.agent.infrastructure.dao.po.ApprovalGatePO;
+import vip.mate.agent.infrastructure.dao.po.TeamDelegationPO;
+import vip.mate.agent.types.enums.AcpBackendType;
 import vip.mate.agent.types.enums.AgentKind;
 import vip.mate.agent.types.enums.AgentRoleType;
 import vip.mate.agent.types.enums.ApprovalStatus;
+import vip.mate.agent.types.enums.DelegationStatus;
+import vip.mate.agent.types.enums.HandoffStatus;
 import vip.mate.agent.types.enums.HitlPolicy;
 import vip.mate.agent.types.enums.StepKind;
 import vip.mate.agent.types.enums.TaskMode;
 import vip.mate.agent.types.enums.TaskStatus;
 import vip.mate.agent.types.enums.ToolRiskLevel;
+import vip.mate.agent.types.enums.WorkspaceStatus;
 
 @Mapper(componentModel = "spring")
 public interface AgentInfraConvertor {
@@ -42,6 +50,16 @@ public interface AgentInfraConvertor {
 
     ApprovalGateAggregate toApprovalDomain(ApprovalGatePO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    AgentWorkspacePO toWorkspacePO(AgentWorkspaceAggregate aggregate);
+
+    AgentWorkspaceAggregate toWorkspaceDomain(AgentWorkspacePO po);
+
+    @Mapping(target = "deleted", ignore = true)
+    TeamDelegationPO toDelegationPO(TeamDelegationEntity entity);
+
+    TeamDelegationEntity toDelegationDomain(TeamDelegationPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -65,4 +83,16 @@ public interface AgentInfraConvertor {
 
     default String fromApprovalStatus(ApprovalStatus v) { return v == null ? null : v.name(); }
     default ApprovalStatus toApprovalStatus(String v) { return v == null ? null : ApprovalStatus.valueOf(v); }
+
+    default String fromWorkspaceStatus(WorkspaceStatus v) { return v == null ? null : v.name(); }
+    default WorkspaceStatus toWorkspaceStatus(String v) { return v == null ? null : WorkspaceStatus.valueOf(v); }
+
+    default String fromHandoffStatus(HandoffStatus v) { return v == null ? null : v.name(); }
+    default HandoffStatus toHandoffStatus(String v) { return v == null ? null : HandoffStatus.valueOf(v); }
+
+    default String fromDelegationStatus(DelegationStatus v) { return v == null ? null : v.name(); }
+    default DelegationStatus toDelegationStatus(String v) { return v == null ? null : DelegationStatus.valueOf(v); }
+
+    default String fromAcpBackendType(AcpBackendType v) { return v == null ? null : v.name(); }
+    default AcpBackendType toAcpBackendType(String v) { return v == null ? null : AcpBackendType.valueOf(v); }
 }

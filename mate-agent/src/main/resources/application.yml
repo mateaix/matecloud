@@ -27,6 +27,21 @@ mate:
       signature-required: ${MATE_AGENT_SIGNATURE_REQUIRED:true}
       secret: ${MATE_GATEWAY_INTERNAL_SECRET:dev-only-gateway-internal-secret-change-in-prod-min-32}
       skew-ms: 300000
+    runner:
+      workspace-root: ${MATE_AGENT_WORKSPACE_ROOT:${java.io.tmpdir}/mate-agent-worktrees}
+      repo-root: ${MATE_AGENT_REPO_ROOT:}
+      command-timeout-seconds: ${MATE_AGENT_CMD_TIMEOUT:60}
+      max-output-bytes: 65536
+    acp:
+      claude-code:
+        enabled: ${MATE_AGENT_ACP_CLAUDE_ENABLED:false}
+        binary: ${MATE_AGENT_ACP_CLAUDE_BIN:claude}
+      codex:
+        enabled: ${MATE_AGENT_ACP_CODEX_ENABLED:false}
+        binary: ${MATE_AGENT_ACP_CODEX_BIN:codex}
+      opencode:
+        enabled: ${MATE_AGENT_ACP_OPENCODE_ENABLED:false}
+        binary: ${MATE_AGENT_ACP_OPENCODE_BIN:opencode}
 
 server:
   port: 9070

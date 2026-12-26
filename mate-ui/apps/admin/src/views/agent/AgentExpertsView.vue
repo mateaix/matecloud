@@ -62,7 +62,19 @@
       </MateCatalogCard>
     </div>
 
-    <div v-else class="catalog-grid">
+    <div v-else class="tools-tab-body">
+      <div v-if="acpBackends.length" class="acp-strip">
+        <span class="acp-label">ACP 外委运行时</span>
+        <div class="acp-chips">
+          <div v-for="b in acpBackends" :key="b.type" class="acp-chip" :title="b.detail">
+            <span class="acp-dot" :class="b.enabled && b.available ? 'ok' : (b.enabled ? 'warn' : 'off')" />
+            <span class="acp-name">{{ b.displayName }}</span>
+            <span class="acp-state">{{ b.enabled && b.available ? '就绪' : (b.enabled ? '未安装' : '未启用') }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="catalog-grid">
       <MateCatalogCard
         v-for="t in tools"
         :key="t.name"
@@ -87,6 +99,7 @@
           <span v-else class="gated-hint">需审批门禁</span>
         </template>
       </MateCatalogCard>
+      </div>
     </div>
 
     <MateDrawer v-model="drawerVisible" :title="editingId ? '编辑配置' : (form.kind === 'TEAM' ? '新建专家团队' : '新建专家')" size="500px">
@@ -131,6 +144,7 @@ import { Bot, Plus, Users, Wrench } from 'lucide-vue-next'
 import { MateBadge, MateCatalogCard, MateDrawer, MateMessage, MateMessageBox, MatePageCard } from '@matecloud/ui'
 import {
   agentApi,
+  type AcpBackendInfo,
   type AgentKind,
   type AgentProfileSave,
   type AgentProfileView,
@@ -143,6 +157,7 @@ const router = useRouter()
 const activeTab = ref<'experts' | 'teams' | 'tools'>('experts')
 const profiles = ref<AgentProfileView[]>([])
 const tools = ref<AgentToolDescriptor[]>([])
+const acpBackends = ref<AcpBackendInfo[]>([])
 const drawerVisible = ref(false)
 const saving = ref(false)
 const editingId = ref<string | null>(null)
@@ -165,9 +180,14 @@ const teams = computed(() => profiles.value.filter((p) => p.kind === 'TEAM'))
 const displayedProfiles = computed(() => (activeTab.value === 'teams' ? teams.value : experts.value))
 
 async function load() {
-  const [pRes, tRes] = await Promise.all([agentApi.listProfiles(), agentApi.listTools()])
+  const [pRes, tRes, bRes] = await Promise.all([
+    agentApi.listProfiles(),
+    agentApi.listTools(),
+    agentApi.listAcpBackends().catch(() => ({ data: [] as AcpBackendInfo[] })),
+  ])
   profiles.value = pRes.data || []
   tools.value = tRes.data || []
+  acpBackends.value = bRes.data || []
 }
 
 function openCreate(kind: AgentKind) {
@@ -268,4 +288,21 @@ onMounted(load)
   color: #6d28d9;
 }
 .gated-hint { font-size: 12px; color: #b45309; }
+.tools-tab-body { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.acp-strip {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: 10px; background: var(--mc-surface-muted, #f8fafc);
+  border: 1px solid var(--mc-divider-subtle, #e2e8f0);
+}
+.acp-label { font-size: 12px; font-weight: 600; color: var(--mc-text-secondary, #475569); }
+.acp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.acp-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+  border-radius: 999px; background: var(--mc-surface, #fff);
+  border: 1px solid var(--mc-divider-subtle, #e2e8f0); font-size: 12px;
+}
+.acp-dot { width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
+.acp-dot.ok { background: #10b981; }
+.acp-dot.warn { background: #f59e0b; }
+.acp-state { font-size: 11px; color: var(--mc-text-muted, #64748b); }
 </style>

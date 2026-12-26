@@ -188,7 +188,7 @@ class AgentCommandServiceReviewTest {
         AgentEventPublisherPort eventPort = events::add;
         return new AgentTaskCommandService(profileRepo, taskRepo, stepRepo, approvalRepo,
                 toolPort, llmPort, eventPort, new PayloadOffloadDomainService(),
-                new ToolGovernanceDomainService(), objectMapper);
+                new ToolGovernanceDomainService(), null, objectMapper);
     }
 
     private static IAgentProfileRepository inMemoryProfileRepo(List<AgentProfileAggregate> items) {

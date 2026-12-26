@@ -8,7 +8,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import vip.mate.agent.domain.adapter.port.AcpDelegationPort;
 import vip.mate.agent.domain.adapter.port.PlatformToolPort;
+import vip.mate.agent.domain.model.valobj.AcpBackendInfo;
 import vip.mate.agent.domain.model.valobj.ToolDescriptor;
 import vip.mate.agent.domain.model.valobj.ToolExecutionResult;
 import vip.mate.agent.types.enums.ToolRiskLevel;
@@ -25,11 +27,18 @@ import java.util.Map;
 public class AgentToolController {
 
     private final PlatformToolPort toolPort;
+    private final AcpDelegationPort acpDelegationPort;
 
     @GetMapping
     @SaCheckPermission("agent:expert:list")
     public Result<List<ToolDescriptor>> list() {
         return Result.ok(toolPort.listTools());
+    }
+
+    @GetMapping("/acp-backends")
+    @SaCheckPermission("agent:expert:list")
+    public Result<List<AcpBackendInfo>> acpBackends() {
+        return Result.ok(acpDelegationPort.listBackends());
     }
 
     @PostMapping("/{toolName}/invoke")

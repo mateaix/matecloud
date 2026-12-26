@@ -66,6 +66,16 @@
           <div v-if="teamMembers.length" class="team-strip" title="团队成员">
             <span v-for="m in teamMembers" :key="m" class="tm-pill">@{{ m }}</span>
           </div>
+          <button
+            v-if="activeTask"
+            type="button"
+            class="ws-head-pill"
+            :class="{ handoff: activeTask.workspace?.handoffStatus === 'USER_CONTROL' }"
+            @click="openDockTab(activeTask.workspace?.handoffStatus === 'USER_CONTROL' ? 'handoff' : 'files')"
+          >
+            {{ activeTask.workspace?.branchName || '隔离工作区' }}
+            <span v-if="activeTask.workspace?.handoffStatus === 'USER_CONTROL'">· 人工接管</span>
+          </button>
           <el-button
             v-if="activeTask && !isTerminal(activeTask.task.status)"
             size="small"
@@ -97,6 +107,11 @@
         </div>
 
         <template v-else>
+          <TeamDelegationStrip
+            v-if="activeTask.delegations && activeTask.delegations.length"
+            :delegations="activeTask.delegations"
+          />
+
           <AssistantProcessSummary
             v-if="toolSteps.length"
             :steps="toolSteps"
@@ -197,11 +212,15 @@
       </footer>
     </section>
 
-    <!-- Right column: collapsible artifact dock -->
+    <!-- Right column: collapsible artifact / workspace / terminal / handoff dock -->
     <AgentDockPanel
       v-if="dockOpen"
+      :task-id="activeTask?.task.id || null"
       :step="inspectedStep"
+      :workspace="activeTask?.workspace || null"
+      :initial-tab="dockTab"
       @close="dockOpen = false"
+      @workspace-updated="onWorkspaceUpdated"
     />
   </div>
 </template>
@@ -217,6 +236,7 @@ import {
   type AgentStepView,
   type AgentTaskDetailView,
   type AgentTaskView,
+  type AgentWorkspaceView,
   type HitlPolicy,
   type TaskMode,
   type TaskStatus,
@@ -226,7 +246,8 @@ import PlanReadyCard from './components/PlanReadyCard.vue'
 import AskQuestionCard from './components/AskQuestionCard.vue'
 import AssistantProcessSummary from './components/AssistantProcessSummary.vue'
 import ContextWindowRing from './components/ContextWindowRing.vue'
-import AgentDockPanel from './components/AgentDockPanel.vue'
+import AgentDockPanel, { type DockTabKey } from './components/AgentDockPanel.vue'
+import TeamDelegationStrip from './components/TeamDelegationStrip.vue'
 
 defineOptions({ name: 'AgentChatView' })
 
@@ -237,6 +258,7 @@ const selectedProfile = ref<AgentProfileView | null>(null)
 const activeTask = ref<AgentTaskDetailView | null>(null)
 const inspectedStep = ref<AgentStepView | null>(null)
 const dockOpen = ref(false)
+const dockTab = ref<DockTabKey>('artifact')
 const busy = ref(false)
 const draft = ref('')
 const mode = ref<TaskMode>('PLAN')
@@ -272,6 +294,10 @@ const SSE_REFRESH_EVENTS = new Set([
   'approval.required',
   'approval.decided',
   'task.status',
+  'team.member.started',
+  'team.member.completed',
+  'handoff.taken',
+  'handoff.resumed',
 ])
 let streamAbort: AbortController | null = null
 let streamRefreshing = false
@@ -395,7 +421,19 @@ function msgRoleClass(s: AgentStepView) {
 
 function openDock(step: AgentStepView) {
   inspectedStep.value = step
+  dockTab.value = 'artifact'
   dockOpen.value = true
+}
+
+function openDockTab(tab: DockTabKey) {
+  dockTab.value = tab
+  dockOpen.value = true
+}
+
+function onWorkspaceUpdated(ws: AgentWorkspaceView) {
+  if (activeTask.value) {
+    activeTask.value = { ...activeTask.value, workspace: ws }
+  }
 }
 
 function startNewSession() {
@@ -627,6 +665,14 @@ onMounted(loadBootstrap)
 .sc-team-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgb(124 58 237 / 0.1); color: #6d28d9; }
 .team-strip { display: flex; gap: 4px; }
 .tm-pill { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--mc-surface-muted, #f1f5f9); color: var(--mc-text-secondary, #475569); }
+.ws-head-pill {
+  border: 1px solid var(--mc-border, #cbd5e1); background: var(--mc-surface-muted, #f8fafc);
+  color: var(--mc-text-secondary, #475569); border-radius: 999px; padding: 3px 9px;
+  font-size: 11px; font-family: ui-monospace, monospace; cursor: pointer; max-width: 190px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ws-head-pill:hover { border-color: #2563eb; color: #2563eb; }
+.ws-head-pill.handoff { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
 
 .sc-stream { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
 .sc-welcome { margin: auto; text-align: center; max-width: 520px; padding: 32px 16px; color: var(--mc-text-secondary, #475569); }

@@ -22,7 +22,10 @@ public enum AgentErrorCode implements ErrorCode {
     APPROVAL_ALREADY_DECIDED("AGTB010", "Approval gate already decided"),
     TOOL_NOT_FOUND("AGTB011", "Platform tool not found"),
     TOOL_REQUIRES_APPROVAL("AGTB012", "Tool requires human approval before execution"),
-    TOOL_FORBIDDEN_FOR_ROLE("AGTB013", "Tool is not allowed for this agent profile");
+    TOOL_FORBIDDEN_FOR_ROLE("AGTB013", "Tool is not allowed for this agent profile"),
+    WORKSPACE_NOT_FOUND("AGTB014", "Workspace not found"),
+    SANDBOX_POLICY_DENIED("AGTB015", "Sandbox command or path denied by policy"),
+    ACP_DELEGATION_FAILED("AGTE002", "ACP outbound delegation failed");
 
     private final String code;
     private final String message;

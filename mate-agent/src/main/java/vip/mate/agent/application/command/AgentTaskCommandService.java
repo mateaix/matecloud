@@ -17,6 +17,7 @@ import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentTaskAggregate;
 import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
 import vip.mate.agent.domain.model.entity.AgentStepEntity;
+import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
 import vip.mate.agent.domain.model.valobj.AgentStreamEvent;
 import vip.mate.agent.domain.model.valobj.OffloadedPayload;
 import vip.mate.agent.domain.model.valobj.ToolDescriptor;
@@ -24,6 +25,7 @@ import vip.mate.agent.domain.model.valobj.ToolExecutionResult;
 import vip.mate.agent.domain.service.PayloadOffloadDomainService;
 import vip.mate.agent.domain.service.ToolGovernanceDomainService;
 import vip.mate.agent.infrastructure.support.AgentAuthContext;
+import vip.mate.agent.types.enums.AcpBackendType;
 import vip.mate.agent.types.enums.AgentRoleType;
 import vip.mate.agent.types.enums.ApprovalStatus;
 import vip.mate.agent.types.enums.HitlPolicy;
@@ -59,6 +61,7 @@ public class AgentTaskCommandService {
     private final AgentEventPublisherPort eventPublisher;
     private final PayloadOffloadDomainService offloadService;
     private final ToolGovernanceDomainService governanceService;
+    private final TeamOrchestrationService teamOrchestrationService;
     private final ObjectMapper objectMapper;
 
     public record CreateTaskCommand(
@@ -257,6 +260,31 @@ public class AgentTaskCommandService {
     }
 
     private void runDiagnosticSequence(AgentTaskAggregate task, AgentProfileAggregate profile, String prompt) {
+        if (profile.isTeam() && teamOrchestrationService != null) {
+            List<TeamDelegationEntity> delegations = teamOrchestrationService.dispatchTeamParallel(
+                    task, profile, prompt, AcpBackendType.BUILTIN);
+            if (!delegations.isEmpty()) {
+                List<String> evidence = new ArrayList<>();
+                for (TeamDelegationEntity d : delegations) {
+                    String toolLabel = "acp_" + d.getAcpBackend().name().toLowerCase() + ":" + d.getMemberCode();
+                    appendStep(task, d.getMemberAgentId(), d.getMemberName(), StepKind.TOOL_RESULT,
+                            toolLabel, ToolRiskLevel.L0,
+                            toJson(Map.of("memberThreadId", d.getMemberThreadId(),
+                                    "workspaceId", d.getWorkspaceId() == null ? "" : d.getWorkspaceId())),
+                            d.getResultSummary(), d.getArtifactJson(),
+                            d.getStatus().name(), d.getLatencyMs(), d.getTokenCost());
+                    evidence.add("- **" + d.getMemberName() + "** (`" + d.getMemberThreadId() + "`): " + d.getResultSummary());
+                }
+                String summary = llmPort.summarizeEvidence(profile, prompt, String.join("\n", evidence));
+                appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
+                        null, summary, null, "SUCCEEDED", 180L, 260);
+                task.succeed(summary);
+                taskRepository.update(task);
+                publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
+                        Map.of("status", task.getStatus().name(), "summary", summary));
+                return;
+            }
+        }
         AgentProfileAggregate executor = profile.isTeam()
                 ? resolveTeamMember(profile, AgentRoleType.OPS, AgentRoleType.TESTER)
                 : profile;

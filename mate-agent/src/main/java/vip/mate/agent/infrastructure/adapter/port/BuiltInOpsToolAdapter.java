@@ -59,7 +59,28 @@ public class BuiltInOpsToolAdapter implements PlatformToolPort {
                     "{\"type\":\"object\",\"properties\":{\"service\":{\"type\":\"string\"},\"weight\":{\"type\":\"integer\"}}}", false),
             new ToolDescriptor("gateway_gray_apply", "deploy",
                     "应用生产网关灰度切流权重（L2 高危，强制人工审批与回滚预案）", ToolRiskLevel.L2,
-                    "{\"type\":\"object\",\"properties\":{\"service\":{\"type\":\"string\"},\"version\":{\"type\":\"string\"},\"weight\":{\"type\":\"integer\"}}}", true)
+                    "{\"type\":\"object\",\"properties\":{\"service\":{\"type\":\"string\"},\"version\":{\"type\":\"string\"},\"weight\":{\"type\":\"integer\"}}}", true),
+            new ToolDescriptor("agent_list", "team",
+                    "列出当前租户可用的专家与团队目录（供团队主持人调度）", ToolRiskLevel.L0,
+                    "{\"type\":\"object\",\"properties\":{}}", false),
+            new ToolDescriptor("ask_agent_async", "team",
+                    "向指定专家成员发起异步子任务委派（独立 checkpoint + 共享工作区）", ToolRiskLevel.L0,
+                    "{\"type\":\"object\",\"properties\":{\"agentCode\":{\"type\":\"string\"},\"prompt\":{\"type\":\"string\"}}}", false),
+            new ToolDescriptor("workspace_list_files", "workspace",
+                    "列出当前任务隔离 Git Worktree 中的目录与文件", ToolRiskLevel.L0,
+                    "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}}}", false),
+            new ToolDescriptor("workspace_read_file", "workspace",
+                    "只读查看隔离工作区内的源码或配置（<=256KB，禁止 .git 与越权路径）", ToolRiskLevel.L0,
+                    "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}}}", false),
+            new ToolDescriptor("workspace_git_diff", "workspace",
+                    "查看隔离工作区相对基线的 Git Diff 统计与补丁内容", ToolRiskLevel.L0,
+                    "{\"type\":\"object\",\"properties\":{\"baseRef\":{\"type\":\"string\"}}}", false),
+            new ToolDescriptor("workspace_write_file", "workspace",
+                    "在隔离 Git Worktree 中写入/修改文件（L1，团队主持人禁用）", ToolRiskLevel.L1,
+                    "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"content\":{\"type\":\"string\"}}}", false),
+            new ToolDescriptor("workspace_exec_test", "workspace",
+                    "在隔离沙箱内执行白名单构建/测试命令（L1，禁止 Shell 元字符，团队主持人禁用）", ToolRiskLevel.L1,
+                    "{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}}}", false)
     );
 
     @Override
@@ -86,6 +107,14 @@ public class BuiltInOpsToolAdapter implements PlatformToolPort {
                 case "metric_query" -> metricPayload(args);
                 case "gateway_gray_preview" -> grayPreviewPayload(args);
                 case "gateway_gray_apply" -> grayApplyPayload(args);
+                case "agent_list" -> Map.of("ok", true, "summary", "已列出可用专家与团队",
+                        "data", Map.of("agents", List.of("ops-sre", "coder-ddd", "tester-qa", "deployer-release", "architect-reviewer")));
+                case "ask_agent_async" -> Map.of("ok", true, "summary", "已提交异步成员委派请求",
+                        "data", Map.of("agentCode", args.getOrDefault("agentCode", "ops-sre"), "mode", "parallel-worktree"));
+                case "workspace_list_files", "workspace_read_file", "workspace_git_diff",
+                        "workspace_write_file", "workspace_exec_test" -> Map.of("ok", true,
+                        "summary", "工作区工具需通过任务工作区接口执行：/api/v1/agent/tasks/{taskId}/workspace/*",
+                        "data", args);
                 default -> Map.of("ok", false, "summary", "Unknown tool: " + toolName);
             };
             String json = objectMapper.writeValueAsString(envelope);

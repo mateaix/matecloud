@@ -6,6 +6,10 @@ export type AgentRoleType = 'CODER' | 'TESTER' | 'DEPLOYER' | 'OPS' | 'ARCHITECT
 export type HitlPolicy = 'AUTO' | 'PLAN_FIRST' | 'STRICT'
 export type ToolRiskLevel = 'L0' | 'L1' | 'L2'
 export type TaskMode = 'CHAT' | 'PLAN' | 'AUTO'
+export type WorkspaceStatus = 'PROVISIONING' | 'READY' | 'DIRTY' | 'CLEANED' | 'FAILED'
+export type HandoffStatus = 'AGENT_CONTROL' | 'USER_CONTROL' | 'RESUMED'
+export type DelegationStatus = 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED'
+export type AcpBackendType = 'BUILTIN' | 'CLAUDE_CODE' | 'CODEX' | 'OPENCODE'
 export type TaskStatus =
   | 'PLANNING'
   | 'WAITING_APPROVAL'
@@ -131,10 +135,81 @@ export interface AgentTaskView {
   createdAt: string
 }
 
+export interface AgentWorkspaceView {
+  id: string
+  taskId: string
+  repoPath?: string
+  worktreePath?: string
+  branchName: string
+  baseRef: string
+  status: WorkspaceStatus
+  handoffStatus: HandoffStatus
+  handoffOwnerId?: string
+  handoffNote?: string
+  previewUrl?: string
+  lastDiffStat?: string
+  updatedAt?: string
+}
+
+export interface TeamDelegationView {
+  id: string
+  taskId: string
+  memberAgentId?: string
+  memberCode: string
+  memberName?: string
+  memberThreadId: string
+  workspaceId?: string
+  acpBackend: AcpBackendType
+  status: DelegationStatus
+  resultSummary?: string
+  latencyMs: number
+  tokenCost: number
+  errorMessage?: string
+  startedAt?: string
+  finishedAt?: string
+}
+
+export interface WorkspaceFileEntry {
+  path: string
+  directory: boolean
+  sizeBytes: number
+  gitStatus: string
+}
+
+export interface WorkspaceDiffResult {
+  branchName: string
+  baseRef: string
+  filesChanged: number
+  insertions: number
+  deletions: number
+  unifiedDiff: string
+  changedFiles: string[]
+}
+
+export interface SandboxCommandResult {
+  command: string
+  exitCode: number
+  stdout: string
+  stderr: string
+  durationMs: number
+  timedOut: boolean
+}
+
+export interface AcpBackendInfo {
+  type: AcpBackendType
+  displayName: string
+  enabled: boolean
+  available: boolean
+  command: string
+  detail: string
+}
+
 export interface AgentTaskDetailView {
   task: AgentTaskView
   steps: AgentStepView[]
   approvals: ApprovalGateView[]
+  workspace?: AgentWorkspaceView | null
+  delegations?: TeamDelegationView[]
 }
 
 export interface AgentTaskCreate {
@@ -199,5 +274,43 @@ export const agentApi = {
   },
   invokeTool(toolName: string, args?: Record<string, unknown>) {
     return client.post<any, Result<AgentToolExecutionResult>>(`/agent/tools/${encodeURIComponent(toolName)}/invoke`, args ?? {})
+  },
+  listAcpBackends() {
+    return client.get<any, Result<AcpBackendInfo[]>>('/agent/tools/acp-backends')
+  },
+
+  getWorkspace(taskId: string, provision = false) {
+    return client.get<any, Result<AgentWorkspaceView | null>>(`/agent/tasks/${encodeURIComponent(taskId)}/workspace`, {
+      params: { provision },
+    })
+  },
+  provisionWorkspace(taskId: string, baseRef = 'HEAD') {
+    return client.post<any, Result<AgentWorkspaceView>>(`/agent/tasks/${encodeURIComponent(taskId)}/workspace/provision`, {
+      baseRef,
+    })
+  },
+  listWorkspaceFiles(taskId: string, path = '') {
+    return client.get<any, Result<WorkspaceFileEntry[]>>(`/agent/tasks/${encodeURIComponent(taskId)}/workspace/files`, {
+      params: { path },
+    })
+  },
+  readWorkspaceFile(taskId: string, path: string) {
+    return client.get<any, Result<string>>(`/agent/tasks/${encodeURIComponent(taskId)}/workspace/file`, {
+      params: { path },
+    })
+  },
+  getWorkspaceDiff(taskId: string) {
+    return client.get<any, Result<WorkspaceDiffResult>>(`/agent/tasks/${encodeURIComponent(taskId)}/workspace/diff`)
+  },
+  execWorkspaceCommand(taskId: string, command: string) {
+    return client.post<any, Result<SandboxCommandResult>>(`/agent/tasks/${encodeURIComponent(taskId)}/workspace/exec`, {
+      command,
+    })
+  },
+  takeoverWorkspace(taskId: string, body?: { note?: string; previewUrl?: string }) {
+    return client.post<any, Result<AgentWorkspaceView>>(`/agent/tasks/${encodeURIComponent(taskId)}/workspace/handoff/takeover`, body ?? {})
+  },
+  resumeWorkspace(taskId: string, body?: { note?: string }) {
+    return client.post<any, Result<AgentWorkspaceView>>(`/agent/tasks/${encodeURIComponent(taskId)}/workspace/handoff/resume`, body ?? {})
   },
 }

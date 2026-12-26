@@ -1,0 +1,21 @@
+# Hardened sandbox image for mate-agent-runner (Java 21 + Node 22 + pnpm + Git)
+FROM eclipse-temurin:21-jdk-jammy
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      git curl ca-certificates maven \
+    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && npm install -g pnpm@10 \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+RUN useradd -m -u 10001 -s /bin/bash runner \
+    && mkdir -p /workspace /worktrees \
+    && chown -R runner:runner /workspace /worktrees
+
+USER runner
+WORKDIR /worktrees
+
+ENV MATE_AGENT_WORKSPACE_ROOT=/worktrees \
+    HOME=/home/runner
+
+CMD ["bash", "-lc", "echo 'mate-agent-runner ready (non-root uid=10001)' && sleep infinity"]
