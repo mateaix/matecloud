@@ -87,6 +87,7 @@ mate:
         # 分别由下游 ImCallbackTokenSigner(HMAC-SHA256 短时令牌)、X-Alertmanager-Token 与 X-Bridge-Token(常量时间比对)强校验。
         - /api/v1/agent/approvals/im-callback/**
         - /api/v1/agent/incidents/webhook/**
+        - /api/v1/agent/im/inbound/webhook/**
         - /ws/agent/bridge
         # actuator: 仅健康探针/版本无鉴权放行; prometheus/metrics 等敏感端点纳入 admin-paths(需超管),
         # 监控经内网直连各服务端口抓取, 不经业务网关无鉴权暴露

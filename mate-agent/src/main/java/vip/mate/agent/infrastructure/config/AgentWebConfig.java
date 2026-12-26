@@ -23,6 +23,7 @@ public class AgentWebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/api/v1/agent/**")
                 .excludePathPatterns(
                         "/api/v1/agent/approvals/im-callback/**",
-                        "/api/v1/agent/incidents/webhook/**");
+                        "/api/v1/agent/incidents/webhook/**",
+                        "/api/v1/agent/im/inbound/webhook/**");
     }
 }

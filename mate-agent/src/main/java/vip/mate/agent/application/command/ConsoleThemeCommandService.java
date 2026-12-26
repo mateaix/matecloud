@@ -90,11 +90,32 @@ public class ConsoleThemeCommandService {
                 repository.update(t);
             }
         }
-        target.setActive(1);
         if (tenant.equals(target.getTenantId())) {
+            target.setActive(1);
             repository.update(target);
+            return target;
         }
-        return target;
+        // Non-system tenant activating a global seed theme: upsert a tenant-scoped copy
+        String tenantCode = target.getThemeCode() + "-" + tenant;
+        ConsoleThemeAggregate existing = repository.findByCode(tenantCode).orElse(null);
+        if (existing != null && tenant.equals(existing.getTenantId())) {
+            existing.setTokensJson(target.getTokensJson());
+            existing.setActive(1);
+            repository.update(existing);
+            return existing;
+        }
+        ConsoleThemeAggregate clone = ConsoleThemeAggregate.builder()
+                .id(SnowflakeUtil.newSnowflakeId())
+                .tenantId(tenant)
+                .themeCode(tenantCode)
+                .name(target.getName())
+                .mode(target.getMode())
+                .tokensJson(target.getTokensJson())
+                .active(1)
+                .builtin(0)
+                .build();
+        repository.save(clone);
+        return clone;
     }
 
     @Transactional(rollbackFor = Exception.class)
