@@ -28,6 +28,10 @@ public enum AgentErrorCode implements ErrorCode {
     RELEASE_NOT_FOUND("AGTB016", "Deploy release record not found"),
     PREFLIGHT_FAILED("AGTB017", "Deployment preflight check failed"),
     IM_CALLBACK_INVALID("AGTB018", "Invalid IM approval callback signature or token"),
+    RUNNER_OFFLINE("AGTB019", "Edge runner node is offline or not connected"),
+    INCIDENT_NOT_FOUND("AGTB020", "SRE incident not found"),
+    QUOTA_EXCEEDED("AGTB021", "Tenant token or task quota exceeded"),
+    WEBHOOK_UNAUTHORIZED("AGTB022", "Invalid webhook authentication token"),
     ACP_DELEGATION_FAILED("AGTE002", "ACP outbound delegation failed");
 
     private final String code;

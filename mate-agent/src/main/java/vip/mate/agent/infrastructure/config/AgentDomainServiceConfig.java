@@ -2,6 +2,7 @@ package vip.mate.agent.infrastructure.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import vip.mate.agent.domain.service.KnowledgeSearchDomainService;
 import vip.mate.agent.domain.service.PayloadOffloadDomainService;
 import vip.mate.agent.domain.service.SandboxCommandPolicyService;
 import vip.mate.agent.domain.service.SloRollbackPolicyService;
@@ -28,5 +29,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public SloRollbackPolicyService sloRollbackPolicyService() {
         return new SloRollbackPolicyService();
+    }
+
+    @Bean
+    public KnowledgeSearchDomainService knowledgeSearchDomainService() {
+        return new KnowledgeSearchDomainService();
     }
 }

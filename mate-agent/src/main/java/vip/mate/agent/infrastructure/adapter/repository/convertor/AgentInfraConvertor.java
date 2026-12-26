@@ -7,7 +7,11 @@ import vip.mate.agent.domain.model.aggregate.AgentTaskAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentWorkspaceAggregate;
 import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
 import vip.mate.agent.domain.model.aggregate.DeployReleaseAggregate;
+import vip.mate.agent.domain.model.aggregate.EdgeRunnerNodeAggregate;
+import vip.mate.agent.domain.model.aggregate.SreIncidentAggregate;
+import vip.mate.agent.domain.model.aggregate.TenantQuotaAggregate;
 import vip.mate.agent.domain.model.entity.AgentStepEntity;
+import vip.mate.agent.domain.model.entity.KnowledgeDocEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
 import vip.mate.agent.infrastructure.dao.po.AgentProfilePO;
 import vip.mate.agent.infrastructure.dao.po.AgentStepPO;
@@ -15,7 +19,11 @@ import vip.mate.agent.infrastructure.dao.po.AgentTaskPO;
 import vip.mate.agent.infrastructure.dao.po.AgentWorkspacePO;
 import vip.mate.agent.infrastructure.dao.po.ApprovalGatePO;
 import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
+import vip.mate.agent.infrastructure.dao.po.EdgeRunnerNodePO;
+import vip.mate.agent.infrastructure.dao.po.KnowledgeDocPO;
+import vip.mate.agent.infrastructure.dao.po.SreIncidentPO;
 import vip.mate.agent.infrastructure.dao.po.TeamDelegationPO;
+import vip.mate.agent.infrastructure.dao.po.TenantQuotaPO;
 import vip.mate.agent.types.enums.AcpBackendType;
 import vip.mate.agent.types.enums.AgentKind;
 import vip.mate.agent.types.enums.AgentRoleType;
@@ -23,7 +31,9 @@ import vip.mate.agent.types.enums.ApprovalStatus;
 import vip.mate.agent.types.enums.DelegationStatus;
 import vip.mate.agent.types.enums.HandoffStatus;
 import vip.mate.agent.types.enums.HitlPolicy;
+import vip.mate.agent.types.enums.IncidentStatus;
 import vip.mate.agent.types.enums.ReleaseStatus;
+import vip.mate.agent.types.enums.RunnerStatus;
 import vip.mate.agent.types.enums.StepKind;
 import vip.mate.agent.types.enums.TaskMode;
 import vip.mate.agent.types.enums.TaskStatus;
@@ -68,6 +78,26 @@ public interface AgentInfraConvertor {
 
     DeployReleaseAggregate toReleaseDomain(DeployReleasePO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    EdgeRunnerNodePO toRunnerPO(EdgeRunnerNodeAggregate aggregate);
+
+    EdgeRunnerNodeAggregate toRunnerDomain(EdgeRunnerNodePO po);
+
+    @Mapping(target = "deleted", ignore = true)
+    SreIncidentPO toIncidentPO(SreIncidentAggregate aggregate);
+
+    SreIncidentAggregate toIncidentDomain(SreIncidentPO po);
+
+    @Mapping(target = "deleted", ignore = true)
+    KnowledgeDocPO toKnowledgePO(KnowledgeDocEntity entity);
+
+    KnowledgeDocEntity toKnowledgeDomain(KnowledgeDocPO po);
+
+    @Mapping(target = "deleted", ignore = true)
+    TenantQuotaPO toQuotaPO(TenantQuotaAggregate aggregate);
+
+    TenantQuotaAggregate toQuotaDomain(TenantQuotaPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -106,4 +136,10 @@ public interface AgentInfraConvertor {
 
     default String fromReleaseStatus(ReleaseStatus v) { return v == null ? null : v.name(); }
     default ReleaseStatus toReleaseStatus(String v) { return v == null ? null : ReleaseStatus.valueOf(v); }
+
+    default String fromRunnerStatus(RunnerStatus v) { return v == null ? null : v.name(); }
+    default RunnerStatus toRunnerStatus(String v) { return v == null ? null : RunnerStatus.valueOf(v); }
+
+    default String fromIncidentStatus(IncidentStatus v) { return v == null ? null : v.name(); }
+    default IncidentStatus toIncidentStatus(String v) { return v == null ? null : IncidentStatus.valueOf(v); }
 }

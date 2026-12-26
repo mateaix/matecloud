@@ -133,6 +133,15 @@ export type {
   DeployReleaseView,
   ObservationOutcomeView,
   ImDispatchResult,
+  RunnerStatus,
+  IncidentStatus,
+  EdgeRunnerNodeView,
+  BridgeDispatchResult,
+  SreIncidentView,
+  KnowledgeDocView,
+  KnowledgeSearchHit,
+  TenantQuotaView,
+  TenantAuditReport,
 } from './api/modules/agent'
 export type { TenantInfo, TenantPackageInfo, TenantCommand } from './api/modules/tenant'
 export { aiApi } from './api/modules/ai'

@@ -57,3 +57,13 @@ menus:
             perms: agent:task:cancel
             type: F
             sort: 2
+      - code: agent_governance
+        parentCode: agent_root
+        name: 知识与治理
+        nameEn: Knowledge & Governance
+        path: /agent/governance
+        component: agent/AgentGovernanceView
+        perms: agent:governance:view
+        type: C
+        icon: ShieldCheck
+        sort: 4

@@ -68,9 +68,10 @@ const VIEW_MAP: Record<string, () => Promise<any>> = {
   '/ai/models':  () => import('@/views/ai/ModelsView.vue'),
   '/ai/tools':   () => import('@/views/ai/ToolsView.vue'),
   // Agent Studio (mate-agent standalone microservice)
-  '/agent/chat':    () => import('@/views/agent/AgentChatView.vue'),
-  '/agent/experts': () => import('@/views/agent/AgentExpertsView.vue'),
-  '/agent/tasks':   () => import('@/views/agent/AgentRunsView.vue'),
+  '/agent/chat':       () => import('@/views/agent/AgentChatView.vue'),
+  '/agent/experts':    () => import('@/views/agent/AgentExpertsView.vue'),
+  '/agent/tasks':      () => import('@/views/agent/AgentRunsView.vue'),
+  '/agent/governance': () => import('@/views/agent/AgentGovernanceView.vue'),
 }
 
 const PlaceholderView = () => import('@/views/common/PlaceholderView.vue')

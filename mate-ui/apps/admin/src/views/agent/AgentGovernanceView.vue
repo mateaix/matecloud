@@ -1,0 +1,362 @@
+<template>
+  <MatePageCard title="知识与治理" description="SRE 告警自愈闭环、边缘 Runner 反向 WS 隧道、RAG 手册检索与租户 Token 配额审计">
+    <el-tabs v-model="tab" class="text-only-tabs">
+      <!-- Tab 1: SRE Alertmanager auto-diagnosis -->
+      <el-tab-pane label="SRE 告警自愈" name="incidents">
+        <div class="toolbar">
+          <el-input v-model="simForm.serviceName" placeholder="服务名" style="width: 160px" />
+          <el-input v-model="simForm.alertName" placeholder="告警名" style="width: 180px" />
+          <el-select v-model="simForm.severity" style="width: 120px">
+            <el-option label="critical" value="critical" />
+            <el-option label="warning" value="warning" />
+          </el-select>
+          <el-button type="primary" :loading="simBusy" @click="handleSimulateAlert">模拟告警自愈</el-button>
+          <el-button @click="loadIncidents">刷新</el-button>
+        </div>
+
+        <el-table :data="incidents" stripe>
+          <el-table-column prop="alertName" label="告警名称" width="170" />
+          <el-table-column prop="serviceName" label="服务" width="140" />
+          <el-table-column prop="severity" label="级别" width="100">
+            <template #default="{ row }">
+              <MateBadge :type="row.severity === 'critical' ? 'danger' : 'warning'">{{ row.severity }}</MateBadge>
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态" width="130">
+            <template #default="{ row }">
+              <MateBadge :type="incidentBadge(row.status)">{{ row.status }}</MateBadge>
+            </template>
+          </el-table-column>
+          <el-table-column prop="rootCauseSummary" label="自动诊断结论" min-width="260" show-overflow-tooltip />
+          <el-table-column label="操作" width="240" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="row.diagnosisTaskId" link type="primary" @click="goTask(row.diagnosisTaskId)">
+                诊断任务
+              </el-button>
+              <el-button v-if="!row.handoffTaskId && row.status !== 'RESOLVED'" link type="warning" @click="handoff(row.id)">
+                转交编码团队
+              </el-button>
+              <el-button v-else-if="row.handoffTaskId" link type="primary" @click="goTask(row.handoffTaskId)">
+                修复任务
+              </el-button>
+              <el-button v-if="row.status !== 'RESOLVED'" link type="success" @click="resolve(row.id)">
+                解决
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <!-- Tab 2: Cloud-edge Bridge WebSocket runners -->
+      <el-tab-pane label="边缘 Runner 隧道" name="bridge">
+        <div class="toolbar">
+          <el-input v-model="dispatchForm.nodeCode" placeholder="节点编码" style="width: 170px" />
+          <el-input v-model="dispatchForm.command" placeholder="白名单命令（如 git status）" style="width: 260px" />
+          <el-button type="primary" :loading="dispatchBusy" @click="handleDispatch">下发指令</el-button>
+          <el-button @click="loadNodes">刷新节点</el-button>
+        </div>
+
+        <el-alert
+          v-if="dispatchOutput"
+          :type="dispatchOutput.success ? 'success' : 'error'"
+          :title="`节点 ${dispatchOutput.nodeCode} (${dispatchOutput.latencyMs}ms)`"
+          :description="dispatchOutput.output || dispatchOutput.error || '完成'"
+          show-icon
+          class="mb-12"
+        />
+
+        <el-table :data="nodes" stripe>
+          <el-table-column prop="nodeCode" label="节点编码" width="180" />
+          <el-table-column prop="displayName" label="名称" width="160" />
+          <el-table-column prop="status" label="状态" width="120">
+            <template #default="{ row }">
+              <MateBadge :type="row.status === 'ONLINE' ? 'success' : (row.status === 'DRAINING' ? 'warning' : 'info')">
+                {{ row.status }}
+              </MateBadge>
+            </template>
+          </el-table-column>
+          <el-table-column prop="remoteAddress" label="来源地址" width="180" />
+          <el-table-column prop="activeTasks" label="运行中任务" width="110" />
+          <el-table-column prop="capabilitiesJson" label="能力标签" min-width="200" show-overflow-tooltip />
+          <el-table-column label="操作" width="120" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="row.status === 'ONLINE'" link type="warning" @click="drain(row.nodeCode)">
+                排空
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div v-if="!nodes.length" class="empty-tip">
+          暂无边缘 Runner 接入。可通过 WebSocket 携带 X-Bridge-Token 连接至 <code>/ws/agent/bridge</code>。
+        </div>
+      </el-tab-pane>
+
+      <!-- Tab 3: RAG Knowledge Base -->
+      <el-tab-pane label="知识库 RAG" name="knowledge">
+        <div class="toolbar">
+          <el-input v-model="searchQuery" placeholder="检索运行手册 / 排障经验（支持中英文）" style="width: 320px" @keydown.enter="handleSearch" />
+          <el-button type="primary" @click="handleSearch">检索</el-button>
+          <el-button @click="docDrawerVisible = true">新增知识文档</el-button>
+        </div>
+
+        <div v-if="searchHits.length" class="hit-grid">
+          <div v-for="h in searchHits" :key="h.docId" class="hit-card">
+            <div class="hit-head">
+              <strong>{{ h.title }}</strong>
+              <span class="hit-score">score {{ h.score }}</span>
+            </div>
+            <div class="hit-snippet">{{ h.snippet }}</div>
+          </div>
+        </div>
+
+        <el-table :data="docs" stripe>
+          <el-table-column prop="title" label="标题" min-width="220" />
+          <el-table-column prop="category" label="分类" width="120" />
+          <el-table-column prop="tags" label="标签" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="sourceRef" label="来源" width="180" show-overflow-tooltip />
+          <el-table-column label="操作" width="100" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="row.tenantId !== '0'" link type="danger" @click="deleteDoc(row.id)">删除</el-button>
+              <span v-else class="muted-cell">内置</span>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <!-- Tab 4: Tenant Quotas & Audit -->
+      <el-tab-pane label="配额与审计" name="quota">
+        <div v-if="audit" class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">任务总数 / 成功 / 异常</div>
+            <div class="kpi-val">{{ audit.totalTasks }} / {{ audit.succeededTasks }} / {{ audit.failedTasks }}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">审批总数 / 批准 / 拒绝</div>
+            <div class="kpi-val">{{ audit.totalApprovals }} / {{ audit.approvedCount }} / {{ audit.rejectedCount }}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">今日 Token 消耗</div>
+            <div class="kpi-val">{{ audit.tokensUsedToday }} / {{ audit.dailyTokenLimit }}</div>
+            <el-progress :percentage="pct(audit.tokensUsedToday, audit.dailyTokenLimit)" :stroke-width="6" />
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">本月 Token 消耗</div>
+            <div class="kpi-val">{{ audit.tokensUsedMonth }} / {{ audit.monthlyTokenLimit }}</div>
+            <el-progress :percentage="pct(audit.tokensUsedMonth, audit.monthlyTokenLimit)" :stroke-width="6" />
+          </div>
+        </div>
+
+        <el-form :inline="true" class="quota-form">
+          <el-form-item label="日 Token 上限">
+            <el-input-number v-model="quotaForm.dailyTokenLimit" :min="1000" :step="10000" />
+          </el-form-item>
+          <el-form-item label="月 Token 上限">
+            <el-input-number v-model="quotaForm.monthlyTokenLimit" :min="10000" :step="100000" />
+          </el-form-item>
+          <el-form-item label="最大并发任务">
+            <el-input-number v-model="quotaForm.maxConcurrentTasks" :min="1" :max="200" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="saveQuota">保存配额</el-button>
+          </el-form-item>
+        </el-form>
+      </el-tab-pane>
+    </el-tabs>
+
+    <MateDrawer v-model="docDrawerVisible" title="新增知识文档" size="480px">
+      <el-form :model="docForm" label-position="top">
+        <el-form-item label="标题">
+          <el-input v-model="docForm.title" placeholder="如：订单服务慢 SQL 处置手册" />
+        </el-form-item>
+        <el-form-item label="分类">
+          <el-input v-model="docForm.category" placeholder="runbook" />
+        </el-form-item>
+        <el-form-item label="关键词标签（逗号分隔）">
+          <el-input v-model="docForm.tags" placeholder="mysql,timeout,慢查询" />
+        </el-form-item>
+        <el-form-item label="正文内容">
+          <el-input v-model="docForm.content" type="textarea" :rows="6" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="docDrawerVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleCreateDoc">保存</el-button>
+      </template>
+    </MateDrawer>
+  </MatePageCard>
+</template>
+
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { MateBadge, MateDrawer, MateMessage, MatePageCard, type BadgeType } from '@matecloud/ui'
+import {
+  agentApi,
+  type BridgeDispatchResult,
+  type EdgeRunnerNodeView,
+  type IncidentStatus,
+  type KnowledgeDocView,
+  type KnowledgeSearchHit,
+  type SreIncidentView,
+  type TenantAuditReport,
+} from '@matecloud/core'
+
+defineOptions({ name: 'AgentGovernanceView' })
+
+const router = useRouter()
+const tab = ref<'incidents' | 'bridge' | 'knowledge' | 'quota'>('incidents')
+
+const incidents = ref<SreIncidentView[]>([])
+const simBusy = ref(false)
+const simForm = reactive({ serviceName: 'mate-system', alertName: 'HighErrorRate', severity: 'critical' })
+
+const nodes = ref<EdgeRunnerNodeView[]>([])
+const dispatchBusy = ref(false)
+const dispatchOutput = ref<BridgeDispatchResult | null>(null)
+const dispatchForm = reactive({ nodeCode: '', command: 'git status' })
+
+const docs = ref<KnowledgeDocView[]>([])
+const searchQuery = ref('')
+const searchHits = ref<KnowledgeSearchHit[]>([])
+const docDrawerVisible = ref(false)
+const docForm = reactive({ title: '', category: 'runbook', tags: '', content: '' })
+
+const audit = ref<TenantAuditReport | null>(null)
+const quotaForm = reactive({ dailyTokenLimit: 500000, monthlyTokenLimit: 10000000, maxConcurrentTasks: 10 })
+
+function incidentBadge(status: IncidentStatus): BadgeType {
+  if (status === 'RESOLVED') return 'success'
+  if (status === 'HANDED_OFF' || status === 'DIAGNOSED') return 'warning'
+  return 'info'
+}
+
+function pct(used: number, limit: number) {
+  if (!limit) return 0
+  return Math.min(100, Math.round((used / limit) * 100))
+}
+
+function goTask(taskId: string) {
+  router.push({ path: '/agent/chat', query: { taskId } })
+}
+
+async function loadIncidents() {
+  const res = await agentApi.listIncidents({ limit: 30 })
+  incidents.value = res.data || []
+}
+
+async function handleSimulateAlert() {
+  simBusy.value = true
+  try {
+    await agentApi.simulateAlert(simForm)
+    MateMessage.success('已触发告警自动诊断与处置流程')
+    await loadIncidents()
+  } finally {
+    simBusy.value = false
+  }
+}
+
+async function handoff(id: string) {
+  await agentApi.handoffIncident(id)
+  MateMessage.success('已转交 dev-delivery-team')
+  await loadIncidents()
+}
+
+async function resolve(id: string) {
+  await agentApi.resolveIncident(id)
+  MateMessage.success('告警已标记解决')
+  await loadIncidents()
+}
+
+async function loadNodes() {
+  const res = await agentApi.listRunnerNodes()
+  nodes.value = res.data || []
+}
+
+async function handleDispatch() {
+  if (!dispatchForm.nodeCode.trim() || !dispatchForm.command.trim()) return
+  dispatchBusy.value = true
+  try {
+    const res = await agentApi.dispatchRunnerCommand(dispatchForm.nodeCode.trim(), {
+      command: dispatchForm.command.trim(),
+    })
+    dispatchOutput.value = res.data
+  } finally {
+    dispatchBusy.value = false
+  }
+}
+
+async function drain(nodeCode: string) {
+  await agentApi.drainRunnerNode(nodeCode)
+  MateMessage.info(`节点 ${nodeCode} 已切换为 DRAINING`)
+  await loadNodes()
+}
+
+async function loadDocs() {
+  const res = await agentApi.listKnowledgeDocs()
+  docs.value = res.data || []
+}
+
+async function handleSearch() {
+  if (!searchQuery.value.trim()) {
+    searchHits.value = []
+    return
+  }
+  const res = await agentApi.searchKnowledge(searchQuery.value.trim())
+  searchHits.value = res.data || []
+}
+
+async function handleCreateDoc() {
+  await agentApi.createKnowledgeDoc(docForm)
+  MateMessage.success('已保存知识文档')
+  docDrawerVisible.value = false
+  Object.assign(docForm, { title: '', category: 'runbook', tags: '', content: '' })
+  await loadDocs()
+}
+
+async function deleteDoc(id: string) {
+  await agentApi.deleteKnowledgeDoc(id)
+  MateMessage.success('已删除')
+  await loadDocs()
+}
+
+async function loadQuotaAndAudit() {
+  const [qRes, aRes] = await Promise.all([agentApi.getTenantQuota(), agentApi.getTenantAudit()])
+  if (qRes.data) {
+    quotaForm.dailyTokenLimit = qRes.data.dailyTokenLimit
+    quotaForm.monthlyTokenLimit = qRes.data.monthlyTokenLimit
+    quotaForm.maxConcurrentTasks = qRes.data.maxConcurrentTasks
+  }
+  audit.value = aRes.data || null
+}
+
+async function saveQuota() {
+  await agentApi.updateTenantQuota(quotaForm)
+  MateMessage.success('租户配额已更新')
+  await loadQuotaAndAudit()
+}
+
+onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadDocs(), loadQuotaAndAudit()]))
+</script>
+
+<style scoped>
+.toolbar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+.mb-12 { margin-bottom: 12px; }
+.empty-tip { padding: 24px; text-align: center; color: var(--mc-text-muted, #94a3b8); font-size: 13px; }
+.muted-cell { font-size: 12px; color: var(--mc-text-muted, #94a3b8); }
+.hit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.hit-card {
+  border: 1px solid var(--mc-divider-subtle, #e2e8f0); border-radius: 8px; padding: 10px 12px;
+  background: var(--mc-surface-muted, #f8fafc);
+}
+.hit-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+.hit-score { font-size: 11px; color: #2563eb; font-weight: 600; }
+.hit-snippet { font-size: 12px; color: var(--mc-text-secondary, #475569); line-height: 1.5; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi-card {
+  border: 1px solid var(--mc-divider-subtle, #e2e8f0); border-radius: 10px; padding: 14px;
+  background: var(--mc-surface-muted, #f8fafc);
+}
+.kpi-label { font-size: 12px; color: var(--mc-text-muted, #64748b); margin-bottom: 6px; }
+.kpi-val { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+.quota-form { padding-top: 8px; border-top: 1px solid var(--mc-divider-subtle, #e2e8f0); }
+</style>

@@ -67,6 +67,7 @@ public class AgentTaskCommandService {
     private final TeamOrchestrationService teamOrchestrationService;
     private final ImApprovalNotifierPort imNotifierPort;
     private final ImCallbackTokenSigner callbackTokenSigner;
+    private final KnowledgeAndQuotaService knowledgeAndQuotaService;
     private final ObjectMapper objectMapper;
 
     public record CreateTaskCommand(
@@ -102,6 +103,9 @@ public class AgentTaskCommandService {
                 cmd.mode(),
                 cmd.hitlPolicy()
         );
+        if (knowledgeAndQuotaService != null) {
+            knowledgeAndQuotaService.recordTaskCreated(task.getTenantId());
+        }
         taskRepository.save(task);
         appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
                 null, "用户目标：" + cmd.goal().trim(), null, "SUCCEEDED", 0L, 40);
@@ -376,6 +380,9 @@ public class AgentTaskCommandService {
                                        String inputJson, String contentSummary, String artifactJson,
                                        String status, long latencyMs, int tokenCost) {
         int stepNo = task.consumeStep(tokenCost);
+        if (knowledgeAndQuotaService != null && tokenCost > 0) {
+            knowledgeAndQuotaService.consumeTokens(task.getTenantId(), tokenCost);
+        }
         taskRepository.update(task);
         AgentStepEntity step = AgentStepEntity.builder()
                 .id(SnowflakeUtil.newSnowflakeId())

@@ -18,6 +18,8 @@ export type ReleaseStatus =
   | 'ROLLED_BACK'
   | 'FAILED'
 export type ImChannelProvider = 'FEISHU' | 'WECOM' | 'DINGTALK'
+export type RunnerStatus = 'ONLINE' | 'OFFLINE' | 'DRAINING'
+export type IncidentStatus = 'DIAGNOSING' | 'DIAGNOSED' | 'HANDED_OFF' | 'RESOLVED' | 'IGNORED'
 export type TaskStatus =
   | 'PLANNING'
   | 'WAITING_APPROVAL'
@@ -272,6 +274,87 @@ export interface ImDispatchResult {
   detail: string
 }
 
+export interface EdgeRunnerNodeView {
+  id: string
+  nodeCode: string
+  displayName?: string
+  capabilitiesJson?: string
+  status: RunnerStatus
+  remoteAddress?: string
+  activeTasks: number
+  lastHeartbeatAt?: string
+}
+
+export interface BridgeDispatchResult {
+  requestId: string
+  nodeCode: string
+  success: boolean
+  output: string
+  latencyMs: number
+  error?: string
+}
+
+export interface SreIncidentView {
+  id: string
+  fingerprint: string
+  alertName: string
+  severity: string
+  serviceName: string
+  summary?: string
+  status: IncidentStatus
+  diagnosisTaskId?: string
+  handoffTaskId?: string
+  rootCauseSummary?: string
+  firedAt?: string
+  resolvedAt?: string
+}
+
+export interface KnowledgeDocView {
+  id: string
+  tenantId: string
+  title: string
+  category: string
+  tags?: string
+  content: string
+  sourceRef?: string
+  enabled: number
+}
+
+export interface KnowledgeSearchHit {
+  docId: string
+  title: string
+  category: string
+  score: number
+  snippet: string
+}
+
+export interface TenantQuotaView {
+  id: string
+  tenantId: string
+  dailyTokenLimit: number
+  monthlyTokenLimit: number
+  maxConcurrentTasks: number
+  tokensUsedToday: number
+  tokensUsedMonth: number
+  tasksCreatedToday: number
+  quotaDate?: string
+  quotaMonth?: string
+}
+
+export interface TenantAuditReport {
+  tenantId: string
+  totalTasks: number
+  succeededTasks: number
+  failedTasks: number
+  totalApprovals: number
+  approvedCount: number
+  rejectedCount: number
+  tokensUsedToday: number
+  dailyTokenLimit: number
+  tokensUsedMonth: number
+  monthlyTokenLimit: number
+}
+
 export interface AgentTaskDetailView {
   task: AgentTaskView
   steps: AgentStepView[]
@@ -419,5 +502,57 @@ export const agentApi = {
   },
   previewImCards(approvalId: string) {
     return client.get<any, Result<ImDispatchResult[]>>(`/agent/releases/im/preview/${encodeURIComponent(approvalId)}`)
+  },
+
+  listRunnerNodes() {
+    return client.get<any, Result<EdgeRunnerNodeView[]>>('/agent/bridge/nodes')
+  },
+  dispatchRunnerCommand(nodeCode: string, body: { taskId?: string; command: string }) {
+    return client.post<any, Result<BridgeDispatchResult>>(
+      `/agent/bridge/nodes/${encodeURIComponent(nodeCode)}/dispatch`,
+      body,
+    )
+  },
+  drainRunnerNode(nodeCode: string) {
+    return client.post<any, Result<EdgeRunnerNodeView>>(`/agent/bridge/nodes/${encodeURIComponent(nodeCode)}/drain`)
+  },
+
+  listIncidents(params?: { status?: IncidentStatus; limit?: number }) {
+    return client.get<any, Result<SreIncidentView[]>>('/agent/incidents', { params })
+  },
+  simulateAlert(body?: { serviceName?: string; alertName?: string; severity?: string; summary?: string }) {
+    return client.post<any, Result<SreIncidentView>>('/agent/incidents/simulate', body ?? {})
+  },
+  handoffIncident(id: string) {
+    return client.post<any, Result<SreIncidentView>>(`/agent/incidents/${encodeURIComponent(id)}/handoff`)
+  },
+  resolveIncident(id: string) {
+    return client.post<any, Result<SreIncidentView>>(`/agent/incidents/${encodeURIComponent(id)}/resolve`)
+  },
+
+  listKnowledgeDocs(category?: string) {
+    return client.get<any, Result<KnowledgeDocView[]>>('/agent/governance/knowledge', {
+      params: category ? { category } : undefined,
+    })
+  },
+  searchKnowledge(query: string, category?: string, topK = 5) {
+    return client.get<any, Result<KnowledgeSearchHit[]>>('/agent/governance/knowledge/search', {
+      params: { query, category, topK },
+    })
+  },
+  createKnowledgeDoc(body: { title: string; category?: string; tags?: string; content: string; sourceRef?: string }) {
+    return client.post<any, Result<KnowledgeDocView>>('/agent/governance/knowledge', body)
+  },
+  deleteKnowledgeDoc(id: string) {
+    return client.delete<any, Result<void>>(`/agent/governance/knowledge/${encodeURIComponent(id)}`)
+  },
+  getTenantQuota() {
+    return client.get<any, Result<TenantQuotaView>>('/agent/governance/quota')
+  },
+  updateTenantQuota(body: { dailyTokenLimit: number; monthlyTokenLimit: number; maxConcurrentTasks: number }) {
+    return client.put<any, Result<TenantQuotaView>>('/agent/governance/quota', body)
+  },
+  getTenantAudit() {
+    return client.get<any, Result<TenantAuditReport>>('/agent/governance/audit')
   },
 }

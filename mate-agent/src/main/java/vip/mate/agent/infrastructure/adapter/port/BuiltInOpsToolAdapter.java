@@ -10,12 +10,15 @@ import vip.mate.agent.domain.adapter.port.DeployPreflightPort;
 import vip.mate.agent.domain.adapter.port.GatewayGovernancePort;
 import vip.mate.agent.domain.adapter.port.PlatformToolPort;
 import vip.mate.agent.domain.adapter.port.PrometheusObservationPort;
+import vip.mate.agent.domain.adapter.repository.IKnowledgeDocRepository;
 import vip.mate.agent.domain.model.valobj.GatewayGrayRuleSpec;
 import vip.mate.agent.domain.model.valobj.GatewayRateLimitRuleSpec;
 import vip.mate.agent.domain.model.valobj.GatewayTimeoutRuleSpec;
+import vip.mate.agent.domain.model.valobj.KnowledgeSearchHit;
 import vip.mate.agent.domain.model.valobj.PreflightCheckReport;
 import vip.mate.agent.domain.model.valobj.SloMetricsSnapshot;
 import vip.mate.agent.domain.model.valobj.ToolDescriptor;
+import vip.mate.agent.domain.service.KnowledgeSearchDomainService;
 import vip.mate.agent.domain.model.valobj.ToolExecutionResult;
 import vip.mate.agent.types.enums.ToolRiskLevel;
 
@@ -44,6 +47,8 @@ public class BuiltInOpsToolAdapter implements PlatformToolPort {
     private final ObjectProvider<GatewayGovernancePort> gatewayGovernanceProvider;
     private final ObjectProvider<DeployPreflightPort> preflightProvider;
     private final ObjectProvider<PrometheusObservationPort> prometheusProvider;
+    private final ObjectProvider<IKnowledgeDocRepository> knowledgeRepoProvider;
+    private final ObjectProvider<KnowledgeSearchDomainService> knowledgeSearchProvider;
     private final ObjectMapper objectMapper;
 
     private static final List<ToolDescriptor> TOOLS = List.of(
@@ -86,6 +91,9 @@ public class BuiltInOpsToolAdapter implements PlatformToolPort {
             new ToolDescriptor("ask_agent_async", "team",
                     "向指定专家成员发起异步子任务委派（独立 checkpoint + 共享工作区）", ToolRiskLevel.L0,
                     "{\"type\":\"object\",\"properties\":{\"agentCode\":{\"type\":\"string\"},\"prompt\":{\"type\":\"string\"}}}", false),
+            new ToolDescriptor("memory_search", "knowledge",
+                    "检索平台运行手册与故障排障知识库（CJK/英文关键词混合排序）", ToolRiskLevel.L0,
+                    "{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"},\"topK\":{\"type\":\"integer\"}}}", false),
             new ToolDescriptor("workspace_list_files", "workspace",
                     "列出当前任务隔离 Git Worktree 中的目录与文件", ToolRiskLevel.L0,
                     "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}}}", false),
@@ -134,6 +142,7 @@ public class BuiltInOpsToolAdapter implements PlatformToolPort {
                         "data", Map.of("agents", List.of("ops-sre", "coder-ddd", "tester-qa", "deployer-release", "architect-reviewer")));
                 case "ask_agent_async" -> Map.of("ok", true, "summary", "已提交异步成员委派请求",
                         "data", Map.of("agentCode", args.getOrDefault("agentCode", "ops-sre"), "mode", "parallel-worktree"));
+                case "memory_search" -> memorySearchPayload(args);
                 case "workspace_list_files", "workspace_read_file", "workspace_git_diff",
                         "workspace_write_file", "workspace_exec_test" -> Map.of("ok", true,
                         "summary", "工作区工具需通过任务工作区接口执行：/api/v1/agent/tasks/{taskId}/workspace/*",
@@ -316,6 +325,18 @@ public class BuiltInOpsToolAdapter implements PlatformToolPort {
         return Map.of("ok", true,
                 "summary", "已写入网关超时规则：" + service + " (connect=" + connectMs + "ms, response=" + responseMs + "ms)",
                 "data", spec);
+    }
+
+    private Map<String, Object> memorySearchPayload(Map<String, Object> args) {
+        String query = String.valueOf(args.getOrDefault("query", ""));
+        int topK = Math.max(1, Math.min(parseInt(args.get("topK"), 5), 10));
+        IKnowledgeDocRepository repo = knowledgeRepoProvider.getIfAvailable();
+        KnowledgeSearchDomainService searcher = knowledgeSearchProvider.getIfAvailable();
+        if (repo == null || searcher == null) {
+            return Map.of("ok", true, "summary", "知识库检索组件离线", "data", List.of());
+        }
+        List<KnowledgeSearchHit> hits = searcher.search(repo.findVisible("0", null), query, topK);
+        return Map.of("ok", true, "summary", "命中 " + hits.size() + " 条相关运行手册", "data", hits);
     }
 
     private static int parseInt(Object val, int fallback) {

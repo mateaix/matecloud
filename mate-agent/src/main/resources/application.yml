@@ -54,6 +54,10 @@ mate:
       dingtalk:
         webhook-url: ${MATE_AGENT_IM_DINGTALK_WEBHOOK:}
         secret: ${MATE_AGENT_IM_DINGTALK_SECRET:}
+    bridge:
+      token: ${MATE_AGENT_BRIDGE_TOKEN:dev-only-bridge-token-change-in-prod}
+    alertmanager:
+      webhook-token: ${MATE_AGENT_ALERTMANAGER_TOKEN:dev-only-alertmanager-token-change-in-prod}
 
 server:
   port: 9070

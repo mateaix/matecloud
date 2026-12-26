@@ -14,7 +14,11 @@ import vip.mate.agent.infrastructure.dao.AgentTaskDao;
 import vip.mate.agent.infrastructure.dao.AgentWorkspaceDao;
 import vip.mate.agent.infrastructure.dao.ApprovalGateDao;
 import vip.mate.agent.infrastructure.dao.DeployReleaseDao;
+import vip.mate.agent.infrastructure.dao.EdgeRunnerNodeDao;
+import vip.mate.agent.infrastructure.dao.KnowledgeDocDao;
+import vip.mate.agent.infrastructure.dao.SreIncidentDao;
 import vip.mate.agent.infrastructure.dao.TeamDelegationDao;
+import vip.mate.agent.infrastructure.dao.TenantQuotaDao;
 import vip.mate.agent.infrastructure.dao.po.AgentTaskPO;
 import vip.mate.agent.infrastructure.dao.po.AgentWorkspacePO;
 import vip.mate.agent.infrastructure.dao.po.ApprovalGatePO;
@@ -124,6 +128,12 @@ class AgentPersistenceWiringTest {
                     rel.setObservationWindowSec(300);
                     assertThat(releaseDao.insert(rel)).isEqualTo(1);
                     assertThat(releaseDao.selectCount(null)).isEqualTo(1);
+
+                    // V1.0.5 seeded runbooks + default tenant quota
+                    assertThat(context.getBean(KnowledgeDocDao.class).selectCount(null)).isEqualTo(3);
+                    assertThat(context.getBean(TenantQuotaDao.class).selectCount(null)).isEqualTo(1);
+                    assertThat(context.getBean(EdgeRunnerNodeDao.class).selectCount(null)).isZero();
+                    assertThat(context.getBean(SreIncidentDao.class).selectCount(null)).isZero();
                 });
     }
 }
