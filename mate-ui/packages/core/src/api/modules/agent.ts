@@ -892,6 +892,26 @@ export const agentApi = {
   resumePool(id: string) {
     return client.put<any, Result<ManagedAgentPoolView>>(`/agent/pools/${encodeURIComponent(id)}/resume`)
   },
+
+  listImInbound(limit = 30) {
+    return client.get<any, Result<ImInboundMessageView[]>>('/agent/im/inbound', { params: { limit } })
+  },
+  simulateImInbound(body: { channel: ImInboundChannel; senderName?: string; rawText: string }) {
+    return client.post<any, Result<ImInboundMessageView>>('/agent/im/inbound/simulate', body)
+  },
+}
+
+export type ImInboundChannel = 'FEISHU' | 'WECOM' | 'DINGTALK' | 'SLACK' | 'TELEGRAM' | 'QQ' | 'WECHAT'
+export type ImInboundStatus = 'RECEIVED' | 'ROUTED' | 'IGNORED' | 'FAILED'
+
+export interface ImInboundMessageView {
+  id: string
+  channel: ImInboundChannel
+  externalMsgId: string
+  senderName?: string
+  rawText: string
+  routedAgentCode: string
+  status: ImInboundStatus
 }
 
 export type PoolStatus = 'RUNNING' | 'PAUSED' | 'DRAINING'

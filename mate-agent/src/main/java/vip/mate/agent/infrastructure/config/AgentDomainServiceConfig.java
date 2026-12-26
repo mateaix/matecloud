@@ -7,6 +7,7 @@ import vip.mate.agent.domain.service.AutoScalingPolicyDomainService;
 import vip.mate.agent.domain.service.BridgeFederationDomainService;
 import vip.mate.agent.domain.service.BrowserScriptExportDomainService;
 import vip.mate.agent.domain.service.CronScheduleDomainService;
+import vip.mate.agent.domain.service.ImRoutingDomainService;
 import vip.mate.agent.domain.service.KnowledgeSearchDomainService;
 import vip.mate.agent.domain.service.MbtiPersonaCatalogService;
 import vip.mate.agent.domain.service.MemoryRetrievalDomainService;
@@ -100,5 +101,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public AutoScalingPolicyDomainService autoScalingPolicyDomainService() {
         return new AutoScalingPolicyDomainService();
+    }
+
+    @Bean
+    public ImRoutingDomainService imRoutingDomainService() {
+        return new ImRoutingDomainService();
     }
 }

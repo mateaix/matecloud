@@ -16,6 +16,7 @@ import vip.mate.agent.domain.model.aggregate.ConnectorInstanceAggregate;
 import vip.mate.agent.domain.model.aggregate.ConsoleThemeAggregate;
 import vip.mate.agent.domain.model.aggregate.DeployReleaseAggregate;
 import vip.mate.agent.domain.model.aggregate.EdgeRunnerNodeAggregate;
+import vip.mate.agent.domain.model.aggregate.ImInboundMessageAggregate;
 import vip.mate.agent.domain.model.aggregate.ManagedAgentPoolAggregate;
 import vip.mate.agent.domain.model.aggregate.RemoteDeviceAggregate;
 import vip.mate.agent.domain.model.aggregate.ScheduledAgentTaskAggregate;
@@ -47,6 +48,7 @@ import vip.mate.agent.infrastructure.dao.po.ConnectorInstancePO;
 import vip.mate.agent.infrastructure.dao.po.ConsoleThemePO;
 import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
 import vip.mate.agent.infrastructure.dao.po.EdgeRunnerNodePO;
+import vip.mate.agent.infrastructure.dao.po.ImInboundMessagePO;
 import vip.mate.agent.infrastructure.dao.po.KnowledgeDocPO;
 import vip.mate.agent.infrastructure.dao.po.ManagedAgentPoolPO;
 import vip.mate.agent.infrastructure.dao.po.ProjectMemberPO;
@@ -75,6 +77,8 @@ import vip.mate.agent.types.enums.DistillationStatus;
 import vip.mate.agent.types.enums.HandoffStatus;
 import vip.mate.agent.types.enums.HealthStatus;
 import vip.mate.agent.types.enums.HitlPolicy;
+import vip.mate.agent.types.enums.ImInboundChannel;
+import vip.mate.agent.types.enums.ImInboundStatus;
 import vip.mate.agent.types.enums.IncidentStatus;
 import vip.mate.agent.types.enums.MemoryTier;
 import vip.mate.agent.types.enums.PluginStatus;
@@ -237,6 +241,11 @@ public interface AgentInfraConvertor {
 
     ManagedAgentPoolAggregate toPoolDomain(ManagedAgentPoolPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    ImInboundMessagePO toImInboundPO(ImInboundMessageAggregate aggregate);
+
+    ImInboundMessageAggregate toImInboundDomain(ImInboundMessagePO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -341,4 +350,10 @@ public interface AgentInfraConvertor {
 
     default String fromHealthStatus(HealthStatus v) { return v == null ? null : v.name(); }
     default HealthStatus toHealthStatus(String v) { return v == null ? null : HealthStatus.valueOf(v); }
+
+    default String fromImInboundChannel(ImInboundChannel v) { return v == null ? null : v.name(); }
+    default ImInboundChannel toImInboundChannel(String v) { return v == null ? null : ImInboundChannel.valueOf(v); }
+
+    default String fromImInboundStatus(ImInboundStatus v) { return v == null ? null : v.name(); }
+    default ImInboundStatus toImInboundStatus(String v) { return v == null ? null : ImInboundStatus.valueOf(v); }
 }
