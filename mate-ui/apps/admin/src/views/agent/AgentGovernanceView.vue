@@ -290,6 +290,67 @@
           <el-table-column prop="status" label="状态" width="120" />
         </el-table>
       </el-tab-pane>
+
+      <!-- Tab 7: Security DLP, Control Plane, Usage & IM Inbound -->
+      <el-tab-pane label="安全与控制面" name="security">
+        <el-divider content-position="left">安全态势检查</el-divider>
+        <div class="kpi-grid">
+          <div v-for="c in postureChecks" :key="c.control" class="kpi-card">
+            <div class="kpi-label">{{ c.enabled ? '[已启用]' : '[未启用]' }} {{ c.control }}</div>
+            <div class="hit-snippet">{{ c.detail }}</div>
+          </div>
+        </div>
+
+        <el-divider content-position="left">DLP 敏感信息脱敏实时测试</el-divider>
+        <div class="toolbar">
+          <el-input v-model="dlpInput" placeholder="输入含 API Key / JWT / 手机号 / 密码的文本" style="width: 460px" />
+          <el-button type="primary" @click="runDlpTest">执行脱敏</el-button>
+        </div>
+        <el-alert
+          v-if="dlpResult"
+          :type="dlpResult.hitCount > 0 ? 'warning' : 'success'"
+          :title="`命中 ${dlpResult.hitCount} 处规则：${dlpResult.matchedRules.join(', ') || '无'}`"
+          :description="dlpResult.redactedText"
+          show-icon
+          class="mb-12"
+        />
+
+        <el-divider content-position="left">对话式控制面元工具</el-divider>
+        <div class="toolbar">
+          <el-input v-model="cpInput" placeholder="如：列出专家 / 列出技能 / 创建定时任务 每日巡检" style="width: 420px" @keydown.enter="runControlPlane(false)" />
+          <el-button type="primary" @click="runControlPlane(false)">解析并执行</el-button>
+          <el-button type="warning" @click="runControlPlane(true)">确认执行 L1 变更</el-button>
+        </div>
+        <el-alert
+          v-if="cpLast"
+          :type="cpLast.status === 'EXECUTED' ? 'success' : 'warning'"
+          :title="`[${cpLast.riskLevel} · ${cpLast.status}] ${cpLast.intentAction}`"
+          :description="cpLast.resultSummary"
+          show-icon
+          class="mb-12"
+        />
+
+        <el-divider content-position="left">Token 成本归因汇总</el-divider>
+        <div v-if="usageSummary" class="toolbar">
+          <el-tag type="info">累计 Token：{{ usageSummary.totalTokens }}</el-tag>
+          <el-tag type="success">估算成本：${{ usageSummary.totalCostUsd }}</el-tag>
+        </div>
+
+        <el-divider content-position="left">IM 入站审计（7 渠道统一网关）</el-divider>
+        <div class="toolbar">
+          <el-select v-model="imSimChannel" style="width: 130px">
+            <el-option v-for="ch in ['FEISHU','WECOM','DINGTALK','SLACK','TELEGRAM','QQ','WECHAT']" :key="ch" :label="ch" :value="ch" />
+          </el-select>
+          <el-input v-model="imSimText" placeholder="如：@ops-sre 检查网关 504" style="width: 280px" />
+          <el-button @click="runImSimulate">模拟入站路由</el-button>
+        </div>
+        <el-table :data="securityAudits" stripe>
+          <el-table-column prop="eventType" label="事件类型" width="160" />
+          <el-table-column prop="severity" label="级别" width="100" />
+          <el-table-column prop="dlpHits" label="DLP 命中" width="90" />
+          <el-table-column prop="redactedPayload" label="脱敏载荷" min-width="260" show-overflow-tooltip />
+        </el-table>
+      </el-tab-pane>
     </el-tabs>
 
     <MateDrawer v-model="memDrawerVisible" title="新增长期记忆" size="460px">
@@ -346,8 +407,11 @@ import {
   type BridgeDispatchResult,
   type BridgePeerView,
   type ConsoleThemeView,
+  type ControlPlaneOpView,
   type DevicePlatform,
+  type DlpRedactionResult,
   type EdgeRunnerNodeView,
+  type ImInboundChannel,
   type IncidentStatus,
   type KnowledgeDocView,
   type KnowledgeSearchHit,
@@ -355,14 +419,26 @@ import {
   type MemoryRecallHit,
   type MemoryTier,
   type RemoteDeviceView,
+  type SecurityAuditView,
+  type SecurityPostureCheck,
   type SreIncidentView,
   type TenantAuditReport,
+  type UsageCostReport,
 } from '@matecloud/core'
 
 defineOptions({ name: 'AgentGovernanceView' })
 
 const router = useRouter()
-const tab = ref<'incidents' | 'bridge' | 'knowledge' | 'quota' | 'memory' | 'runtime'>('incidents')
+const tab = ref<'incidents' | 'bridge' | 'knowledge' | 'quota' | 'memory' | 'runtime' | 'security'>('incidents')
+const postureChecks = ref<SecurityPostureCheck[]>([])
+const securityAudits = ref<SecurityAuditView[]>([])
+const dlpInput = ref('')
+const dlpResult = ref<DlpRedactionResult | null>(null)
+const cpInput = ref('列出专家')
+const cpLast = ref<ControlPlaneOpView | null>(null)
+const usageSummary = ref<UsageCostReport | null>(null)
+const imSimChannel = ref<ImInboundChannel>('FEISHU')
+const imSimText = ref('@ops-sre 检查网关 504')
 const pools = ref<ManagedAgentPoolView[]>([])
 const themes = ref<ConsoleThemeView[]>([])
 const acpSessions = ref<AcpInboundSessionView[]>([])
@@ -614,7 +690,34 @@ async function switchTheme(id: string) {
   await loadRuntime()
 }
 
-onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadPeers(), loadDevices(), loadDocs(), loadQuotaAndAudit(), loadMemories(), loadRuntime()]))
+async function loadSecurity() {
+  const [pRes, aRes, uRes] = await Promise.all([
+    agentApi.getSecurityPosture().catch(() => ({ data: [] as SecurityPostureCheck[] })),
+    agentApi.listSecurityAudit(30).catch(() => ({ data: [] as SecurityAuditView[] })),
+    agentApi.getUsageSummary().catch(() => ({ data: null as UsageCostReport | null })),
+  ])
+  postureChecks.value = pRes.data || []
+  securityAudits.value = aRes.data || []
+  usageSummary.value = uRes.data || null
+}
+
+async function runDlpTest() {
+  const res = await agentApi.redactDlpPreview(dlpInput.value)
+  dlpResult.value = res.data || null
+}
+
+async function runControlPlane(confirmed: boolean) {
+  if (!cpInput.value.trim()) return
+  const res = await agentApi.executeControlPlane(cpInput.value.trim(), confirmed)
+  cpLast.value = res.data || null
+}
+
+async function runImSimulate() {
+  const res = await agentApi.simulateImInbound({ channel: imSimChannel.value, senderName: 'demo', rawText: imSimText.value })
+  MateMessage.success(`已路由至专家：${res.data.routedAgentCode}`)
+}
+
+onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadPeers(), loadDevices(), loadDocs(), loadQuotaAndAudit(), loadMemories(), loadRuntime(), loadSecurity()]))
 </script>
 
 <style scoped>

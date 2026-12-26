@@ -22,6 +22,7 @@ import vip.mate.agent.domain.model.aggregate.ImInboundMessageAggregate;
 import vip.mate.agent.domain.model.aggregate.ManagedAgentPoolAggregate;
 import vip.mate.agent.domain.model.aggregate.RemoteDeviceAggregate;
 import vip.mate.agent.domain.model.aggregate.ScheduledAgentTaskAggregate;
+import vip.mate.agent.domain.model.aggregate.SecurityAuditAggregate;
 import vip.mate.agent.domain.model.aggregate.SkillDistillationAggregate;
 import vip.mate.agent.domain.model.aggregate.SkillPackageAggregate;
 import vip.mate.agent.domain.model.aggregate.SreIncidentAggregate;
@@ -59,6 +60,7 @@ import vip.mate.agent.infrastructure.dao.po.ManagedAgentPoolPO;
 import vip.mate.agent.infrastructure.dao.po.ProjectMemberPO;
 import vip.mate.agent.infrastructure.dao.po.RemoteDevicePO;
 import vip.mate.agent.infrastructure.dao.po.ScheduledAgentTaskPO;
+import vip.mate.agent.infrastructure.dao.po.SecurityAuditPO;
 import vip.mate.agent.infrastructure.dao.po.SkillDistillationPO;
 import vip.mate.agent.infrastructure.dao.po.SkillPackagePO;
 import vip.mate.agent.infrastructure.dao.po.SreIncidentPO;
@@ -72,6 +74,7 @@ import vip.mate.agent.types.enums.AgentKind;
 import vip.mate.agent.types.enums.AgentRoleType;
 import vip.mate.agent.types.enums.ApprovalStatus;
 import vip.mate.agent.types.enums.AttachmentStatus;
+import vip.mate.agent.types.enums.AuditSeverity;
 import vip.mate.agent.types.enums.BridgePeerStatus;
 import vip.mate.agent.types.enums.BrowserActionType;
 import vip.mate.agent.types.enums.BrowserSessionStatus;
@@ -269,6 +272,11 @@ public interface AgentInfraConvertor {
 
     ControlPlaneOpAggregate toControlOpDomain(ControlPlaneOpPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    SecurityAuditPO toSecurityAuditPO(SecurityAuditAggregate aggregate);
+
+    SecurityAuditAggregate toSecurityAuditDomain(SecurityAuditPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -385,4 +393,7 @@ public interface AgentInfraConvertor {
 
     default String fromControlOpStatus(ControlOpStatus v) { return v == null ? null : v.name(); }
     default ControlOpStatus toControlOpStatus(String v) { return v == null ? null : ControlOpStatus.valueOf(v); }
+
+    default String fromAuditSeverity(AuditSeverity v) { return v == null ? null : v.name(); }
+    default AuditSeverity toAuditSeverity(String v) { return v == null ? null : AuditSeverity.valueOf(v); }
 }

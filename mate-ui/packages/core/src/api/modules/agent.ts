@@ -916,6 +916,41 @@ export const agentApi = {
   listControlPlaneHistory(limit = 20) {
     return client.get<any, Result<ControlPlaneOpView[]>>('/agent/control-plane/history', { params: { limit } })
   },
+
+  redactDlpPreview(text: string) {
+    return client.post<any, Result<DlpRedactionResult>>('/agent/security/dlp/redact', { text })
+  },
+  listSecurityAudit(limit = 50) {
+    return client.get<any, Result<SecurityAuditView[]>>('/agent/security/audit', { params: { limit } })
+  },
+  getSecurityPosture() {
+    return client.get<any, Result<SecurityPostureCheck[]>>('/agent/security/posture')
+  },
+}
+
+export type AuditSeverity = 'INFO' | 'WARN' | 'HIGH' | 'CRITICAL'
+
+export interface DlpRedactionResult {
+  redactedText: string
+  hitCount: number
+  matchedRules: string[]
+}
+
+export interface SecurityAuditView {
+  id: string
+  actorId?: string
+  eventType: string
+  resourceType?: string
+  resourceId?: string
+  severity: AuditSeverity
+  redactedPayload: string
+  dlpHits: number
+}
+
+export interface SecurityPostureCheck {
+  control: string
+  enabled: boolean
+  detail: string
 }
 
 export type ControlOpStatus = 'EXECUTED' | 'PENDING_APPROVAL' | 'REJECTED'

@@ -9,6 +9,7 @@ import vip.mate.agent.domain.service.BridgeFederationDomainService;
 import vip.mate.agent.domain.service.BrowserScriptExportDomainService;
 import vip.mate.agent.domain.service.ControlPlaneIntentDomainService;
 import vip.mate.agent.domain.service.CronScheduleDomainService;
+import vip.mate.agent.domain.service.DlpRedactionDomainService;
 import vip.mate.agent.domain.service.ImRoutingDomainService;
 import vip.mate.agent.domain.service.KnowledgeSearchDomainService;
 import vip.mate.agent.domain.service.MbtiPersonaCatalogService;
@@ -124,5 +125,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public ControlPlaneIntentDomainService controlPlaneIntentDomainService() {
         return new ControlPlaneIntentDomainService();
+    }
+
+    @Bean
+    public DlpRedactionDomainService dlpRedactionDomainService() {
+        return new DlpRedactionDomainService();
     }
 }
