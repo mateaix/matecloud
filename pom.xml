@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.8</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -61,8 +61,8 @@
         <matecloud.version>5.0.8</matecloud.version>
 
         <!-- Spring Ecosystem -->
-        <spring-boot.version>4.0.8</spring-boot.version>
-        <spring-cloud.version>2025.1.2</spring-cloud.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
+        <spring-cloud.version>2026.0.1</spring-cloud.version>
         <spring-cloud-alibaba.version>2025.1.0.0</spring-cloud-alibaba.version>
         <!-- Nacos client 单独升级到 3.3.1(spring-cloud-alibaba BOM 默认 3.1.1)。
              BOM 仅管 nacos-client, 其 basic/auth/encryption 等兄弟件随它传递, 故只需 pin 这一个。 -->
@@ -85,7 +85,7 @@
         <sa-token.version>1.46.0</sa-token.version>
 
         <!-- Cache & Redis -->
-        <redisson.version>4.5.0</redisson.version>
+        <redisson.version>4.9.0</redisson.version>
 
         <!-- Serialization & Doc -->
         <fastjson2.version>2.0.53</fastjson2.version>
@@ -113,7 +113,7 @@
         <logstash-logback.version>9.0</logstash-logback.version>
 
         <!-- Spring AI (targets Spring Boot 4.x) -->
-        <spring-ai.version>2.0.1</spring-ai.version>
+        <spring-ai.version>2.1.1</spring-ai.version>
 
         <!-- Build Plugin Versions -->
         <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>

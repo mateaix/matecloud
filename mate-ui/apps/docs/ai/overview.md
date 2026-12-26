@@ -1,6 +1,6 @@
 # AI 集成
 
-MateCloud 通过 `mate-ai-starter`（位于 `mate-starters-contrib`）提供原生 AI 集成，基于 Spring AI 2.0.1。
+MateCloud 通过 `mate-ai-starter`（位于 `mate-starters-contrib`）提供原生 AI 集成，基于 Spring AI 2.1.1。
 
 ## 三大能力
 
@@ -53,7 +53,7 @@ public class DictAiTools {
 
 ## 会话记忆
 
-`AiChatService` 通过 Spring AI 2.0.1 的 Advisor 链支持多轮对话：
+`AiChatService` 通过 Spring AI 2.1.1 的 Advisor 链支持多轮对话：
 
 ```json
 POST /api/v1/ai/chat

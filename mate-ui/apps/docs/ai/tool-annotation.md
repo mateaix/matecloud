@@ -1,6 +1,6 @@
 # @Tool 注解
 
-`@Tool` 是 Spring AI 2.0.1 提供的注解，用于将任意 Spring Bean 方法暴露为 AI 可调用的工具。
+`@Tool` 是 Spring AI 2.1.1 提供的注解，用于将任意 Spring Bean 方法暴露为 AI 可调用的工具。
 
 ## 基本用法
 
@@ -75,6 +75,6 @@ Tool 方法应尽量是只读查询。如果涉及写操作，在描述中明确
 4. `AiChatService` 在对话时将工具列表传给 LLM
 5. LLM 返回 tool_call 时，框架自动调用对应方法
 
-Spring AI 2.0.1 默认只允许执行本次请求显式附着的工具。MateCloud 通过
+Spring AI 2.1.1 默认只允许执行本次请求显式附着的工具。MateCloud 通过
 `defaultTools(AiToolRegistry)` 显式附着 registry，并保持全局 fallback 关闭。
 重复工具名会在应用启动时直接报错，避免运行时随机选择实现。

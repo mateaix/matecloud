@@ -1626,13 +1626,13 @@ main                    # 主分支
 | 层 | 技术 | 版本 |
 |----|------|------|
 | 语言 | Java | 21 |
-| 框架 | Spring Boot | 4.0.5 |
-| 微服务 | Spring Cloud | 2025.1.1 |
+| 框架 | Spring Boot | 4.2.1 |
+| 微服务 | Spring Cloud | 2026.0.1 |
 | RPC | Dubbo | 3.3.8 |
 | 注册中心 | Nacos | — |
 | ORM | MyBatis Plus | 3.5.19 |
 | 认证 | Sa-Token | 1.46.0 |
-| 缓存 | Redisson | 4.5.0 |
+| 缓存 | Redisson | 4.9.0 |
 | 序列化 | FastJSON2 | 2.0.53 |
 | Excel | EasyExcel | 4.0.3 |
 | 对象映射 | MapStruct | — |

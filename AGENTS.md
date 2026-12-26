@@ -4,7 +4,7 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## Project Overview
 
-MateCloud is a **DDD microservice scaffold** built with Spring Boot 4.0.5 + Spring Cloud 2025.1.1 + Spring Cloud Alibaba + Dubbo 3.3.6. Java 21, MyBatis Plus, Sa-Token auth, Redisson, MapStruct.
+MateCloud is a **DDD microservice scaffold** built with Spring Boot 4.2.1 + Spring Cloud 2026.0.1 + Spring Cloud Alibaba + Dubbo 3.3.8. Java 21, MyBatis Plus, Sa-Token auth, Redisson, MapStruct.
 
 Philosophy: **minimal common, each module does one thing well, starter = plug-and-play capability.**
 
