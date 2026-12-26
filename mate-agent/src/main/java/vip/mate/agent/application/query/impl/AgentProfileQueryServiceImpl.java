@@ -48,7 +48,11 @@ public class AgentProfileQueryServiceImpl implements IAgentProfileQueryService {
                 a.getRiskCeiling() == null ? null : a.getRiskCeiling().name(),
                 readList(a.getToolAllowlistJson()),
                 readList(a.getMemberIdsJson()),
-                a.getEnabled(), a.getBuiltIn(), a.getSort()
+                a.getEnabled(), a.getBuiltIn(), a.getSort(),
+                a.getMbtiType(),
+                a.getShareScope() == null ? "TENANT" : a.getShareScope().name(),
+                a.getForkedFromId(),
+                a.getForkCount() == null ? 0 : a.getForkCount()
         );
     }
 

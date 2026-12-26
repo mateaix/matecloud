@@ -32,6 +32,10 @@ public class AgentProfilePO {
     private Integer enabled;
     private Integer builtIn;
     private Integer sort;
+    private String mbtiType;
+    private String shareScope;
+    private String forkedFromId;
+    private Integer forkCount;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

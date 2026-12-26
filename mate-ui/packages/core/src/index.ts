@@ -108,6 +108,7 @@ export type {
   TaskStatus,
   AgentProfileView,
   AgentProfileSave,
+  MbtiPersonaTemplate,
   AgentToolDescriptor,
   AgentToolExecutionResult,
   AgentStepView,

@@ -4,6 +4,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import vip.mate.agent.domain.service.CronScheduleDomainService;
 import vip.mate.agent.domain.service.KnowledgeSearchDomainService;
+import vip.mate.agent.domain.service.MbtiPersonaCatalogService;
 import vip.mate.agent.domain.service.MemoryRetrievalDomainService;
 import vip.mate.agent.domain.service.PayloadOffloadDomainService;
 import vip.mate.agent.domain.service.SandboxCommandPolicyService;
@@ -46,5 +47,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public MemoryRetrievalDomainService memoryRetrievalDomainService() {
         return new MemoryRetrievalDomainService();
+    }
+
+    @Bean
+    public MbtiPersonaCatalogService mbtiPersonaCatalogService() {
+        return new MbtiPersonaCatalogService();
     }
 }

@@ -12,6 +12,7 @@
     <el-tabs v-model="activeTab" class="text-only-tabs">
       <el-tab-pane label="我的专家" name="experts" />
       <el-tab-pane label="专家团队" name="teams" />
+      <el-tab-pane label="专家市场" name="market" />
       <el-tab-pane label="技能包" name="skills" />
       <el-tab-pane label="连接器" name="connectors" />
       <el-tab-pane label="工具目录" name="tools" />
@@ -46,6 +47,7 @@
         <template #body>
           <div class="meta-line">
             <span class="meta-chip">{{ p.roleType }}</span>
+            <span v-if="p.mbtiType" class="member-tag">{{ p.mbtiType }}</span>
             <span class="meta-chip">{{ p.hitlPolicy }}</span>
             <span class="meta-chip risk">{{ p.riskCeiling }}</span>
           </div>
@@ -60,6 +62,27 @@
           <el-button size="small" link @click="openEdit(p)">编辑</el-button>
           <el-button size="small" type="primary" @click="goChat(p)">发起对话</el-button>
           <el-button v-if="p.builtIn !== 1" size="small" type="danger" link @click="handleDelete(p)">删除</el-button>
+        </template>
+      </MateCatalogCard>
+    </div>
+
+    <div v-else-if="activeTab === 'market'" class="catalog-grid">
+      <MateCatalogCard
+        v-for="m in marketplace"
+        :key="m.id"
+        :title="m.name"
+        :code="m.code"
+        :description="m.description"
+        compact
+      >
+        <template #icon><Bot :size="20" /></template>
+        <template #status>
+          <MateBadge v-if="m.mbtiType" type="info">{{ m.mbtiType }}</MateBadge>
+          <MateBadge type="success">{{ m.shareScope || 'GLOBAL' }}</MateBadge>
+        </template>
+        <template #footer-left><span>克隆 {{ m.forkCount || 0 }} 次</span></template>
+        <template #footer-right>
+          <el-button size="small" type="primary" @click="handleFork(m)">克隆到我的专家</el-button>
         </template>
       </MateCatalogCard>
     </div>
@@ -169,6 +192,11 @@
             <el-option label="AUTO（L0/L1 自动，L2 必审）" value="AUTO" />
           </el-select>
         </el-form-item>
+        <el-form-item label="MBTI 人格模板">
+          <el-select v-model="form.mbtiType" clearable placeholder="可选（16 型人格）" style="width: 100%">
+            <el-option v-for="t in mbtiList" :key="t.code" :label="`${t.code} · ${t.name}（${t.tagline}）`" :value="t.code" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="系统提示词">
           <el-input v-model="form.systemPrompt" type="textarea" :rows="4" />
         </el-form-item>
@@ -195,14 +223,17 @@ import {
   type AgentToolDescriptor,
   type ConnectorCatalogEntry,
   type ConnectorInstanceView,
+  type MbtiPersonaTemplate,
   type SkillPackageView,
 } from '@matecloud/core'
 
 defineOptions({ name: 'AgentExpertsView' })
 
 const router = useRouter()
-const activeTab = ref<'experts' | 'teams' | 'skills' | 'connectors' | 'tools'>('experts')
+const activeTab = ref<'experts' | 'teams' | 'market' | 'skills' | 'connectors' | 'tools'>('experts')
 const profiles = ref<AgentProfileView[]>([])
+const marketplace = ref<AgentProfileView[]>([])
+const mbtiList = ref<MbtiPersonaTemplate[]>([])
 const tools = ref<AgentToolDescriptor[]>([])
 const skills = ref<SkillPackageView[]>([])
 const connectorCatalog = ref<ConnectorCatalogEntry[]>([])
@@ -223,6 +254,7 @@ const form = reactive<AgentProfileSave>({
   systemPrompt: '',
   memberCodes: [],
   toolAllowlist: [],
+  mbtiType: undefined,
 })
 
 const experts = computed(() => profiles.value.filter((p) => p.kind === 'EXPERT'))
@@ -230,13 +262,15 @@ const teams = computed(() => profiles.value.filter((p) => p.kind === 'TEAM'))
 const displayedProfiles = computed(() => (activeTab.value === 'teams' ? teams.value : experts.value))
 
 async function load() {
-  const [pRes, tRes, bRes, sRes, ccRes, ciRes] = await Promise.all([
+  const [pRes, tRes, bRes, sRes, ccRes, ciRes, mRes, mbRes] = await Promise.all([
     agentApi.listProfiles(),
     agentApi.listTools(),
     agentApi.listAcpBackends().catch(() => ({ data: [] as AcpBackendInfo[] })),
     agentApi.listSkills().catch(() => ({ data: [] as SkillPackageView[] })),
     agentApi.listConnectorCatalog().catch(() => ({ data: [] as ConnectorCatalogEntry[] })),
     agentApi.listConnectors().catch(() => ({ data: [] as ConnectorInstanceView[] })),
+    agentApi.listMarketplace().catch(() => ({ data: [] as AgentProfileView[] })),
+    agentApi.listMbtiCatalog().catch(() => ({ data: [] as MbtiPersonaTemplate[] })),
   ])
   profiles.value = pRes.data || []
   tools.value = tRes.data || []
@@ -244,6 +278,14 @@ async function load() {
   skills.value = sRes.data || []
   connectorCatalog.value = ccRes.data || []
   connectorInstances.value = ciRes.data || []
+  marketplace.value = mRes.data || []
+  mbtiList.value = mbRes.data || []
+}
+
+async function handleFork(m: AgentProfileView) {
+  await agentApi.forkProfile(m.id)
+  MateMessage.success(`已克隆「${m.name}」到我的专家`)
+  await load()
 }
 
 async function quickBindSkill(skillCode: string) {
@@ -282,6 +324,7 @@ function openEdit(p: AgentProfileView) {
     systemPrompt: p.systemPrompt || '',
     memberCodes: [...p.memberCodes],
     toolAllowlist: [...p.toolAllowlist],
+    mbtiType: p.mbtiType,
   })
   drawerVisible.value = true
 }

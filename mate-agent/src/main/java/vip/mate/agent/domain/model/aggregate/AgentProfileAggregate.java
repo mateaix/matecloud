@@ -9,6 +9,7 @@ import lombok.experimental.SuperBuilder;
 import vip.mate.agent.types.enums.AgentKind;
 import vip.mate.agent.types.enums.AgentRoleType;
 import vip.mate.agent.types.enums.HitlPolicy;
+import vip.mate.agent.types.enums.ResourceShareScope;
 import vip.mate.agent.types.enums.ToolRiskLevel;
 import vip.mate.agent.types.exception.AgentErrorCode;
 import vip.mate.base.exception.BizException;
@@ -63,6 +64,10 @@ public class AgentProfileAggregate extends BaseEntity {
     private Integer builtIn;
 
     private Integer sort;
+    private String mbtiType;
+    private ResourceShareScope shareScope;
+    private String forkedFromId;
+    private Integer forkCount;
 
     public static AgentProfileAggregate create(String tenantId, String code, String name,
                                                AgentKind kind, AgentRoleType roleType,
@@ -80,6 +85,8 @@ public class AgentProfileAggregate extends BaseEntity {
                 .enabled(1)
                 .builtIn(0)
                 .sort(0)
+                .shareScope(ResourceShareScope.TENANT)
+                .forkCount(0)
                 .build();
         return profile;
     }
@@ -106,6 +113,10 @@ public class AgentProfileAggregate extends BaseEntity {
 
     public void markBuiltIn() {
         this.builtIn = 1;
+    }
+
+    public void incrementForkCount() {
+        this.forkCount = (this.forkCount == null ? 0 : this.forkCount) + 1;
     }
 
     /**

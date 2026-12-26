@@ -23,7 +23,11 @@ public interface IAgentProfileQueryService {
             List<String> memberCodes,
             Integer enabled,
             Integer builtIn,
-            Integer sort
+            Integer sort,
+            String mbtiType,
+            String shareScope,
+            String forkedFromId,
+            Integer forkCount
     ) {}
 
     List<AgentProfileView> list(AgentKind kind, Boolean enabledOnly);

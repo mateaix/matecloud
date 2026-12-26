@@ -53,6 +53,18 @@ export interface AgentProfileView {
   enabled: number
   builtIn: number
   sort: number
+  mbtiType?: string
+  shareScope?: ResourceShareScope
+  forkedFromId?: string
+  forkCount?: number
+}
+
+export interface MbtiPersonaTemplate {
+  code: string
+  name: string
+  tagline: string
+  stylePrompt: string
+  traits: string[]
 }
 
 export interface AgentProfileSave {
@@ -70,6 +82,8 @@ export interface AgentProfileSave {
   toolAllowlist?: string[]
   memberCodes?: string[]
   sort?: number
+  mbtiType?: string
+  shareScope?: ResourceShareScope
 }
 
 export interface AgentToolDescriptor {
@@ -471,6 +485,15 @@ export const agentApi = {
   },
   deleteProfile(id: string) {
     return client.delete<any, Result<void>>(`/agent/profiles/${id}`)
+  },
+  listMbtiCatalog() {
+    return client.get<any, Result<MbtiPersonaTemplate[]>>('/agent/profiles/mbti')
+  },
+  listMarketplace() {
+    return client.get<any, Result<AgentProfileView[]>>('/agent/profiles/marketplace')
+  },
+  forkProfile(id: string, body?: { newCode?: string; newName?: string }) {
+    return client.post<any, Result<string>>(`/agent/profiles/${encodeURIComponent(id)}/fork`, body ?? {})
   },
 
   listTasks(params?: { status?: TaskStatus; limit?: number }) {
