@@ -120,6 +120,37 @@
             </template>
           </el-table-column>
         </el-table>
+
+        <el-divider content-position="left">远程桌面与受管设备（独占租约）</el-divider>
+        <div class="toolbar">
+          <el-input v-model="deviceForm.deviceCode" placeholder="设备编码（如 mac-runner-1）" style="width: 190px" />
+          <el-input v-model="deviceForm.displayName" placeholder="名称" style="width: 150px" />
+          <el-select v-model="deviceForm.platform" style="width: 130px">
+            <el-option label="HEADLESS" value="HEADLESS" />
+            <el-option label="MACOS" value="MACOS" />
+            <el-option label="LINUX" value="LINUX" />
+            <el-option label="WINDOWS" value="WINDOWS" />
+          </el-select>
+          <el-button type="primary" @click="handleRegisterDevice">注册设备</el-button>
+          <el-button @click="loadDevices">刷新</el-button>
+        </div>
+        <el-table :data="devices" stripe>
+          <el-table-column prop="deviceCode" label="设备编码" width="160" />
+          <el-table-column prop="displayName" label="名称" width="150" />
+          <el-table-column prop="platform" label="平台" width="110" />
+          <el-table-column prop="resolution" label="分辨率" width="110" />
+          <el-table-column prop="status" label="状态" width="100">
+            <template #default="{ row }">
+              <MateBadge :type="row.status === 'ONLINE' ? 'success' : (row.status === 'BUSY' ? 'warning' : 'info')">{{ row.status }}</MateBadge>
+            </template>
+          </el-table-column>
+          <el-table-column prop="leasedByTaskId" label="租约任务" min-width="150" show-overflow-tooltip />
+          <el-table-column label="操作" width="120" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="danger" @click="removeDevice(row.id)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
       </el-tab-pane>
 
       <!-- Tab 3: RAG Knowledge Base -->
@@ -277,12 +308,14 @@ import {
   type AgentMemoryView,
   type BridgeDispatchResult,
   type BridgePeerView,
+  type DevicePlatform,
   type EdgeRunnerNodeView,
   type IncidentStatus,
   type KnowledgeDocView,
   type KnowledgeSearchHit,
   type MemoryRecallHit,
   type MemoryTier,
+  type RemoteDeviceView,
   type SreIncidentView,
   type TenantAuditReport,
 } from '@matecloud/core'
@@ -308,6 +341,9 @@ const dispatchForm = reactive({ nodeCode: '', command: 'git status' })
 
 const peers = ref<BridgePeerView[]>([])
 const peerForm = reactive({ peerCode: '', displayName: '', endpointUrl: '', rawToken: '' })
+
+const devices = ref<RemoteDeviceView[]>([])
+const deviceForm = reactive({ deviceCode: '', displayName: '', platform: 'HEADLESS' as DevicePlatform })
 
 const docs = ref<KnowledgeDocView[]>([])
 const searchQuery = ref('')
@@ -418,6 +454,24 @@ async function deletePeer(id: string) {
   await loadPeers()
 }
 
+async function loadDevices() {
+  const res = await agentApi.listDevices()
+  devices.value = res.data || []
+}
+
+async function handleRegisterDevice() {
+  if (!deviceForm.deviceCode.trim()) return
+  await agentApi.registerDevice({ ...deviceForm })
+  MateMessage.success('设备已注册')
+  Object.assign(deviceForm, { deviceCode: '', displayName: '', platform: 'HEADLESS' })
+  await loadDevices()
+}
+
+async function removeDevice(id: string) {
+  await agentApi.deleteDevice(id)
+  await loadDevices()
+}
+
 async function loadDocs() {
   const res = await agentApi.listKnowledgeDocs()
   docs.value = res.data || []
@@ -495,7 +549,7 @@ async function handleExportMem() {
   MateMessage.success(`已导出 ${res.data.count} 条可迁移记忆`)
 }
 
-onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadPeers(), loadDocs(), loadQuotaAndAudit(), loadMemories()]))
+onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadPeers(), loadDevices(), loadDocs(), loadQuotaAndAudit(), loadMemories()]))
 </script>
 
 <style scoped>

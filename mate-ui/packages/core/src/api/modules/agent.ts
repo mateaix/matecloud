@@ -838,6 +838,40 @@ export const agentApi = {
   diagnoseTerminalOutput(command: string, stderrText: string) {
     return client.post<any, Result<string>>('/agent/terminal/sessions/diagnose', { command, stderrText })
   },
+
+  listDevices() {
+    return client.get<any, Result<RemoteDeviceView[]>>('/agent/devices')
+  },
+  registerDevice(body: { deviceCode: string; displayName: string; platform?: DevicePlatform; resolution?: string }) {
+    return client.post<any, Result<RemoteDeviceView>>('/agent/devices', body)
+  },
+  leaseDevice(id: string, taskId: string, ttlSeconds = 300) {
+    return client.post<any, Result<RemoteDeviceView>>(`/agent/devices/${encodeURIComponent(id)}/lease`, { taskId, ttlSeconds })
+  },
+  releaseDevice(id: string, taskId: string) {
+    return client.post<any, Result<RemoteDeviceView>>(`/agent/devices/${encodeURIComponent(id)}/release`, null, {
+      params: { taskId },
+    })
+  },
+  deleteDevice(id: string) {
+    return client.delete<any, Result<void>>(`/agent/devices/${encodeURIComponent(id)}`)
+  },
+}
+
+export type DevicePlatform = 'MACOS' | 'LINUX' | 'WINDOWS' | 'HEADLESS'
+export type DeviceStatus = 'ONLINE' | 'BUSY' | 'OFFLINE'
+
+export interface RemoteDeviceView {
+  id: string
+  deviceCode: string
+  displayName: string
+  platform: DevicePlatform
+  resolution: string
+  status: DeviceStatus
+  leasedByTaskId?: string
+  leaseExpiresAt?: string
+  lastHeartbeatAt?: string
+  lastScreenshotRef?: string
 }
 
 export type TerminalSessionStatus = 'OPEN' | 'CLOSED'

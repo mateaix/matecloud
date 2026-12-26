@@ -13,6 +13,7 @@ import vip.mate.agent.domain.model.aggregate.BrowserSessionAggregate;
 import vip.mate.agent.domain.model.aggregate.ConnectorInstanceAggregate;
 import vip.mate.agent.domain.model.aggregate.DeployReleaseAggregate;
 import vip.mate.agent.domain.model.aggregate.EdgeRunnerNodeAggregate;
+import vip.mate.agent.domain.model.aggregate.RemoteDeviceAggregate;
 import vip.mate.agent.domain.model.aggregate.ScheduledAgentTaskAggregate;
 import vip.mate.agent.domain.model.aggregate.SkillDistillationAggregate;
 import vip.mate.agent.domain.model.aggregate.SkillPackageAggregate;
@@ -41,6 +42,7 @@ import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
 import vip.mate.agent.infrastructure.dao.po.EdgeRunnerNodePO;
 import vip.mate.agent.infrastructure.dao.po.KnowledgeDocPO;
 import vip.mate.agent.infrastructure.dao.po.ProjectMemberPO;
+import vip.mate.agent.infrastructure.dao.po.RemoteDevicePO;
 import vip.mate.agent.infrastructure.dao.po.ScheduledAgentTaskPO;
 import vip.mate.agent.infrastructure.dao.po.SkillDistillationPO;
 import vip.mate.agent.infrastructure.dao.po.SkillPackagePO;
@@ -58,6 +60,8 @@ import vip.mate.agent.types.enums.BrowserSessionStatus;
 import vip.mate.agent.types.enums.ConnectorAuthKind;
 import vip.mate.agent.types.enums.ConnectorMcpMode;
 import vip.mate.agent.types.enums.DelegationStatus;
+import vip.mate.agent.types.enums.DevicePlatform;
+import vip.mate.agent.types.enums.DeviceStatus;
 import vip.mate.agent.types.enums.DistillationStatus;
 import vip.mate.agent.types.enums.HandoffStatus;
 import vip.mate.agent.types.enums.HitlPolicy;
@@ -195,6 +199,11 @@ public interface AgentInfraConvertor {
 
     TerminalSessionAggregate toTerminalSessionDomain(TerminalSessionPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    RemoteDevicePO toDevicePO(RemoteDeviceAggregate aggregate);
+
+    RemoteDeviceAggregate toDeviceDomain(RemoteDevicePO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -278,4 +287,10 @@ public interface AgentInfraConvertor {
 
     default String fromTerminalSessionStatus(TerminalSessionStatus v) { return v == null ? null : v.name(); }
     default TerminalSessionStatus toTerminalSessionStatus(String v) { return v == null ? null : TerminalSessionStatus.valueOf(v); }
+
+    default String fromDevicePlatform(DevicePlatform v) { return v == null ? null : v.name(); }
+    default DevicePlatform toDevicePlatform(String v) { return v == null ? null : DevicePlatform.valueOf(v); }
+
+    default String fromDeviceStatus(DeviceStatus v) { return v == null ? null : v.name(); }
+    default DeviceStatus toDeviceStatus(String v) { return v == null ? null : DeviceStatus.valueOf(v); }
 }
