@@ -187,6 +187,8 @@ export type {
   ImInboundStatus,
   ImInboundMessageView,
   UsageCostReport,
+  AttachmentStatus,
+  AgentAttachmentView,
 } from './api/modules/agent'
 export type { TenantInfo, TenantPackageInfo, TenantCommand } from './api/modules/tenant'
 export { aiApi } from './api/modules/ai'

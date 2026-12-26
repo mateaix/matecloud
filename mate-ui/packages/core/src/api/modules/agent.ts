@@ -903,6 +903,26 @@ export const agentApi = {
   getUsageSummary() {
     return client.get<any, Result<UsageCostReport>>('/agent/usage/summary')
   },
+
+  listAttachments(taskId?: string) {
+    return client.get<any, Result<AgentAttachmentView[]>>('/agent/attachments', {
+      params: taskId ? { taskId } : undefined,
+    })
+  },
+}
+
+export type AttachmentStatus = 'READY' | 'QUARANTINED' | 'DELETED'
+
+export interface AgentAttachmentView {
+  id: string
+  taskId?: string
+  originalName: string
+  safeName: string
+  mimeType: string
+  sizeBytes: number
+  sha256Hex: string
+  storagePath: string
+  status: AttachmentStatus
 }
 
 export interface UsageCostReport {

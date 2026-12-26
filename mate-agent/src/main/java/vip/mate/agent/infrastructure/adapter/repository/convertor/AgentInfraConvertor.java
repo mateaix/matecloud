@@ -3,6 +3,7 @@ package vip.mate.agent.infrastructure.adapter.repository.convertor;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import vip.mate.agent.domain.model.aggregate.AcpInboundSessionAggregate;
+import vip.mate.agent.domain.model.aggregate.AgentAttachmentAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentMemoryAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentPluginAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
@@ -33,6 +34,7 @@ import vip.mate.agent.domain.model.entity.ProjectMemberEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
 import vip.mate.agent.domain.model.entity.UsageLedgerEntry;
 import vip.mate.agent.infrastructure.dao.po.AcpInboundSessionPO;
+import vip.mate.agent.infrastructure.dao.po.AgentAttachmentPO;
 import vip.mate.agent.infrastructure.dao.po.AgentMemoryPO;
 import vip.mate.agent.infrastructure.dao.po.AgentPluginPO;
 import vip.mate.agent.infrastructure.dao.po.AgentProfilePO;
@@ -67,6 +69,7 @@ import vip.mate.agent.types.enums.AcpSessionStatus;
 import vip.mate.agent.types.enums.AgentKind;
 import vip.mate.agent.types.enums.AgentRoleType;
 import vip.mate.agent.types.enums.ApprovalStatus;
+import vip.mate.agent.types.enums.AttachmentStatus;
 import vip.mate.agent.types.enums.BridgePeerStatus;
 import vip.mate.agent.types.enums.BrowserActionType;
 import vip.mate.agent.types.enums.BrowserSessionStatus;
@@ -253,6 +256,11 @@ public interface AgentInfraConvertor {
 
     UsageLedgerEntry toUsageDomain(UsageLedgerPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    AgentAttachmentPO toAttachmentPO(AgentAttachmentAggregate aggregate);
+
+    AgentAttachmentAggregate toAttachmentDomain(AgentAttachmentPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -363,4 +371,7 @@ public interface AgentInfraConvertor {
 
     default String fromImInboundStatus(ImInboundStatus v) { return v == null ? null : v.name(); }
     default ImInboundStatus toImInboundStatus(String v) { return v == null ? null : ImInboundStatus.valueOf(v); }
+
+    default String fromAttachmentStatus(AttachmentStatus v) { return v == null ? null : v.name(); }
+    default AttachmentStatus toAttachmentStatus(String v) { return v == null ? null : AttachmentStatus.valueOf(v); }
 }

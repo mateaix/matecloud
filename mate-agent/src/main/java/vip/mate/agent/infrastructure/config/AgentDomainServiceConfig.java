@@ -3,6 +3,7 @@ package vip.mate.agent.infrastructure.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import vip.mate.agent.domain.service.AcpProtocolDomainService;
+import vip.mate.agent.domain.service.AttachmentPolicyDomainService;
 import vip.mate.agent.domain.service.AutoScalingPolicyDomainService;
 import vip.mate.agent.domain.service.BridgeFederationDomainService;
 import vip.mate.agent.domain.service.BrowserScriptExportDomainService;
@@ -112,5 +113,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public UsageAnalyticsDomainService usageAnalyticsDomainService() {
         return new UsageAnalyticsDomainService();
+    }
+
+    @Bean
+    public AttachmentPolicyDomainService attachmentPolicyDomainService() {
+        return new AttachmentPolicyDomainService();
     }
 }
