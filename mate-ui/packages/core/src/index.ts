@@ -147,6 +147,8 @@ export type {
   MemoryTier,
   AgentMemoryView,
   MemoryRecallHit,
+  ResourceShareScope,
+  SkillPackageView,
 } from './api/modules/agent'
 export type { TenantInfo, TenantPackageInfo, TenantCommand } from './api/modules/tenant'
 export { aiApi } from './api/modules/ai'

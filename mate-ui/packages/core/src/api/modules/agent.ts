@@ -22,6 +22,7 @@ export type RunnerStatus = 'ONLINE' | 'OFFLINE' | 'DRAINING'
 export type IncidentStatus = 'DIAGNOSING' | 'DIAGNOSED' | 'HANDED_OFF' | 'RESOLVED' | 'IGNORED'
 export type ScheduleStatus = 'ACTIVE' | 'PAUSED'
 export type MemoryTier = 'EPISODIC' | 'SEMANTIC' | 'PROCEDURAL'
+export type ResourceShareScope = 'PRIVATE' | 'TENANT' | 'GLOBAL'
 export type TaskStatus =
   | 'PLANNING'
   | 'WAITING_APPROVAL'
@@ -396,6 +397,21 @@ export interface MemoryRecallHit {
   pinned: boolean
 }
 
+export interface SkillPackageView {
+  id: string
+  tenantId: string
+  code: string
+  name: string
+  version: string
+  category: string
+  description?: string
+  promptTemplate?: string
+  shareScope: ResourceShareScope
+  installCount: number
+  enabled: number
+  builtIn: number
+}
+
 export interface AgentTaskDetailView {
   task: AgentTaskView
   steps: AgentStepView[]
@@ -635,6 +651,15 @@ export const agentApi = {
   exportMemories(agentCode?: string) {
     return client.get<any, Result<{ agentCode: string; count: number; items: unknown[] }>>('/agent/memories/export', {
       params: agentCode ? { agentCode } : undefined,
+    })
+  },
+
+  listSkills(params?: { category?: string; scope?: ResourceShareScope }) {
+    return client.get<any, Result<SkillPackageView[]>>('/agent/skills', { params })
+  },
+  bindSkill(agentCode: string, skillCode: string) {
+    return client.post<any, Result<unknown>>(`/agent/skills/agent/${encodeURIComponent(agentCode)}/bind`, null, {
+      params: { skillCode },
     })
   },
 }

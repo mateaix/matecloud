@@ -12,10 +12,11 @@
     <el-tabs v-model="activeTab" class="text-only-tabs">
       <el-tab-pane label="我的专家" name="experts" />
       <el-tab-pane label="专家团队" name="teams" />
+      <el-tab-pane label="技能包" name="skills" />
       <el-tab-pane label="工具目录" name="tools" />
     </el-tabs>
 
-    <div v-if="activeTab !== 'tools'" class="catalog-grid">
+    <div v-if="activeTab === 'experts' || activeTab === 'teams'" class="catalog-grid">
       <MateCatalogCard
         v-for="p in displayedProfiles"
         :key="p.id"
@@ -58,6 +59,27 @@
           <el-button size="small" link @click="openEdit(p)">编辑</el-button>
           <el-button size="small" type="primary" @click="goChat(p)">发起对话</el-button>
           <el-button v-if="p.builtIn !== 1" size="small" type="danger" link @click="handleDelete(p)">删除</el-button>
+        </template>
+      </MateCatalogCard>
+    </div>
+
+    <div v-else-if="activeTab === 'skills'" class="catalog-grid">
+      <MateCatalogCard
+        v-for="s in skills"
+        :key="s.id"
+        :title="s.name"
+        :code="s.code"
+        :description="s.description"
+        compact
+      >
+        <template #icon><Wrench :size="20" /></template>
+        <template #status>
+          <MateBadge type="info">{{ s.shareScope }}</MateBadge>
+          <MateBadge type="success">v{{ s.version }}</MateBadge>
+        </template>
+        <template #footer-left><span>安装 {{ s.installCount }} 次</span></template>
+        <template #footer-right>
+          <el-button size="small" type="primary" @click="quickBindSkill(s.code)">挂载到 ops-sre</el-button>
         </template>
       </MateCatalogCard>
     </div>
@@ -149,14 +171,16 @@ import {
   type AgentProfileSave,
   type AgentProfileView,
   type AgentToolDescriptor,
+  type SkillPackageView,
 } from '@matecloud/core'
 
 defineOptions({ name: 'AgentExpertsView' })
 
 const router = useRouter()
-const activeTab = ref<'experts' | 'teams' | 'tools'>('experts')
+const activeTab = ref<'experts' | 'teams' | 'skills' | 'tools'>('experts')
 const profiles = ref<AgentProfileView[]>([])
 const tools = ref<AgentToolDescriptor[]>([])
+const skills = ref<SkillPackageView[]>([])
 const acpBackends = ref<AcpBackendInfo[]>([])
 const drawerVisible = ref(false)
 const saving = ref(false)
@@ -180,14 +204,22 @@ const teams = computed(() => profiles.value.filter((p) => p.kind === 'TEAM'))
 const displayedProfiles = computed(() => (activeTab.value === 'teams' ? teams.value : experts.value))
 
 async function load() {
-  const [pRes, tRes, bRes] = await Promise.all([
+  const [pRes, tRes, bRes, sRes] = await Promise.all([
     agentApi.listProfiles(),
     agentApi.listTools(),
     agentApi.listAcpBackends().catch(() => ({ data: [] as AcpBackendInfo[] })),
+    agentApi.listSkills().catch(() => ({ data: [] as SkillPackageView[] })),
   ])
   profiles.value = pRes.data || []
   tools.value = tRes.data || []
   acpBackends.value = bRes.data || []
+  skills.value = sRes.data || []
+}
+
+async function quickBindSkill(skillCode: string) {
+  await agentApi.bindSkill('ops-sre', skillCode)
+  MateMessage.success(`技能 ${skillCode} 已挂载至 ops-sre`)
+  await load()
 }
 
 function openCreate(kind: AgentKind) {

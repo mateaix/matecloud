@@ -10,13 +10,16 @@ import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
 import vip.mate.agent.domain.model.aggregate.DeployReleaseAggregate;
 import vip.mate.agent.domain.model.aggregate.EdgeRunnerNodeAggregate;
 import vip.mate.agent.domain.model.aggregate.ScheduledAgentTaskAggregate;
+import vip.mate.agent.domain.model.aggregate.SkillPackageAggregate;
 import vip.mate.agent.domain.model.aggregate.SreIncidentAggregate;
 import vip.mate.agent.domain.model.aggregate.TenantQuotaAggregate;
+import vip.mate.agent.domain.model.entity.AgentSkillBindingEntity;
 import vip.mate.agent.domain.model.entity.AgentStepEntity;
 import vip.mate.agent.domain.model.entity.KnowledgeDocEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
 import vip.mate.agent.infrastructure.dao.po.AgentMemoryPO;
 import vip.mate.agent.infrastructure.dao.po.AgentProfilePO;
+import vip.mate.agent.infrastructure.dao.po.AgentSkillBindingPO;
 import vip.mate.agent.infrastructure.dao.po.AgentStepPO;
 import vip.mate.agent.infrastructure.dao.po.AgentTaskPO;
 import vip.mate.agent.infrastructure.dao.po.AgentWorkspacePO;
@@ -25,6 +28,7 @@ import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
 import vip.mate.agent.infrastructure.dao.po.EdgeRunnerNodePO;
 import vip.mate.agent.infrastructure.dao.po.KnowledgeDocPO;
 import vip.mate.agent.infrastructure.dao.po.ScheduledAgentTaskPO;
+import vip.mate.agent.infrastructure.dao.po.SkillPackagePO;
 import vip.mate.agent.infrastructure.dao.po.SreIncidentPO;
 import vip.mate.agent.infrastructure.dao.po.TeamDelegationPO;
 import vip.mate.agent.infrastructure.dao.po.TenantQuotaPO;
@@ -38,6 +42,7 @@ import vip.mate.agent.types.enums.HitlPolicy;
 import vip.mate.agent.types.enums.IncidentStatus;
 import vip.mate.agent.types.enums.MemoryTier;
 import vip.mate.agent.types.enums.ReleaseStatus;
+import vip.mate.agent.types.enums.ResourceShareScope;
 import vip.mate.agent.types.enums.RunnerStatus;
 import vip.mate.agent.types.enums.ScheduleStatus;
 import vip.mate.agent.types.enums.StepKind;
@@ -114,6 +119,16 @@ public interface AgentInfraConvertor {
 
     AgentMemoryAggregate toMemoryDomain(AgentMemoryPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    SkillPackagePO toSkillPO(SkillPackageAggregate aggregate);
+
+    SkillPackageAggregate toSkillDomain(SkillPackagePO po);
+
+    @Mapping(target = "deleted", ignore = true)
+    AgentSkillBindingPO toSkillBindingPO(AgentSkillBindingEntity entity);
+
+    AgentSkillBindingEntity toSkillBindingDomain(AgentSkillBindingPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -164,4 +179,7 @@ public interface AgentInfraConvertor {
 
     default String fromMemoryTier(MemoryTier v) { return v == null ? null : v.name(); }
     default MemoryTier toMemoryTier(String v) { return v == null ? null : MemoryTier.valueOf(v); }
+
+    default String fromResourceShareScope(ResourceShareScope v) { return v == null ? null : v.name(); }
+    default ResourceShareScope toResourceShareScope(String v) { return v == null ? null : ResourceShareScope.valueOf(v); }
 }
