@@ -871,6 +871,25 @@ export const agentApi = {
   uninstallPlugin(id: string) {
     return client.delete<any, Result<void>>(`/agent/plugins/${encodeURIComponent(id)}`)
   },
+
+  listThemes() {
+    return client.get<any, Result<ConsoleThemeView[]>>('/agent/themes')
+  },
+  activateTheme(id: string) {
+    return client.put<any, Result<ConsoleThemeView>>(`/agent/themes/${encodeURIComponent(id)}/activate`)
+  },
+}
+
+export type ThemeMode = 'LIGHT' | 'DARK'
+
+export interface ConsoleThemeView {
+  id: string
+  themeCode: string
+  name: string
+  mode: ThemeMode
+  tokensJson: string
+  active: number
+  builtin: number
 }
 
 export type PluginStatus = 'INSTALLED' | 'ENABLED' | 'DISABLED'

@@ -14,6 +14,7 @@ import vip.mate.agent.domain.service.SandboxCommandPolicyService;
 import vip.mate.agent.domain.service.SkillDistillationDomainService;
 import vip.mate.agent.domain.service.SloRollbackPolicyService;
 import vip.mate.agent.domain.service.TerminalAssistantDomainService;
+import vip.mate.agent.domain.service.ThemeManifestDomainService;
 import vip.mate.agent.domain.service.ToolGovernanceDomainService;
 
 @Configuration
@@ -82,5 +83,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public PluginManifestDomainService pluginManifestDomainService() {
         return new PluginManifestDomainService();
+    }
+
+    @Bean
+    public ThemeManifestDomainService themeManifestDomainService() {
+        return new ThemeManifestDomainService();
     }
 }

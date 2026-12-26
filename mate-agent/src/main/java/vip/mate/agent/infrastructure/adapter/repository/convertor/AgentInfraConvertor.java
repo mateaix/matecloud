@@ -12,6 +12,7 @@ import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
 import vip.mate.agent.domain.model.aggregate.BridgePeerAggregate;
 import vip.mate.agent.domain.model.aggregate.BrowserSessionAggregate;
 import vip.mate.agent.domain.model.aggregate.ConnectorInstanceAggregate;
+import vip.mate.agent.domain.model.aggregate.ConsoleThemeAggregate;
 import vip.mate.agent.domain.model.aggregate.DeployReleaseAggregate;
 import vip.mate.agent.domain.model.aggregate.EdgeRunnerNodeAggregate;
 import vip.mate.agent.domain.model.aggregate.RemoteDeviceAggregate;
@@ -40,6 +41,7 @@ import vip.mate.agent.infrastructure.dao.po.BridgePeerPO;
 import vip.mate.agent.infrastructure.dao.po.BrowserActionPO;
 import vip.mate.agent.infrastructure.dao.po.BrowserSessionPO;
 import vip.mate.agent.infrastructure.dao.po.ConnectorInstancePO;
+import vip.mate.agent.infrastructure.dao.po.ConsoleThemePO;
 import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
 import vip.mate.agent.infrastructure.dao.po.EdgeRunnerNodePO;
 import vip.mate.agent.infrastructure.dao.po.KnowledgeDocPO;
@@ -81,6 +83,7 @@ import vip.mate.agent.types.enums.StepKind;
 import vip.mate.agent.types.enums.TaskMode;
 import vip.mate.agent.types.enums.TaskStatus;
 import vip.mate.agent.types.enums.TerminalSessionStatus;
+import vip.mate.agent.types.enums.ThemeMode;
 import vip.mate.agent.types.enums.ToolRiskLevel;
 import vip.mate.agent.types.enums.WorkspaceStatus;
 
@@ -212,6 +215,11 @@ public interface AgentInfraConvertor {
 
     AgentPluginAggregate toPluginDomain(AgentPluginPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    ConsoleThemePO toThemePO(ConsoleThemeAggregate aggregate);
+
+    ConsoleThemeAggregate toThemeDomain(ConsoleThemePO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -304,4 +312,7 @@ public interface AgentInfraConvertor {
 
     default String fromPluginStatus(PluginStatus v) { return v == null ? null : v.name(); }
     default PluginStatus toPluginStatus(String v) { return v == null ? null : PluginStatus.valueOf(v); }
+
+    default String fromThemeMode(ThemeMode v) { return v == null ? null : v.name(); }
+    default ThemeMode toThemeMode(String v) { return v == null ? null : ThemeMode.valueOf(v); }
 }
