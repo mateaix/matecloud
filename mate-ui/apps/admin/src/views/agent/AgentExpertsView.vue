@@ -13,6 +13,7 @@
       <el-tab-pane label="我的专家" name="experts" />
       <el-tab-pane label="专家团队" name="teams" />
       <el-tab-pane label="技能包" name="skills" />
+      <el-tab-pane label="连接器" name="connectors" />
       <el-tab-pane label="工具目录" name="tools" />
     </el-tabs>
 
@@ -80,6 +81,27 @@
         <template #footer-left><span>安装 {{ s.installCount }} 次</span></template>
         <template #footer-right>
           <el-button size="small" type="primary" @click="quickBindSkill(s.code)">挂载到 ops-sre</el-button>
+        </template>
+      </MateCatalogCard>
+    </div>
+
+    <div v-else-if="activeTab === 'connectors'" class="catalog-grid">
+      <MateCatalogCard
+        v-for="c in connectorCatalog"
+        :key="c.kind"
+        :title="c.nameZh"
+        :code="c.kind"
+        :description="c.description"
+        compact
+      >
+        <template #icon><Wrench :size="20" /></template>
+        <template #status>
+          <MateBadge type="info">{{ c.mcpMode }}</MateBadge>
+          <MateBadge type="success">{{ c.authKind }}</MateBadge>
+        </template>
+        <template #footer-left><span>{{ c.category }}</span></template>
+        <template #footer-right>
+          <span class="gated-hint">{{ connectorInstances.some((i) => i.kind === c.kind) ? '已接入' : '未接入' }}</span>
         </template>
       </MateCatalogCard>
     </div>
@@ -171,16 +193,20 @@ import {
   type AgentProfileSave,
   type AgentProfileView,
   type AgentToolDescriptor,
+  type ConnectorCatalogEntry,
+  type ConnectorInstanceView,
   type SkillPackageView,
 } from '@matecloud/core'
 
 defineOptions({ name: 'AgentExpertsView' })
 
 const router = useRouter()
-const activeTab = ref<'experts' | 'teams' | 'skills' | 'tools'>('experts')
+const activeTab = ref<'experts' | 'teams' | 'skills' | 'connectors' | 'tools'>('experts')
 const profiles = ref<AgentProfileView[]>([])
 const tools = ref<AgentToolDescriptor[]>([])
 const skills = ref<SkillPackageView[]>([])
+const connectorCatalog = ref<ConnectorCatalogEntry[]>([])
+const connectorInstances = ref<ConnectorInstanceView[]>([])
 const acpBackends = ref<AcpBackendInfo[]>([])
 const drawerVisible = ref(false)
 const saving = ref(false)
@@ -204,16 +230,20 @@ const teams = computed(() => profiles.value.filter((p) => p.kind === 'TEAM'))
 const displayedProfiles = computed(() => (activeTab.value === 'teams' ? teams.value : experts.value))
 
 async function load() {
-  const [pRes, tRes, bRes, sRes] = await Promise.all([
+  const [pRes, tRes, bRes, sRes, ccRes, ciRes] = await Promise.all([
     agentApi.listProfiles(),
     agentApi.listTools(),
     agentApi.listAcpBackends().catch(() => ({ data: [] as AcpBackendInfo[] })),
     agentApi.listSkills().catch(() => ({ data: [] as SkillPackageView[] })),
+    agentApi.listConnectorCatalog().catch(() => ({ data: [] as ConnectorCatalogEntry[] })),
+    agentApi.listConnectors().catch(() => ({ data: [] as ConnectorInstanceView[] })),
   ])
   profiles.value = pRes.data || []
   tools.value = tRes.data || []
   acpBackends.value = bRes.data || []
   skills.value = sRes.data || []
+  connectorCatalog.value = ccRes.data || []
+  connectorInstances.value = ciRes.data || []
 }
 
 async function quickBindSkill(skillCode: string) {

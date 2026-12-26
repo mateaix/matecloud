@@ -14,6 +14,7 @@ import vip.mate.agent.infrastructure.dao.AgentStepDao;
 import vip.mate.agent.infrastructure.dao.AgentTaskDao;
 import vip.mate.agent.infrastructure.dao.AgentWorkspaceDao;
 import vip.mate.agent.infrastructure.dao.ApprovalGateDao;
+import vip.mate.agent.infrastructure.dao.ConnectorInstanceDao;
 import vip.mate.agent.infrastructure.dao.DeployReleaseDao;
 import vip.mate.agent.infrastructure.dao.EdgeRunnerNodeDao;
 import vip.mate.agent.infrastructure.dao.KnowledgeDocDao;
@@ -140,6 +141,7 @@ class AgentPersistenceWiringTest {
                     assertThat(context.getBean(ScheduledAgentTaskDao.class).selectCount(null)).isEqualTo(1);
                     assertThat(context.getBean(AgentMemoryDao.class).selectCount(null)).isEqualTo(2);
                     assertThat(context.getBean(SkillPackageDao.class).selectCount(null)).isEqualTo(4);
+                    assertThat(context.getBean(ConnectorInstanceDao.class).selectCount(null)).isZero();
                 });
     }
 }

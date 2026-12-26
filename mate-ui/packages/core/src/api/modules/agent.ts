@@ -23,6 +23,8 @@ export type IncidentStatus = 'DIAGNOSING' | 'DIAGNOSED' | 'HANDED_OFF' | 'RESOLV
 export type ScheduleStatus = 'ACTIVE' | 'PAUSED'
 export type MemoryTier = 'EPISODIC' | 'SEMANTIC' | 'PROCEDURAL'
 export type ResourceShareScope = 'PRIVATE' | 'TENANT' | 'GLOBAL'
+export type ConnectorMcpMode = 'REMOTE' | 'GATEWAY' | 'INTERNAL' | 'STDIO'
+export type ConnectorAuthKind = 'API_KEY' | 'PERSONAL_TOKEN' | 'OAUTH2' | 'CUSTOM_FIELDS' | 'NONE'
 export type TaskStatus =
   | 'PLANNING'
   | 'WAITING_APPROVAL'
@@ -412,6 +414,32 @@ export interface SkillPackageView {
   builtIn: number
 }
 
+export interface ConnectorCatalogEntry {
+  kind: string
+  name: string
+  nameZh: string
+  category: string
+  authKind: ConnectorAuthKind
+  mcpMode: ConnectorMcpMode
+  defaultEndpoint: string
+  description: string
+}
+
+export interface ConnectorInstanceView {
+  id: string
+  kind: string
+  name: string
+  category: string
+  authKind: ConnectorAuthKind
+  mcpMode: ConnectorMcpMode
+  endpointUrl: string
+  hasCredentials: boolean
+  credentialsMasked: string
+  enabled: number
+  lastProbeStatus: string
+  lastProbeMessage?: string
+}
+
 export interface AgentTaskDetailView {
   task: AgentTaskView
   steps: AgentStepView[]
@@ -661,5 +689,28 @@ export const agentApi = {
     return client.post<any, Result<unknown>>(`/agent/skills/agent/${encodeURIComponent(agentCode)}/bind`, null, {
       params: { skillCode },
     })
+  },
+
+  listConnectorCatalog() {
+    return client.get<any, Result<ConnectorCatalogEntry[]>>('/agent/connectors/catalog')
+  },
+  listConnectors() {
+    return client.get<any, Result<ConnectorInstanceView[]>>('/agent/connectors')
+  },
+  createConnector(body: {
+    kind: string
+    name: string
+    category?: string
+    authKind?: ConnectorAuthKind
+    mcpMode?: ConnectorMcpMode
+    endpointUrl?: string
+    rawCredentials?: string
+  }) {
+    return client.post<any, Result<ConnectorInstanceView>>('/agent/connectors', body)
+  },
+  probeConnector(id: string) {
+    return client.post<any, Result<{ id: string; reachable: boolean; status: string; detail: string; latencyMs: number }>>(
+      `/agent/connectors/${encodeURIComponent(id)}/probe`,
+    )
   },
 }

@@ -149,6 +149,10 @@ export type {
   MemoryRecallHit,
   ResourceShareScope,
   SkillPackageView,
+  ConnectorMcpMode,
+  ConnectorAuthKind,
+  ConnectorCatalogEntry,
+  ConnectorInstanceView,
 } from './api/modules/agent'
 export type { TenantInfo, TenantPackageInfo, TenantCommand } from './api/modules/tenant'
 export { aiApi } from './api/modules/ai'
