@@ -21,6 +21,7 @@ export type ImChannelProvider = 'FEISHU' | 'WECOM' | 'DINGTALK'
 export type RunnerStatus = 'ONLINE' | 'OFFLINE' | 'DRAINING'
 export type IncidentStatus = 'DIAGNOSING' | 'DIAGNOSED' | 'HANDED_OFF' | 'RESOLVED' | 'IGNORED'
 export type ScheduleStatus = 'ACTIVE' | 'PAUSED'
+export type MemoryTier = 'EPISODIC' | 'SEMANTIC' | 'PROCEDURAL'
 export type TaskStatus =
   | 'PLANNING'
   | 'WAITING_APPROVAL'
@@ -371,6 +372,30 @@ export interface ScheduledAgentTaskView {
   runCount: number
 }
 
+export interface AgentMemoryView {
+  id: string
+  tenantId: string
+  agentCode: string
+  workspaceId?: string
+  tier: MemoryTier
+  title: string
+  content: string
+  tags?: string
+  importance: number
+  recallCount: number
+  pinned: number
+}
+
+export interface MemoryRecallHit {
+  memoryId: string
+  agentCode: string
+  tier: MemoryTier
+  title: string
+  score: number
+  content: string
+  pinned: boolean
+}
+
 export interface AgentTaskDetailView {
   task: AgentTaskView
   steps: AgentStepView[]
@@ -588,5 +613,28 @@ export const agentApi = {
   },
   deleteSchedule(id: string) {
     return client.delete<any, Result<void>>(`/agent/schedules/${encodeURIComponent(id)}`)
+  },
+
+  listMemories(params?: { agentCode?: string; tier?: MemoryTier }) {
+    return client.get<any, Result<AgentMemoryView[]>>('/agent/memories', { params })
+  },
+  recallMemories(params: { agentCode?: string; query: string; topK?: number }) {
+    return client.get<any, Result<MemoryRecallHit[]>>('/agent/memories/recall', { params })
+  },
+  createMemory(body: { agentCode: string; tier: MemoryTier; title: string; content: string; tags?: string; importance?: number }) {
+    return client.post<any, Result<AgentMemoryView>>('/agent/memories', body)
+  },
+  pinMemory(id: string, pinned: boolean) {
+    return client.put<any, Result<AgentMemoryView>>(`/agent/memories/${encodeURIComponent(id)}/pin`, null, {
+      params: { pinned },
+    })
+  },
+  deleteMemory(id: string) {
+    return client.delete<any, Result<void>>(`/agent/memories/${encodeURIComponent(id)}`)
+  },
+  exportMemories(agentCode?: string) {
+    return client.get<any, Result<{ agentCode: string; count: number; items: unknown[] }>>('/agent/memories/export', {
+      params: agentCode ? { agentCode } : undefined,
+    })
   },
 }

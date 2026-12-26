@@ -161,7 +161,58 @@
           </el-form-item>
         </el-form>
       </el-tab-pane>
+      <!-- Tab 5: Portable Memory -->
+      <el-tab-pane label="长期记忆" name="memory">
+        <div class="toolbar">
+          <el-input v-model="memQuery" placeholder="召回测试（支持中英文）" style="width: 260px" @keydown.enter="handleRecall" />
+          <el-button type="primary" @click="handleRecall">召回测试</el-button>
+          <el-button @click="memDrawerVisible = true">新增记忆</el-button>
+          <el-button @click="handleExportMem">导出 JSON</el-button>
+        </div>
+        <div v-if="memHits.length" class="hit-grid">
+          <div v-for="h in memHits" :key="h.memoryId" class="hit-card">
+            <div class="hit-head">
+              <strong>{{ h.pinned ? '[PIN] ' : '' }}{{ h.title }}</strong>
+              <span class="hit-score">{{ h.tier }} · {{ h.score }}</span>
+            </div>
+            <div class="hit-snippet">{{ h.content }}</div>
+          </div>
+        </div>
+        <el-table :data="memories" stripe>
+          <el-table-column prop="title" label="标题" min-width="200" />
+          <el-table-column prop="agentCode" label="专家" width="120" />
+          <el-table-column prop="tier" label="层级" width="120" />
+          <el-table-column prop="importance" label="重要度" width="80" />
+          <el-table-column prop="recallCount" label="召回次数" width="90" />
+          <el-table-column label="操作" width="160" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="togglePin(row)">{{ row.pinned === 1 ? '取消置顶' : '置顶' }}</el-button>
+              <el-button v-if="row.tenantId !== '0'" link type="danger" @click="removeMem(row.id)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
     </el-tabs>
+
+    <MateDrawer v-model="memDrawerVisible" title="新增长期记忆" size="460px">
+      <el-form :model="memForm" label-position="top">
+        <el-form-item label="专家编码"><el-input v-model="memForm.agentCode" placeholder="ops-sre 或 *" /></el-form-item>
+        <el-form-item label="记忆层级">
+          <el-select v-model="memForm.tier" style="width: 100%">
+            <el-option label="PROCEDURAL（经验/规程）" value="PROCEDURAL" />
+            <el-option label="SEMANTIC（语义知识）" value="SEMANTIC" />
+            <el-option label="EPISODIC（事件记忆）" value="EPISODIC" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="标题"><el-input v-model="memForm.title" /></el-form-item>
+        <el-form-item label="内容"><el-input v-model="memForm.content" type="textarea" :rows="4" /></el-form-item>
+        <el-form-item label="重要度 (1-10)"><el-input-number v-model="memForm.importance" :min="1" :max="10" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="memDrawerVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleCreateMem">保存</el-button>
+      </template>
+    </MateDrawer>
 
     <MateDrawer v-model="docDrawerVisible" title="新增知识文档" size="480px">
       <el-form :model="docForm" label-position="top">
@@ -192,11 +243,14 @@ import { useRouter } from 'vue-router'
 import { MateBadge, MateDrawer, MateMessage, MatePageCard, type BadgeType } from '@matecloud/ui'
 import {
   agentApi,
+  type AgentMemoryView,
   type BridgeDispatchResult,
   type EdgeRunnerNodeView,
   type IncidentStatus,
   type KnowledgeDocView,
   type KnowledgeSearchHit,
+  type MemoryRecallHit,
+  type MemoryTier,
   type SreIncidentView,
   type TenantAuditReport,
 } from '@matecloud/core'
@@ -204,7 +258,12 @@ import {
 defineOptions({ name: 'AgentGovernanceView' })
 
 const router = useRouter()
-const tab = ref<'incidents' | 'bridge' | 'knowledge' | 'quota'>('incidents')
+const tab = ref<'incidents' | 'bridge' | 'knowledge' | 'quota' | 'memory'>('incidents')
+const memories = ref<AgentMemoryView[]>([])
+const memHits = ref<MemoryRecallHit[]>([])
+const memQuery = ref('')
+const memDrawerVisible = ref(false)
+const memForm = reactive({ agentCode: 'ops-sre', tier: 'PROCEDURAL' as MemoryTier, title: '', content: '', importance: 7 })
 
 const incidents = ref<SreIncidentView[]>([])
 const simBusy = ref(false)
@@ -335,7 +394,40 @@ async function saveQuota() {
   await loadQuotaAndAudit()
 }
 
-onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadDocs(), loadQuotaAndAudit()]))
+async function loadMemories() {
+  const res = await agentApi.listMemories()
+  memories.value = res.data || []
+}
+
+async function handleRecall() {
+  const res = await agentApi.recallMemories({ query: memQuery.value.trim(), topK: 5 })
+  memHits.value = res.data || []
+}
+
+async function handleCreateMem() {
+  await agentApi.createMemory(memForm)
+  MateMessage.success('记忆已保存')
+  memDrawerVisible.value = false
+  Object.assign(memForm, { agentCode: 'ops-sre', tier: 'PROCEDURAL', title: '', content: '', importance: 7 })
+  await loadMemories()
+}
+
+async function togglePin(row: AgentMemoryView) {
+  await agentApi.pinMemory(row.id, row.pinned !== 1)
+  await loadMemories()
+}
+
+async function removeMem(id: string) {
+  await agentApi.deleteMemory(id)
+  await loadMemories()
+}
+
+async function handleExportMem() {
+  const res = await agentApi.exportMemories()
+  MateMessage.success(`已导出 ${res.data.count} 条可迁移记忆`)
+}
+
+onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadDocs(), loadQuotaAndAudit(), loadMemories()]))
 </script>
 
 <style scoped>

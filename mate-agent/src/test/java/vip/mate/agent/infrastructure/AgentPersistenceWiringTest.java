@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.io.ClassPathResource;
+import vip.mate.agent.infrastructure.dao.AgentMemoryDao;
 import vip.mate.agent.infrastructure.dao.AgentProfileDao;
 import vip.mate.agent.infrastructure.dao.AgentStepDao;
 import vip.mate.agent.infrastructure.dao.AgentTaskDao;
@@ -136,6 +137,7 @@ class AgentPersistenceWiringTest {
                     assertThat(context.getBean(EdgeRunnerNodeDao.class).selectCount(null)).isZero();
                     assertThat(context.getBean(SreIncidentDao.class).selectCount(null)).isZero();
                     assertThat(context.getBean(ScheduledAgentTaskDao.class).selectCount(null)).isEqualTo(1);
+                    assertThat(context.getBean(AgentMemoryDao.class).selectCount(null)).isEqualTo(2);
                 });
     }
 }

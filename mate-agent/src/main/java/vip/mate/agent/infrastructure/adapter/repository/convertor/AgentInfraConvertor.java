@@ -2,6 +2,7 @@ package vip.mate.agent.infrastructure.adapter.repository.convertor;
 
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import vip.mate.agent.domain.model.aggregate.AgentMemoryAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentTaskAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentWorkspaceAggregate;
@@ -14,6 +15,7 @@ import vip.mate.agent.domain.model.aggregate.TenantQuotaAggregate;
 import vip.mate.agent.domain.model.entity.AgentStepEntity;
 import vip.mate.agent.domain.model.entity.KnowledgeDocEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
+import vip.mate.agent.infrastructure.dao.po.AgentMemoryPO;
 import vip.mate.agent.infrastructure.dao.po.AgentProfilePO;
 import vip.mate.agent.infrastructure.dao.po.AgentStepPO;
 import vip.mate.agent.infrastructure.dao.po.AgentTaskPO;
@@ -34,6 +36,7 @@ import vip.mate.agent.types.enums.DelegationStatus;
 import vip.mate.agent.types.enums.HandoffStatus;
 import vip.mate.agent.types.enums.HitlPolicy;
 import vip.mate.agent.types.enums.IncidentStatus;
+import vip.mate.agent.types.enums.MemoryTier;
 import vip.mate.agent.types.enums.ReleaseStatus;
 import vip.mate.agent.types.enums.RunnerStatus;
 import vip.mate.agent.types.enums.ScheduleStatus;
@@ -106,6 +109,11 @@ public interface AgentInfraConvertor {
 
     ScheduledAgentTaskAggregate toScheduleDomain(ScheduledAgentTaskPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    AgentMemoryPO toMemoryPO(AgentMemoryAggregate aggregate);
+
+    AgentMemoryAggregate toMemoryDomain(AgentMemoryPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -153,4 +161,7 @@ public interface AgentInfraConvertor {
 
     default String fromScheduleStatus(ScheduleStatus v) { return v == null ? null : v.name(); }
     default ScheduleStatus toScheduleStatus(String v) { return v == null ? null : ScheduleStatus.valueOf(v); }
+
+    default String fromMemoryTier(MemoryTier v) { return v == null ? null : v.name(); }
+    default MemoryTier toMemoryTier(String v) { return v == null ? null : MemoryTier.valueOf(v); }
 }
