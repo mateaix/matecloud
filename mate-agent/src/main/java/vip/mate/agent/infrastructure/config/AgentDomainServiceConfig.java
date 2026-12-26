@@ -2,6 +2,7 @@ package vip.mate.agent.infrastructure.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import vip.mate.agent.domain.service.BridgeFederationDomainService;
 import vip.mate.agent.domain.service.CronScheduleDomainService;
 import vip.mate.agent.domain.service.KnowledgeSearchDomainService;
 import vip.mate.agent.domain.service.MbtiPersonaCatalogService;
@@ -52,5 +53,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public MbtiPersonaCatalogService mbtiPersonaCatalogService() {
         return new MbtiPersonaCatalogService();
+    }
+
+    @Bean
+    public BridgeFederationDomainService bridgeFederationDomainService() {
+        return new BridgeFederationDomainService();
     }
 }

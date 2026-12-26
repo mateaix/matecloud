@@ -89,6 +89,37 @@
         <div v-if="!nodes.length" class="empty-tip">
           暂无边缘 Runner 接入。可通过 WebSocket 携带 X-Bridge-Token 连接至 <code>/ws/agent/bridge</code>。
         </div>
+
+        <el-divider content-position="left">跨实例 Bridge 联邦（bridge:peerCode:agentId）</el-divider>
+        <div class="toolbar">
+          <el-input v-model="peerForm.peerCode" placeholder="对端编码（如 prod-bj）" style="width: 160px" />
+          <el-input v-model="peerForm.displayName" placeholder="显示名称" style="width: 150px" />
+          <el-input v-model="peerForm.endpointUrl" placeholder="公网 HTTPS 地址" style="width: 240px" />
+          <el-input v-model="peerForm.rawToken" placeholder="配对令牌（可选）" show-password style="width: 160px" />
+          <el-button type="primary" @click="handleCreatePeer">注册联邦节点</el-button>
+          <el-button @click="loadPeers">刷新</el-button>
+        </div>
+        <el-table :data="peers" stripe>
+          <el-table-column prop="peerCode" label="对端编码" width="140" />
+          <el-table-column prop="displayName" label="名称" width="140" />
+          <el-table-column prop="endpointUrl" label="地址" min-width="220" show-overflow-tooltip />
+          <el-table-column prop="status" label="状态" width="120">
+            <template #default="{ row }">
+              <MateBadge :type="row.status === 'CONNECTED' ? 'success' : (row.status === 'FAILED' ? 'danger' : 'warning')">
+                {{ row.status }}
+              </MateBadge>
+            </template>
+          </el-table-column>
+          <el-table-column prop="tokenMasked" label="凭证" width="160" />
+          <el-table-column label="操作" width="220" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="probePeer(row.id)">探测</el-button>
+              <el-button v-if="row.status !== 'CONNECTED' && row.hasToken" link type="success" @click="connectPeer(row.id)">连接</el-button>
+              <el-button v-if="row.status === 'CONNECTED'" link type="warning" @click="disconnectPeer(row.id)">断开</el-button>
+              <el-button link type="danger" @click="deletePeer(row.id)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
       </el-tab-pane>
 
       <!-- Tab 3: RAG Knowledge Base -->
@@ -245,6 +276,7 @@ import {
   agentApi,
   type AgentMemoryView,
   type BridgeDispatchResult,
+  type BridgePeerView,
   type EdgeRunnerNodeView,
   type IncidentStatus,
   type KnowledgeDocView,
@@ -273,6 +305,9 @@ const nodes = ref<EdgeRunnerNodeView[]>([])
 const dispatchBusy = ref(false)
 const dispatchOutput = ref<BridgeDispatchResult | null>(null)
 const dispatchForm = reactive({ nodeCode: '', command: 'git status' })
+
+const peers = ref<BridgePeerView[]>([])
+const peerForm = reactive({ peerCode: '', displayName: '', endpointUrl: '', rawToken: '' })
 
 const docs = ref<KnowledgeDocView[]>([])
 const searchQuery = ref('')
@@ -348,6 +383,39 @@ async function drain(nodeCode: string) {
   await agentApi.drainRunnerNode(nodeCode)
   MateMessage.info(`节点 ${nodeCode} 已切换为 DRAINING`)
   await loadNodes()
+}
+
+async function loadPeers() {
+  const res = await agentApi.listBridgePeers()
+  peers.value = res.data || []
+}
+
+async function handleCreatePeer() {
+  if (!peerForm.peerCode.trim() || !peerForm.endpointUrl.trim()) return
+  await agentApi.createBridgePeer({ ...peerForm })
+  MateMessage.success('联邦节点已注册')
+  Object.assign(peerForm, { peerCode: '', displayName: '', endpointUrl: '', rawToken: '' })
+  await loadPeers()
+}
+
+async function probePeer(id: string) {
+  await agentApi.probeBridgePeer(id)
+  await loadPeers()
+}
+
+async function connectPeer(id: string) {
+  await agentApi.connectBridgePeer(id)
+  await loadPeers()
+}
+
+async function disconnectPeer(id: string) {
+  await agentApi.disconnectBridgePeer(id)
+  await loadPeers()
+}
+
+async function deletePeer(id: string) {
+  await agentApi.deleteBridgePeer(id)
+  await loadPeers()
 }
 
 async function loadDocs() {
@@ -427,7 +495,7 @@ async function handleExportMem() {
   MateMessage.success(`已导出 ${res.data.count} 条可迁移记忆`)
 }
 
-onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadDocs(), loadQuotaAndAudit(), loadMemories()]))
+onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadPeers(), loadDocs(), loadQuotaAndAudit(), loadMemories()]))
 </script>
 
 <style scoped>

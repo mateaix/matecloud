@@ -736,4 +736,52 @@ export const agentApi = {
       `/agent/connectors/${encodeURIComponent(id)}/probe`,
     )
   },
+
+  listBridgePeers() {
+    return client.get<any, Result<BridgePeerView[]>>('/agent/federation/peers')
+  },
+  createBridgePeer(body: { peerCode: string; displayName: string; endpointUrl: string; rawToken?: string }) {
+    return client.post<any, Result<BridgePeerView>>('/agent/federation/peers', body)
+  },
+  probeBridgePeer(id: string) {
+    return client.post<any, Result<BridgePeerView>>(`/agent/federation/peers/${encodeURIComponent(id)}/probe`)
+  },
+  connectBridgePeer(id: string) {
+    return client.post<any, Result<BridgePeerView>>(`/agent/federation/peers/${encodeURIComponent(id)}/connect`)
+  },
+  disconnectBridgePeer(id: string) {
+    return client.post<any, Result<BridgePeerView>>(`/agent/federation/peers/${encodeURIComponent(id)}/disconnect`)
+  },
+  deleteBridgePeer(id: string) {
+    return client.delete<any, Result<void>>(`/agent/federation/peers/${encodeURIComponent(id)}`)
+  },
+  resolveFederatedAgent(federatedId: string) {
+    return client.get<any, Result<FederatedRouteView>>('/agent/federation/peers/resolve', {
+      params: { federatedId },
+    })
+  },
+}
+
+export type BridgePeerStatus = 'PENDING' | 'PAIRED' | 'CONNECTED' | 'DISCONNECTED' | 'FAILED'
+
+export interface BridgePeerView {
+  id: string
+  peerCode: string
+  displayName: string
+  endpointUrl: string
+  status: BridgePeerStatus
+  hasToken: boolean
+  tokenMasked: string
+  remoteAgentsJson: string
+  lastProbeAt?: string
+  lastError?: string
+}
+
+export interface FederatedRouteView {
+  federatedId: string
+  peerId: string
+  peerCode: string
+  endpointUrl: string
+  peerStatus: BridgePeerStatus
+  remoteAgentId: string
 }
