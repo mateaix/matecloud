@@ -1,0 +1,373 @@
+package vip.mate.agent.application.command;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vip.mate.agent.domain.adapter.port.AgentEventPublisherPort;
+import vip.mate.agent.domain.adapter.port.AgentLlmPort;
+import vip.mate.agent.domain.adapter.port.PlatformToolPort;
+import vip.mate.agent.domain.adapter.repository.IAgentProfileRepository;
+import vip.mate.agent.domain.adapter.repository.IAgentStepRepository;
+import vip.mate.agent.domain.adapter.repository.IAgentTaskRepository;
+import vip.mate.agent.domain.adapter.repository.IApprovalGateRepository;
+import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
+import vip.mate.agent.domain.model.aggregate.AgentTaskAggregate;
+import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
+import vip.mate.agent.domain.model.entity.AgentStepEntity;
+import vip.mate.agent.domain.model.valobj.AgentStreamEvent;
+import vip.mate.agent.domain.model.valobj.OffloadedPayload;
+import vip.mate.agent.domain.model.valobj.ToolDescriptor;
+import vip.mate.agent.domain.model.valobj.ToolExecutionResult;
+import vip.mate.agent.domain.service.PayloadOffloadDomainService;
+import vip.mate.agent.domain.service.ToolGovernanceDomainService;
+import vip.mate.agent.infrastructure.support.AgentAuthContext;
+import vip.mate.agent.types.enums.AgentRoleType;
+import vip.mate.agent.types.enums.ApprovalStatus;
+import vip.mate.agent.types.enums.HitlPolicy;
+import vip.mate.agent.types.enums.StepKind;
+import vip.mate.agent.types.enums.TaskMode;
+import vip.mate.agent.types.enums.TaskStatus;
+import vip.mate.agent.types.enums.ToolRiskLevel;
+import vip.mate.agent.types.exception.AgentErrorCode;
+import vip.mate.base.exception.BizException;
+import vip.mate.starter.distribute.util.SnowflakeUtil;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Orchestrates agent task creation, plan approval, governed tool calls,
+ * content-vs-artifact payload offload, and SSE event publishing.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AgentTaskCommandService {
+
+    private final IAgentProfileRepository profileRepository;
+    private final IAgentTaskRepository taskRepository;
+    private final IAgentStepRepository stepRepository;
+    private final IApprovalGateRepository approvalRepository;
+    private final PlatformToolPort toolPort;
+    private final AgentLlmPort llmPort;
+    private final AgentEventPublisherPort eventPublisher;
+    private final PayloadOffloadDomainService offloadService;
+    private final ToolGovernanceDomainService governanceService;
+    private final ObjectMapper objectMapper;
+
+    public record CreateTaskCommand(
+            String agentCode,
+            String title,
+            String goal,
+            TaskMode mode,
+            HitlPolicy hitlPolicy
+    ) {}
+
+    public record ToolInvocationOutcome(
+            String status,
+            AgentStepEntity step,
+            ApprovalGateAggregate approvalGate
+    ) {}
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate createTask(CreateTaskCommand cmd) {
+        if (cmd.goal() == null || cmd.goal().isBlank()) {
+            throw new BizException(AgentErrorCode.EMPTY_MESSAGE);
+        }
+        AgentProfileAggregate profile = profileRepository.findByCode(cmd.agentCode())
+                .orElseThrow(() -> new BizException(AgentErrorCode.PROFILE_NOT_FOUND));
+        String taskId = SnowflakeUtil.newSnowflakeId();
+        AgentTaskAggregate task = AgentTaskAggregate.create(
+                taskId,
+                AgentAuthContext.currentTenantId(),
+                AgentAuthContext.currentUserId(),
+                AgentAuthContext.currentUserName(),
+                profile,
+                cmd.title(),
+                cmd.goal().trim(),
+                cmd.mode(),
+                cmd.hitlPolicy()
+        );
+        taskRepository.save(task);
+        appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
+                null, "用户目标：" + cmd.goal().trim(), null, "SUCCEEDED", 0L, 40);
+
+        if (task.getStatus() == TaskStatus.PLANNING) {
+            String plan = llmPort.generatePlan(profile, task.getGoal());
+            task.proposePlan(plan);
+            taskRepository.update(task);
+            appendStep(task, profile.getId(), profile.getName(), StepKind.PLAN, null, ToolRiskLevel.L0,
+                    null, plan, null, "WAITING_APPROVAL", 120L, 180);
+            publishTaskEvent(task, "plan.ready", profile.getId(), profile.getName(),
+                    Map.of("planMarkdown", plan, "status", task.getStatus().name()));
+        } else {
+            runDiagnosticSequence(task, profile, cmd.goal().trim());
+        }
+        return task;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate approvePlan(String taskId) {
+        AgentTaskAggregate task = mustOwn(taskId);
+        AgentProfileAggregate profile = profileRepository.findById(task.getAgentId())
+                .orElseThrow(() -> new BizException(AgentErrorCode.PROFILE_NOT_FOUND));
+        task.approvePlan();
+        taskRepository.update(task);
+        publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
+                Map.of("status", task.getStatus().name()));
+        runDiagnosticSequence(task, profile, task.getGoal());
+        return task;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate postMessage(String taskId, String message) {
+        if (message == null || message.isBlank()) {
+            throw new BizException(AgentErrorCode.EMPTY_MESSAGE);
+        }
+        AgentTaskAggregate task = mustOwn(taskId);
+        AgentProfileAggregate profile = profileRepository.findById(task.getAgentId())
+                .orElseThrow(() -> new BizException(AgentErrorCode.PROFILE_NOT_FOUND));
+        if (task.getStatus().isTerminal()) {
+            throw new BizException(AgentErrorCode.INVALID_TASK_STATE.getCode(), "Task is already finished: " + task.getStatus());
+        }
+        appendStep(task, AgentAuthContext.currentUserId(),
+                AgentAuthContext.currentUserName() == null ? "User" : AgentAuthContext.currentUserName(),
+                StepKind.MESSAGE, null, null, null, message.trim(), null, "SUCCEEDED", 0L, 30);
+        // Trigger governed L2 approval demo when message explicitly mentions gray/灰度/切流.
+        String lower = message.toLowerCase();
+        boolean grayTrigger = lower.contains("灰度") || lower.contains("gray") || lower.contains("切流");
+        boolean waitingApproval = task.getStatus() == TaskStatus.WAITING_APPROVAL;
+        if (waitingApproval) {
+            boolean hasPendingApproval = approvalRepository.findByTaskId(task.getId()).stream()
+                    .anyMatch(g -> g.getStatus() == ApprovalStatus.PENDING);
+            if (hasPendingApproval || !grayTrigger) {
+                publishTaskEvent(task, "message.queued", profile.getId(), profile.getName(),
+                        Map.of("content", hasPendingApproval
+                                ? "当前任务存在待处理审批门禁，消息已记录。"
+                                : "当前任务等待计划审批，消息已记录。"));
+                return task;
+            }
+            // Plan approval wait + explicit gray trigger: advance plan state before L2 approval pause.
+            task.approvePlan();
+            taskRepository.update(task);
+        }
+
+        if (grayTrigger) {
+            AgentProfileAggregate executor = profile.isTeam()
+                    ? resolveTeamMember(profile, AgentRoleType.DEPLOYER, AgentRoleType.OPS)
+                    : profile;
+            invokeGovernedTool(task, executor, "gateway_gray_apply",
+                    Map.of("service", "mate-system", "version", "canary", "weight", 10),
+                    "将 mate-system 的 10% 流量切至 canary 版本",
+                    "将 mate-system canary 权重立即回退为 0%，并保留旧稳定副本 10 分钟");
+        } else {
+            runDiagnosticSequence(task, profile, message.trim());
+        }
+        return task;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate cancel(String taskId) {
+        AgentTaskAggregate task = mustOwn(taskId);
+        task.cancel();
+        taskRepository.update(task);
+        publishTaskEvent(task, "task.status", task.getAgentId(), task.getAgentCode(),
+                Map.of("status", task.getStatus().name()));
+        return task;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public ToolInvocationOutcome invokeGovernedTool(AgentTaskAggregate task, AgentProfileAggregate profile,
+                                                    String toolName, Map<String, Object> args,
+                                                    String approvalSummary, String rollbackPlan) {
+        ToolDescriptor descriptor = toolPort.findTool(toolName)
+                .orElseThrow(() -> new BizException(AgentErrorCode.TOOL_NOT_FOUND.getCode(), "Unknown tool: " + toolName));
+
+        if (profile.isTeam() && AgentProfileAggregate.FORBIDDEN_TEAM_HOST_TOOLS.contains(toolName)) {
+            throw new BizException(AgentErrorCode.TOOL_FORBIDDEN_FOR_ROLE.getCode(),
+                    "Team host cannot execute tool: " + toolName);
+        }
+
+        Set<String> sessionApproved = approvalRepository.findSessionApprovedTools(task.getId());
+        boolean needsApproval = governanceService.requiresApproval(
+                descriptor.riskLevel(), task.getHitlPolicy(), toolName, sessionApproved);
+
+        String argsJson = toJson(args);
+        if (needsApproval) {
+            task.pauseForApproval();
+            taskRepository.update(task);
+            AgentStepEntity step = appendStep(task, profile.getId(), profile.getName(),
+                    StepKind.APPROVAL, toolName, descriptor.riskLevel(), argsJson,
+                    approvalSummary == null ? "等待人工审批工具调用: " + toolName : approvalSummary,
+                    null, "PENDING", 0L, 60);
+            ApprovalGateAggregate gate = ApprovalGateAggregate.createPending(
+                    SnowflakeUtil.newSnowflakeId(),
+                    task.getTenantId(),
+                    task.getId(),
+                    step.getId(),
+                    profile.getId(),
+                    toolName,
+                    descriptor.riskLevel(),
+                    "审批请求：" + toolName + " (" + descriptor.riskLevel() + ")",
+                    approvalSummary == null ? descriptor.description() : approvalSummary,
+                    argsJson,
+                    (rollbackPlan == null || rollbackPlan.isBlank())
+                            ? "回退至上一稳定版本/权重 0%" : rollbackPlan
+            );
+            approvalRepository.save(gate);
+            publishTaskEvent(task, "approval.required", profile.getId(), profile.getName(),
+                    Map.of("approvalId", gate.getId(), "toolName", toolName,
+                            "riskLevel", descriptor.riskLevel().name(),
+                            "title", gate.getTitle(), "status", task.getStatus().name()));
+            return new ToolInvocationOutcome("WAITING_APPROVAL", step, gate);
+        }
+
+        AgentStepEntity step = executeApprovedToolInternal(task, profile, toolName, descriptor.riskLevel(), args);
+        return new ToolInvocationOutcome(step.getStatus(), step, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentStepEntity executeApprovedToolInternal(AgentTaskAggregate task, AgentProfileAggregate profile,
+                                                       String toolName, ToolRiskLevel riskLevel,
+                                                       Map<String, Object> args) {
+        String argsJson = toJson(args);
+        ToolExecutionResult result = toolPort.invoke(toolName, args);
+        OffloadedPayload offloaded = offloadService.offload(toolName, result.rawPayload());
+        int tokenCost = Math.max(20, (offloaded.contentSummary() == null ? 0 : offloaded.contentSummary().length()) / 4);
+        AgentStepEntity step = appendStep(task, profile.getId(), profile.getName(),
+                StepKind.TOOL_RESULT, toolName, riskLevel, argsJson,
+                offloaded.contentSummary(), offloaded.artifactJson(),
+                result.success() ? "SUCCEEDED" : "FAILED",
+                result.latencyMs(), tokenCost);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("stepId", step.getId());
+        payload.put("toolName", toolName);
+        payload.put("riskLevel", riskLevel == null ? "L0" : riskLevel.name());
+        payload.put("contentSummary", offloaded.contentSummary());
+        payload.put("offloaded", offloaded.offloaded());
+        payload.put("latencyMs", result.latencyMs());
+        publishTaskEvent(task, "tool.result", profile.getId(), profile.getName(), payload);
+        return step;
+    }
+
+    private void runDiagnosticSequence(AgentTaskAggregate task, AgentProfileAggregate profile, String prompt) {
+        AgentProfileAggregate executor = profile.isTeam()
+                ? resolveTeamMember(profile, AgentRoleType.OPS, AgentRoleType.TESTER)
+                : profile;
+        List<String> evidence = new ArrayList<>();
+        String[] tools = {"platform_status", "service_list", "log_trace_search", "metric_query"};
+        for (String toolName : tools) {
+            if (executor.isTeam() && AgentProfileAggregate.FORBIDDEN_TEAM_HOST_TOOLS.contains(toolName)) {
+                continue;
+            }
+            Map<String, Object> args = "log_trace_search".equals(toolName)
+                    ? Map.of("service", "mate-system", "limit", 25)
+                    : Map.of("service", "mate-system");
+            AgentStepEntity step = executeApprovedToolInternal(task, executor, toolName, ToolRiskLevel.L0, args);
+            evidence.add("- `" + toolName + "`: " + step.getContentSummary());
+        }
+        String summary = llmPort.summarizeEvidence(profile, prompt, String.join("\n", evidence));
+        appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
+                null, summary, null, "SUCCEEDED", 180L, 260);
+        task.succeed(summary);
+        taskRepository.update(task);
+        publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
+                Map.of("status", task.getStatus().name(), "summary", summary));
+    }
+
+    private AgentProfileAggregate resolveTeamMember(AgentProfileAggregate team, AgentRoleType... preferredRoles) {
+        List<String> memberCodes = parseJsonList(team.getMemberIdsJson());
+        List<AgentProfileAggregate> resolved = new ArrayList<>();
+        for (String code : memberCodes) {
+            profileRepository.findByCode(code)
+                    .filter(m -> !m.isTeam())
+                    .ifPresent(resolved::add);
+        }
+        for (AgentRoleType role : preferredRoles) {
+            for (AgentProfileAggregate m : resolved) {
+                if (m.getRoleType() == role) {
+                    return m;
+                }
+            }
+        }
+        return resolved.isEmpty() ? team : resolved.get(0);
+    }
+
+    private List<String> parseJsonList(String json) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            return objectMapper.readValue(json, new TypeReference<>() {});
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    private AgentStepEntity appendStep(AgentTaskAggregate task, String speakerId, String speakerName,
+                                       StepKind kind, String toolName, ToolRiskLevel riskLevel,
+                                       String inputJson, String contentSummary, String artifactJson,
+                                       String status, long latencyMs, int tokenCost) {
+        int stepNo = task.consumeStep(tokenCost);
+        taskRepository.update(task);
+        AgentStepEntity step = AgentStepEntity.builder()
+                .id(SnowflakeUtil.newSnowflakeId())
+                .taskId(task.getId())
+                .stepNo(stepNo)
+                .speakerAgentId(speakerId)
+                .speakerName(speakerName)
+                .kind(kind)
+                .toolName(toolName)
+                .riskLevel(riskLevel)
+                .inputJson(inputJson)
+                .contentSummary(contentSummary)
+                .artifactJson(artifactJson)
+                .status(status)
+                .latencyMs(latencyMs)
+                .tokenCost(tokenCost)
+                .build();
+        stepRepository.save(step);
+        return step;
+    }
+
+    private void publishTaskEvent(AgentTaskAggregate task, String type, String speakerId,
+                                  String speakerName, Map<String, Object> payload) {
+        eventPublisher.publish(AgentStreamEvent.of(task.getId(), type, speakerId, speakerName, payload));
+    }
+
+    public AgentTaskAggregate mustOwn(String taskId) {
+        AgentTaskAggregate task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new BizException(AgentErrorCode.TASK_NOT_FOUND));
+        String userId = AgentAuthContext.currentUserId();
+        String tenantId = AgentAuthContext.currentTenantId();
+        if (task.getTenantId() != null && !task.getTenantId().equals(tenantId)) {
+            throw new BizException(AgentErrorCode.TASK_OWNER_MISMATCH);
+        }
+        if (task.getOwnerId() != null && userId != null && !task.getOwnerId().equals(userId)) {
+            throw new BizException(AgentErrorCode.TASK_OWNER_MISMATCH);
+        }
+        return task;
+    }
+
+    private String toJson(Object obj) {
+        if (obj == null) return "{}";
+        try {
+            return objectMapper.writeValueAsString(obj);
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    public Map<String, Object> parseJsonMap(String json) {
+        if (json == null || json.isBlank()) return Map.of();
+        try {
+            return objectMapper.readValue(json, new TypeReference<>() {});
+        } catch (Exception e) {
+            return Map.of();
+        }
+    }
+}

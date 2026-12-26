@@ -29,7 +29,7 @@
       <layout-header />
       <layout-tab-bar />
       <main class="layout-main">
-        <div class="layout-content">
+        <div class="layout-content" :class="{ 'is-fullscreen': isFullscreen }">
           <router-view v-slot="{ Component }">
             <transition name="page" mode="out-in">
               <keep-alive :include="tabbar.cachedNames">

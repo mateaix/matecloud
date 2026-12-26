@@ -1,0 +1,86 @@
+package vip.mate.agent.infrastructure;
+
+import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
+import com.baomidou.mybatisplus.autoconfigure.MybatisPlusInnerInterceptorAutoConfiguration;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.io.ClassPathResource;
+import vip.mate.agent.infrastructure.dao.AgentProfileDao;
+import vip.mate.agent.infrastructure.dao.AgentStepDao;
+import vip.mate.agent.infrastructure.dao.AgentTaskDao;
+import vip.mate.agent.infrastructure.dao.ApprovalGateDao;
+import vip.mate.agent.infrastructure.dao.po.AgentTaskPO;
+import vip.mate.agent.infrastructure.dao.po.ApprovalGatePO;
+import vip.mate.starter.ds.config.DataSourceAutoConfiguration;
+
+import javax.sql.DataSource;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class AgentPersistenceWiringTest {
+
+    @Test
+    void flywayMigrationsSeedProfilesAndDaosWork() {
+        String url = "jdbc:h2:mem:agent_" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1";
+        new ApplicationContextRunner()
+                .withInitializer(context -> {
+                    try {
+                        new YamlPropertySourceLoader().load("defaults", new ClassPathResource("mate-defaults.yml"))
+                                .forEach(source -> context.getEnvironment().getPropertySources().addLast(source));
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                })
+                .withConfiguration(AutoConfigurations.of(
+                        DataSourceAutoConfiguration.class,
+                        MybatisPlusAutoConfiguration.class,
+                        MybatisPlusInnerInterceptorAutoConfiguration.class))
+                .withPropertyValues(
+                        "spring.datasource.dynamic.enabled=false",
+                        "spring.datasource.url=" + url,
+                        "spring.datasource.driver-class-name=org.h2.Driver",
+                        "spring.datasource.username=sa",
+                        "spring.datasource.password=",
+                        "spring.datasource.druid.initial-size=0")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    DataSource ds = context.getBean(DataSource.class);
+                    Flyway.configure()
+                            .dataSource(ds)
+                            .locations("classpath:db/migration")
+                            .load()
+                            .migrate();
+
+                    AgentProfileDao profileDao = context.getBean(AgentProfileDao.class);
+                    assertThat(profileDao.selectCount(null)).isEqualTo(7);
+
+                    AgentTaskDao taskDao = context.getBean(AgentTaskDao.class);
+                    AgentTaskPO task = new AgentTaskPO();
+                    task.setAgentId("agent-expert-ops-sre");
+                    task.setAgentCode("ops-sre");
+                    task.setAgentKind("EXPERT");
+                    task.setTitle("Smoke check");
+                    task.setGoal("Check health");
+                    task.setMode("PLAN");
+                    task.setHitlPolicy("PLAN_FIRST");
+                    task.setStatus("PLANNING");
+                    assertThat(taskDao.insert(task)).isEqualTo(1);
+                    assertThat(task.getId()).isNotBlank();
+
+                    assertThat(context.getBean(AgentStepDao.class).selectCount(null)).isZero();
+
+                    ApprovalGateDao approvalDao = context.getBean(ApprovalGateDao.class);
+                    ApprovalGatePO gate = new ApprovalGatePO();
+                    gate.setTaskId(task.getId());
+                    gate.setToolName("gateway_gray_apply");
+                    gate.setRiskLevel("L2");
+                    gate.setTitle("Apply gray");
+                    gate.setStatus("PENDING");
+                    assertThat(approvalDao.insert(gate)).isEqualTo(1);
+                });
+    }
+}

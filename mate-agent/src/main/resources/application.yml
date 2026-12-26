@@ -1,0 +1,36 @@
+# Minimal service config. Everything else is inherited from:
+#   - classpath:mate-defaults.yml (packaged in mate-base)
+#   - nacos:mate-infra-${profile}.yml  (single shared infra config)
+#   - nacos:${app-name}-${profile}.yml (optional per-service overrides)
+
+spring:
+  application:
+    name: mate-agent
+  config:
+    import:
+      - classpath:mate-defaults.yml
+      - optional:nacos:mate-infra-${spring.profiles.active:dev}.yml
+      - optional:nacos:${spring.application.name}-${spring.profiles.active:dev}.yml
+  flyway:
+    mixed: true
+  cloud:
+    nacos:
+      discovery:
+        metadata:
+          gateway-path: /api/v1/agent/**
+
+mate:
+  module:
+    code: agent
+  agent:
+    auth:
+      signature-required: ${MATE_AGENT_SIGNATURE_REQUIRED:true}
+      secret: ${MATE_GATEWAY_INTERNAL_SECRET:dev-only-gateway-internal-secret-change-in-prod-min-32}
+      skew-ms: 300000
+
+server:
+  port: 9070
+
+logging:
+  level:
+    vip.mate.agent: debug

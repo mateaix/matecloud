@@ -98,6 +98,24 @@ export type { ServerInfoVO, CacheInfoVO, CacheKeyItem, CacheKeyDetail } from './
 export { tenantApi, TenantStatus } from './api/modules/tenant'
 export { noticeApi } from './api/modules/notice'
 export type { NoticeRecord, NoticeQuery, SendNoticeCommand, NoticeChannel, NoticeBusinessType } from './api/modules/notice'
+export { agentApi } from './api/modules/agent'
+export type {
+  AgentKind,
+  AgentRoleType,
+  HitlPolicy,
+  ToolRiskLevel,
+  TaskMode,
+  TaskStatus,
+  AgentProfileView,
+  AgentProfileSave,
+  AgentToolDescriptor,
+  AgentToolExecutionResult,
+  AgentStepView,
+  ApprovalGateView,
+  AgentTaskView,
+  AgentTaskDetailView,
+  AgentTaskCreate,
+} from './api/modules/agent'
 export type { TenantInfo, TenantPackageInfo, TenantCommand } from './api/modules/tenant'
 export { aiApi } from './api/modules/ai'
 export type {

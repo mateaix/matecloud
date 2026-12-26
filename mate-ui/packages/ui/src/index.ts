@@ -12,6 +12,7 @@ export { default as MateForm } from './MateForm/MateForm.vue'
 export type { FormSchema } from './MateForm/types'
 
 export { default as MatePageCard } from './MatePageCard/MatePageCard.vue'
+export { default as MateCatalogCard } from './MateCatalogCard/MateCatalogCard.vue'
 export { default as MatePane } from './MatePane/MatePane.vue'
 export { default as MateInfoBanner } from './MateInfoBanner/MateInfoBanner.vue'
 export { default as MateSettingsRow } from './MateSettingsRow/MateSettingsRow.vue'

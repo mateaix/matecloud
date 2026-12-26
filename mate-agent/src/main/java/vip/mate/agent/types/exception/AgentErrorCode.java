@@ -1,0 +1,29 @@
+package vip.mate.agent.types.exception;
+
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import vip.mate.base.exception.ErrorCode;
+
+@Getter
+@AllArgsConstructor
+public enum AgentErrorCode implements ErrorCode {
+
+    INVALID_ARGUMENT("AGTA001", "Invalid agent request argument"),
+    EMPTY_MESSAGE("AGTA002", "Message must not be blank"),
+    PROFILE_NOT_FOUND("AGTB001", "Agent profile not found"),
+    DUPLICATE_PROFILE_CODE("AGTB002", "Agent profile code already exists"),
+    CANNOT_DELETE_BUILTIN("AGTB003", "Cannot delete built-in agent profile"),
+    TEAM_CONSTRAINT_VIOLATION("AGTB004", "Team constraint violated"),
+    TASK_NOT_FOUND("AGTB005", "Agent task not found"),
+    TASK_OWNER_MISMATCH("AGTB006", "Not authorized to access this agent task"),
+    INVALID_TASK_STATE("AGTB007", "Invalid task state transition"),
+    BUDGET_EXCEEDED("AGTB008", "Task step or token budget exceeded"),
+    APPROVAL_NOT_FOUND("AGTB009", "Approval gate not found"),
+    APPROVAL_ALREADY_DECIDED("AGTB010", "Approval gate already decided"),
+    TOOL_NOT_FOUND("AGTB011", "Platform tool not found"),
+    TOOL_REQUIRES_APPROVAL("AGTB012", "Tool requires human approval before execution"),
+    TOOL_FORBIDDEN_FOR_ROLE("AGTB013", "Tool is not allowed for this agent profile");
+
+    private final String code;
+    private final String message;
+}

@@ -49,6 +49,12 @@ export const Endpoints = {
   // ── Tenant (RFC-051 / RFC-012) ──────────────────────────────────────
   tenants:      '/admin/tenants',
   tenantPackages: '/admin/tenants/packages',
+
+  // ── Agent Studio (mate-agent, port 9070 / gateway 9010) ─────────────
+  agentProfiles:  '/agent/profiles',
+  agentTasks:     '/agent/tasks',
+  agentApprovals: '/agent/approvals',
+  agentTools:     '/agent/tools',
 } as const
 
 export type EndpointKey = keyof typeof Endpoints

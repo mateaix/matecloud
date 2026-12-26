@@ -67,6 +67,10 @@ const VIEW_MAP: Record<string, () => Promise<any>> = {
   '/ai/mcp':     () => import('@/views/ai/McpView.vue'),
   '/ai/models':  () => import('@/views/ai/ModelsView.vue'),
   '/ai/tools':   () => import('@/views/ai/ToolsView.vue'),
+  // Agent Studio (mate-agent standalone microservice)
+  '/agent/chat':    () => import('@/views/agent/AgentChatView.vue'),
+  '/agent/experts': () => import('@/views/agent/AgentExpertsView.vue'),
+  '/agent/tasks':   () => import('@/views/agent/AgentRunsView.vue'),
 }
 
 const PlaceholderView = () => import('@/views/common/PlaceholderView.vue')
@@ -102,7 +106,9 @@ export function resetDynamicRoutes() {
  * Only MENU-type items (leaf nodes with actual pages) become routes.
  */
 /** 全屏页面 (铺满内容区、去掉 layout-content 内边距)。 */
-const FULLSCREEN_PATHS = new Set<string>([])
+const FULLSCREEN_PATHS = new Set<string>([
+  '/agent/chat',
+])
 
 function flattenMenuToRoutes(items: MenuItem[]): RouteRecordRaw[] {
   const routes: RouteRecordRaw[] = []

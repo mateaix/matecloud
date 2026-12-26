@@ -46,6 +46,7 @@
         <module>mate-gateway</module>
         <module>mate-auth</module>
         <module>mate-biz</module>
+        <module>mate-agent</module>
 
         <module>mate-cli</module>
     </modules>

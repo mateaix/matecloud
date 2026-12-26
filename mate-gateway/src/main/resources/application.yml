@@ -52,6 +52,11 @@ spring:
               predicates:
                 - Path=/api/v1/ai/**
 
+            - id: mate-agent
+              uri: lb://mate-agent
+              predicates:
+                - Path=/api/v1/agent/**
+
 server:
   port: 9010
 

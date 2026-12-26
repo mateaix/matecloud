@@ -1,0 +1,20 @@
+package vip.mate.agent.infrastructure.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import vip.mate.agent.domain.service.PayloadOffloadDomainService;
+import vip.mate.agent.domain.service.ToolGovernanceDomainService;
+
+@Configuration
+public class AgentDomainServiceConfig {
+
+    @Bean
+    public PayloadOffloadDomainService payloadOffloadDomainService() {
+        return new PayloadOffloadDomainService();
+    }
+
+    @Bean
+    public ToolGovernanceDomainService toolGovernanceDomainService() {
+        return new ToolGovernanceDomainService();
+    }
+}

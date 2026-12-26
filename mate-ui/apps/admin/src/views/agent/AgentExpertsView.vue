@@ -1,0 +1,271 @@
+<template>
+  <MatePageCard title="专家与团队" description="管理独立专家、团队主持人（Team-as-Agent）与分级平台工具目录">
+    <template #actions>
+      <el-button type="primary" @click="openCreate('EXPERT')">
+        <Plus :size="14" /> 新建专家
+      </el-button>
+      <el-button @click="openCreate('TEAM')">
+        <Users :size="14" /> 新建团队
+      </el-button>
+    </template>
+
+    <el-tabs v-model="activeTab" class="text-only-tabs">
+      <el-tab-pane label="我的专家" name="experts" />
+      <el-tab-pane label="专家团队" name="teams" />
+      <el-tab-pane label="工具目录" name="tools" />
+    </el-tabs>
+
+    <div v-if="activeTab !== 'tools'" class="catalog-grid">
+      <MateCatalogCard
+        v-for="p in displayedProfiles"
+        :key="p.id"
+        :title="p.name"
+        :code="p.code"
+        :description="p.description"
+        :disabled="p.enabled !== 1"
+      >
+        <template #icon>
+          <Users v-if="p.kind === 'TEAM'" :size="22" />
+          <Bot v-else :size="22" />
+        </template>
+        <template #status>
+          <MateBadge :type="p.enabled === 1 ? 'success' : 'info'">
+            {{ p.enabled === 1 ? '已启用' : '已停用' }}
+          </MateBadge>
+          <MateBadge v-if="p.kind === 'TEAM'" type="warning">团队</MateBadge>
+        </template>
+        <template #header-actions>
+          <el-switch
+            :model-value="p.enabled === 1"
+            size="small"
+            @change="(val: string | number | boolean) => handleToggle(p, Boolean(val))"
+          />
+        </template>
+        <template #body>
+          <div class="meta-line">
+            <span class="meta-chip">{{ p.roleType }}</span>
+            <span class="meta-chip">{{ p.hitlPolicy }}</span>
+            <span class="meta-chip risk">{{ p.riskCeiling }}</span>
+          </div>
+          <div v-if="p.kind === 'TEAM' && p.memberCodes.length" class="meta-line">
+            <span v-for="m in p.memberCodes" :key="m" class="member-tag">@{{ m }}</span>
+          </div>
+        </template>
+        <template #footer-left>
+          <span>{{ p.kind === 'TEAM' ? `${p.memberCodes.length} 名成员` : `${p.toolAllowlist.length} 个工具` }}</span>
+        </template>
+        <template #footer-right>
+          <el-button size="small" link @click="openEdit(p)">编辑</el-button>
+          <el-button size="small" type="primary" @click="goChat(p)">发起对话</el-button>
+          <el-button v-if="p.builtIn !== 1" size="small" type="danger" link @click="handleDelete(p)">删除</el-button>
+        </template>
+      </MateCatalogCard>
+    </div>
+
+    <div v-else class="catalog-grid">
+      <MateCatalogCard
+        v-for="t in tools"
+        :key="t.name"
+        :title="t.name"
+        :code="t.category"
+        :description="t.description"
+        compact
+      >
+        <template #icon>
+          <Wrench :size="20" />
+        </template>
+        <template #status>
+          <MateBadge :type="t.riskLevel === 'L0' ? 'success' : t.riskLevel === 'L1' ? 'warning' : 'danger'">
+            {{ t.riskLevel }}
+          </MateBadge>
+        </template>
+        <template #footer-left>
+          <span>{{ t.requiresRollbackPlan ? '强制回滚预案' : '无副作用/预演' }}</span>
+        </template>
+        <template #footer-right>
+          <el-button v-if="t.riskLevel === 'L0'" size="small" @click="probeTool(t.name)">只读探测</el-button>
+          <span v-else class="gated-hint">需审批门禁</span>
+        </template>
+      </MateCatalogCard>
+    </div>
+
+    <MateDrawer v-model="drawerVisible" :title="editingId ? '编辑配置' : (form.kind === 'TEAM' ? '新建专家团队' : '新建专家')" size="500px">
+      <el-form :model="form" label-position="top">
+        <el-form-item label="唯一编码 (code)">
+          <el-input v-model="form.code" :disabled="Boolean(editingId)" placeholder="如 ops-k8s" />
+        </el-form-item>
+        <el-form-item label="名称">
+          <el-input v-model="form.name" placeholder="展示名称" />
+        </el-form-item>
+        <el-form-item label="职责描述">
+          <el-input v-model="form.description" type="textarea" :rows="2" />
+        </el-form-item>
+        <el-form-item v-if="form.kind === 'TEAM'" label="团队成员（至少 2 名独立专家，不支持嵌套团队）">
+          <el-select v-model="form.memberCodes" multiple style="width: 100%">
+            <el-option v-for="e in experts" :key="e.code" :label="`${e.name} (${e.code})`" :value="e.code" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="审批策略 (HITL)">
+          <el-select v-model="form.hitlPolicy" style="width: 100%">
+            <el-option label="PLAN_FIRST（先计划后审批）" value="PLAN_FIRST" />
+            <el-option label="STRICT（L1/L2 均需审批）" value="STRICT" />
+            <el-option label="AUTO（L0/L1 自动，L2 必审）" value="AUTO" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="系统提示词">
+          <el-input v-model="form.systemPrompt" type="textarea" :rows="4" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="drawerVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
+      </template>
+    </MateDrawer>
+  </MatePageCard>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { Bot, Plus, Users, Wrench } from 'lucide-vue-next'
+import { MateBadge, MateCatalogCard, MateDrawer, MateMessage, MateMessageBox, MatePageCard } from '@matecloud/ui'
+import {
+  agentApi,
+  type AgentKind,
+  type AgentProfileSave,
+  type AgentProfileView,
+  type AgentToolDescriptor,
+} from '@matecloud/core'
+
+defineOptions({ name: 'AgentExpertsView' })
+
+const router = useRouter()
+const activeTab = ref<'experts' | 'teams' | 'tools'>('experts')
+const profiles = ref<AgentProfileView[]>([])
+const tools = ref<AgentToolDescriptor[]>([])
+const drawerVisible = ref(false)
+const saving = ref(false)
+const editingId = ref<string | null>(null)
+
+const form = reactive<AgentProfileSave>({
+  code: '',
+  name: '',
+  kind: 'EXPERT',
+  roleType: 'GENERAL',
+  description: '',
+  hitlPolicy: 'PLAN_FIRST',
+  riskCeiling: 'L2',
+  systemPrompt: '',
+  memberCodes: [],
+  toolAllowlist: [],
+})
+
+const experts = computed(() => profiles.value.filter((p) => p.kind === 'EXPERT'))
+const teams = computed(() => profiles.value.filter((p) => p.kind === 'TEAM'))
+const displayedProfiles = computed(() => (activeTab.value === 'teams' ? teams.value : experts.value))
+
+async function load() {
+  const [pRes, tRes] = await Promise.all([agentApi.listProfiles(), agentApi.listTools()])
+  profiles.value = pRes.data || []
+  tools.value = tRes.data || []
+}
+
+function openCreate(kind: AgentKind) {
+  editingId.value = null
+  Object.assign(form, {
+    code: '',
+    name: '',
+    kind,
+    roleType: kind === 'TEAM' ? 'GENERAL' : 'OPS',
+    description: '',
+    hitlPolicy: 'PLAN_FIRST',
+    riskCeiling: 'L2',
+    systemPrompt: '',
+    memberCodes: [],
+    toolAllowlist: [],
+  })
+  drawerVisible.value = true
+}
+
+function openEdit(p: AgentProfileView) {
+  editingId.value = p.id
+  Object.assign(form, {
+    code: p.code,
+    name: p.name,
+    kind: p.kind,
+    roleType: p.roleType,
+    description: p.description || '',
+    hitlPolicy: p.hitlPolicy,
+    riskCeiling: p.riskCeiling,
+    systemPrompt: p.systemPrompt || '',
+    memberCodes: [...p.memberCodes],
+    toolAllowlist: [...p.toolAllowlist],
+  })
+  drawerVisible.value = true
+}
+
+async function handleSave() {
+  saving.value = true
+  try {
+    if (editingId.value) {
+      await agentApi.updateProfile(editingId.value, form)
+    } else {
+      await agentApi.createProfile(form)
+    }
+    MateMessage.success('已保存')
+    drawerVisible.value = false
+    await load()
+  } finally {
+    saving.value = false
+  }
+}
+
+async function handleToggle(p: AgentProfileView, enabled: boolean) {
+  await agentApi.toggleProfile(p.id, enabled)
+  p.enabled = enabled ? 1 : 0
+}
+
+async function handleDelete(p: AgentProfileView) {
+  await MateMessageBox.confirm(`确认删除「${p.name}」吗？`, '删除确认')
+  await agentApi.deleteProfile(p.id)
+  MateMessage.success('已删除')
+  await load()
+}
+
+function goChat(p: AgentProfileView) {
+  router.push({ path: '/agent/chat', query: { agentCode: p.code } })
+}
+
+async function probeTool(name: string) {
+  const res = await agentApi.invokeTool(name, {})
+  MateMessage.success(`${name} 执行成功 (${res.data.latencyMs}ms)`)
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+  margin-top: 8px;
+}
+.meta-line { display: flex; flex-wrap: wrap; gap: 6px; }
+.meta-chip {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--mc-surface-muted, #f1f5f9);
+  color: var(--mc-text-secondary, #475569);
+}
+.meta-chip.risk { background: rgb(239 68 68 / 0.1); color: #b91c1c; }
+.member-tag {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(124 58 237 / 0.1);
+  color: #6d28d9;
+}
+.gated-hint { font-size: 12px; color: #b45309; }
+</style>

@@ -1,0 +1,59 @@
+menus:
+  - code: agent_root
+    name: 智能体平台
+    nameEn: Agent Studio
+    shortName: 智能体
+    type: M
+    icon: Bot
+    sort: 12
+    children:
+      - code: agent_chat
+        parentCode: agent_root
+        name: 对话与协作
+        nameEn: Agent Chat
+        path: /agent/chat
+        component: agent/AgentChatView
+        perms: agent:chat:view
+        type: C
+        icon: MessageSquareText
+        sort: 1
+      - code: agent_experts
+        parentCode: agent_root
+        name: 专家与团队
+        nameEn: Experts & Teams
+        path: /agent/experts
+        component: agent/AgentExpertsView
+        perms: agent:expert:list
+        type: C
+        icon: Users
+        sort: 2
+        children:
+          - code: agent_expert_edit
+            parentCode: agent_experts
+            name: 编辑专家/团队
+            perms: agent:expert:edit
+            type: F
+            sort: 1
+      - code: agent_tasks
+        parentCode: agent_root
+        name: 任务与审批
+        nameEn: Runs & Approvals
+        path: /agent/tasks
+        component: agent/AgentRunsView
+        perms: agent:task:list
+        type: C
+        icon: ListChecks
+        sort: 3
+        children:
+          - code: agent_task_approve
+            parentCode: agent_tasks
+            name: 审批变更
+            perms: agent:task:approve
+            type: F
+            sort: 1
+          - code: agent_task_cancel
+            parentCode: agent_tasks
+            name: 取消任务
+            perms: agent:task:cancel
+            type: F
+            sort: 2
