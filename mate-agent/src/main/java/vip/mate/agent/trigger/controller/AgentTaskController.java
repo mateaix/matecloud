@@ -1,6 +1,7 @@
 package vip.mate.agent.trigger.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,7 +35,7 @@ public class AgentTaskController {
     public record PostMessageRequest(String message) {}
 
     @GetMapping
-    @SaCheckPermission("agent:task:list")
+    @SaCheckPermission(value = {"agent:task:list", "agent:chat:view"}, mode = SaMode.OR)
     public Result<List<AgentTaskView>> list(
             @RequestParam(required = false) TaskStatus status,
             @RequestParam(defaultValue = "30") int limit) {
@@ -42,7 +43,7 @@ public class AgentTaskController {
     }
 
     @GetMapping("/{id}")
-    @SaCheckPermission("agent:task:list")
+    @SaCheckPermission(value = {"agent:task:list", "agent:chat:view"}, mode = SaMode.OR)
     public Result<AgentTaskDetailView> detail(@PathVariable String id) {
         return Result.ok(queryService.detail(id));
     }

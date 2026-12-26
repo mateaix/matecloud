@@ -293,11 +293,16 @@ const SSE_REFRESH_EVENTS = new Set([
   'tool.result',
   'approval.required',
   'approval.decided',
+  'approval.im_notified',
   'task.status',
   'team.member.started',
   'team.member.completed',
   'handoff.taken',
   'handoff.resumed',
+  'release.waiting_approval',
+  'release.canary_active',
+  'release.promoted',
+  'release.rolled_back',
 ])
 let streamAbort: AbortController | null = null
 let streamRefreshing = false

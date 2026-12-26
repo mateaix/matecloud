@@ -57,6 +57,11 @@ spring:
               predicates:
                 - Path=/api/v1/agent/**
 
+            - id: mate-agent-bridge
+              uri: lb:ws://mate-agent
+              predicates:
+                - Path=/ws/agent/bridge
+
 server:
   port: 9010
 
@@ -78,6 +83,11 @@ mate:
         # 企业微信通讯录变更回调入口 — 企业微信服务器直接调用, 不带 sa-token;
         # 鉴权靠回调自身的 Token/EncodingAESKey 验签(WeComCallbackCrypto)。
         - /api/v1/sso/callback/**
+        # mate-agent 外部回调与边缘反向 WS 隧道 — 不携带 Sa-Token 会话,
+        # 分别由下游 ImCallbackTokenSigner(HMAC-SHA256 短时令牌)、X-Alertmanager-Token 与 X-Bridge-Token(常量时间比对)强校验。
+        - /api/v1/agent/approvals/im-callback/**
+        - /api/v1/agent/incidents/webhook/**
+        - /ws/agent/bridge
         # actuator: 仅健康探针/版本无鉴权放行; prometheus/metrics 等敏感端点纳入 admin-paths(需超管),
         # 监控经内网直连各服务端口抓取, 不经业务网关无鉴权暴露
         - /actuator/health

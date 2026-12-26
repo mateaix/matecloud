@@ -1,6 +1,7 @@
 package vip.mate.agent.trigger.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,7 +30,7 @@ public class AgentProfileController {
     private final IAgentProfileQueryService queryService;
 
     @GetMapping
-    @SaCheckPermission("agent:expert:list")
+    @SaCheckPermission(value = {"agent:expert:list", "agent:chat:view"}, mode = SaMode.OR)
     public Result<List<AgentProfileView>> list(
             @RequestParam(required = false) AgentKind kind,
             @RequestParam(required = false) Boolean enabledOnly) {
@@ -37,7 +38,7 @@ public class AgentProfileController {
     }
 
     @GetMapping("/{id}")
-    @SaCheckPermission("agent:expert:list")
+    @SaCheckPermission(value = {"agent:expert:list", "agent:chat:view"}, mode = SaMode.OR)
     public Result<AgentProfileView> detail(@PathVariable String id) {
         return Result.ok(queryService.detail(id));
     }
