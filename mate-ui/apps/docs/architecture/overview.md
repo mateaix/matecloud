@@ -23,7 +23,7 @@ image: /screenshots/matecloud-architecture.png
   :items="[
     {
       src: '/screenshots/matecloud-architecture.png',
-      title: 'MateCloud 企业级 AI 原生微服务架构全景 (v5.0.8)',
+      title: 'MateCloud 企业级 AI 原生微服务架构全景 (v5.1.8)',
       tag: '5 Layers · 3 Pillars',
       caption: 'L1 多端接入（含 Rust/Tauri 2 桌面端）→ L2 网关路由 → L3 微服务与智能体中枢 → L4 27 Starter 矩阵 → L5 基础设施与模型生态；右侧为安全多租户、五层配置与可观测横切支柱',
     },
@@ -34,13 +34,13 @@ image: /screenshots/matecloud-architecture.png
 
 | 服务 / 终端 | 默认端口 | 技术栈 / 形态 | 核心职责与关键路由 |
 | --- | --- | --- | --- |
-| **`mate-ui`（Web 管理端）** | `3000` (dev) / `8888` (容器) | Vue 3.5 · Vite 8 · Element Plus · TS | pnpm monorepo，动态菜单、智能体三栏工作台、18 厂商模型池与系统管理 |
+| **`mate-ui`（Web 管理端）** | `3000` (dev) / `8888` (容器) | Vue 3.5.48 · Vite 8.4.6 · Element Plus 2.13.7 · TS 6 | pnpm monorepo，动态菜单、智能体三栏工作台、18 个 `Ai*` 组件与系统管理 |
 | **桌面端（Rust 演进）** | 原生进程 | **Rust · Tauri 2**（替代 Electron） | 极致轻量化安装包、低内存常驻托盘、原生系统能力与本地沙箱安全协同 |
 | **`mate-gateway`** | `9010` | Spring Cloud Gateway · WebFlux | 统一南北向入口：`/api/v1/{auth,users,departments,admin,sso,notices,agent}/**` 及 `ws:// /ws/agent/bridge` |
 | **`mate-auth`** | `9020` | Spring Boot 4.2 · Sa-Token 1.46 | 密码/短信/滑块安全验证、企微/钉钉/飞书/LDAP SSO、Token 签发刷新与 Redis 权限构建 |
 | **`mate-system`** | `9030` | Spring Boot 4.2 · DDD 示范 | RBAC 权限体系、`menu-manifest.yml` 自动注册、多租户套餐、字典、参数、灰度规则与审计 |
 | **`mate-notice`** | `9050` | Spring Boot 4.2 · MQ | 阿里云/腾讯云短信、邮件/站内信模板、IM 审批卡片推送与异步重试 |
-| **`mate-agent`** | `9070` | Spring Boot 4.2 · 多协议 LLM | 独立智能体平台：多轮对话、18 厂商模型池、Team-as-Agent 并行协作、RAG/记忆/技能/连接器、HITL 审批与 DLP 审计 |
+| **`mate-agent`** | `9070` | Spring Boot 4.2 · 多协议 LLM | 独立智能体平台：多轮对话、22 预设模型池（18 对话 + 4 向量）、健康熔断故障转移、Team-as-Agent 并行协作、RAG/记忆/技能/连接器、HITL 审批与 DLP 审计 |
 | **`mate-monolith`** | `9030` (聚合) | Maven Profile `-Pmonolith` | 开发测试/中小团队单体交付形态，复用全部业务与 Starter 代码 |
 | **`mate-cli`** | CLI / stdio | Java 21 · Picocli | 脚手架生成、代码逆向、Nacos 配置初始化、DB 迁移、服务巡检与 `mate --mcp` MCP Server |
 

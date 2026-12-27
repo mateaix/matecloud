@@ -21,7 +21,7 @@ faq:
 
 # 全仓源码实现核查矩阵
 
-> **工程诚实度宣言**：技术文档最廉价的是形容词，最稀缺的是 **可验证的源码真值**。本文档逐项对照 MateCloud（`v5.0.8` / `dev` 分支）真实源码，区分 **「完整实现」**、**「轻量自动装配 / 契约封装」** 与 **「架构规划中」**，附带精确文件数、入口类与本地自检命令。
+> **工程诚实度宣言**：技术文档最廉价的是形容词，最稀缺的是 **可验证的源码真值**。本文档逐项对照 MateCloud（`v5.1.8` / `dev` 分支）真实源码，区分 **「完整实现」**、**「轻量自动装配 / 契约封装」** 与 **「架构规划中」**，附带精确文件数、入口类与本地自检命令。
 
 ## 状态图例
 
@@ -62,7 +62,7 @@ faq:
 | `mate-monolith` | `-Pmonolith` | 聚合启动入口 | 复用全部业务模块，零代码分叉切换单体开发模式 | ✅ |
 | `mate-cli` | Picocli 单 JAR | **13 子命令 + 8 只读 MCP 工具** | 含 `shell` REPL（单 JVM）与 `--mcp` stdio（`stdout → stderr` 隔离） | ✅ |
 
-> **测试覆盖分布（共 81 个 `*Test.java` 文件）**：`mate-agent` 40 个、`mate-starters*` 25 个、`mate-system` 11 个、`mate-gateway/auth/notice` 5 个。
+> **测试覆盖分布（共 82 个 `*Test.java` 文件）**：`mate-agent` 40 个、`mate-starters*` 26 个（含 `GlobalExceptionHandlerTest`）、`mate-system` 11 个、`mate-gateway/auth/notice` 5 个。
 
 ## 三、标准 Starter 核查（`mate-starters/`，共 18 个）
 

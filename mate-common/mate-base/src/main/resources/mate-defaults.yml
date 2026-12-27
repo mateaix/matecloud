@@ -59,7 +59,7 @@ spring:
         group: ${NACOS_GROUP:DEFAULT_GROUP}
         ephemeral: true
         metadata:
-          version: ${matecloud.version:1.0.0}
+          version: ${matecloud.version:5.1.8}
           env: ${spring.profiles.active:dev}
       config:
         file-extension: yml

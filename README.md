@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
- <img src="https://img.shields.io/badge/MateCloud-5.0.8-success.svg" alt="MateCloud">
+ <img src="https://img.shields.io/badge/MateCloud-5.1.8-success.svg" alt="MateCloud">
  <img src="https://img.shields.io/badge/Spring%20Boot-4.2.1-blue.svg" alt="Spring Boot">
  <img src="https://img.shields.io/badge/Spring%20Cloud-2026.0.1-blue.svg" alt="Spring Cloud">
  <img src="https://img.shields.io/badge/Spring%20AI-2.1.1-blue.svg" alt="Spring AI">
@@ -17,7 +17,7 @@
 
 - **MateCloud** 是 **AI 原生 · 云原生**的 DDD 多租户微服务脚手架，基于 **Spring Boot 4.2.1 + Spring Cloud 2026.0.1 + Dubbo 3.3.8 + Spring AI 2.1.1**，单体（`mate-monolith`）与微服务**双形态一键切换**。
 - 内置 **网关 (`:9010`) / 认证 (`:9020`) / 系统管理 (`:9030`) / 通知 (`:9050`) / 智能体平台 (`:9070`)** 五大核心服务 + 即插即用 Starter 能力层，完整展示 DDD 四层 + CQRS 读写分离。
-- **独立智能体平台 (`mate-agent`)**：支持 **18 大主流厂商大模型**（OpenAI 兼容 / Anthropic 原生 / 本地 Ollama，AES-256-GCM 加密存储 Key）、真实多轮对话与思考过程展示、知识库 RAG、三层记忆、技能包、连接器、附件上传、多专家 Team-as-Agent 并行协作、HITL 人工审批门禁与 DLP 安全审计。
+- **独立智能体平台 (`mate-agent`)**：支持 **22 个预设模板（18 大对话厂商 + 4 个向量/重排预设）**（OpenAI 兼容 / Anthropic 原生 / 本地 Ollama，AES-256-GCM 加密存储 Key）、能力自动识别与活跃模型池、健康熔断与自动故障转移、真实多轮对话与思考过程展示、会话 Fork / 原地编辑重发 / Markdown 导出、知识库 RAG、三层记忆（统计总览 / 原地编辑 / 智能去重）、技能包全生命周期工作台、连接器、附件上传、多专家 Team-as-Agent 并行协作、HITL 人工审批门禁与 DLP 安全审计。
 - **MCP 原生工程闭环（Loop Engineering）**：`mate --mcp` 把 `mate-cli` 与业务 `@Tool` 暴露为 MCP 工具，让 AI Agent 在「观察 → 推理 → 执行 → 反馈」闭环中操作集群——查服务、调 RPC、生成代码、迁移数据库。
 - 认证基于 **Sa-Token**（密码 / 短信 / 验证码登录）；**Docker Compose** 一键编排，`mate-cli` 提供脚手架、Nacos 配置、服务发现、健康检查与代码生成。
 
@@ -68,7 +68,7 @@
 MateCloud 提供了完整的部署与开发文档，涵盖架构设计、Starter 使用、CLI 命令、前端开发和生产部署等内容。
 
 ```bash
-cd mate-ui && pnpm dev:docs    # → http://localhost:5174
+cd mate-ui && pnpm dev:docs    # → http://localhost:5175
 ```
 
 ## 快速开始
@@ -129,9 +129,12 @@ pnpm dev                       # → http://localhost:3000
 | MyBatis Plus | 3.5.19 |
 | Sa-Token | 1.46.0 |
 | Redisson | 4.9.0 |
-| Vue | 3.5 |
-| Element Plus | latest |
-| Vite | latest |
+| Vue | 3.5.48 |
+| Element Plus | 2.13.7 |
+| Vite | 8.4.6 |
+| ECharts | 6.1.0 |
+| vue-i18n | 11.7.0 |
+| Axios | 1.23.0 |
 
 ## 功能特性
 
@@ -157,10 +160,10 @@ pnpm dev                       # → http://localhost:3000
 ## 模块说明
 
 ```lua
-mate-ui  -- Vue 3.5.32 前端 (pnpm monorepo)
+mate-ui  -- Vue 3.5.48 / Vite 8.4.6 前端 (pnpm monorepo)
   ├── apps/admin                    -- 管理后台 SPA [dev 3000 / 容器 8888]
-  ├── apps/docs                     -- VitePress SEO/GEO 文档站 [dev 5175]
-  └── packages/                     -- 共享包 (core, hooks, ui, utils)
+  ├── apps/docs                     -- VitePress 2 SEO/GEO 文档站 [dev 5175]
+  └── packages/                     -- 共享包 (core, hooks, ui 含 18 个 Ai* 组件, utils)
 
 matecloud  -- 42 个 Maven 模块（含 root 与 -Pmonolith）
 ├── mate-bom                        -- 统一依赖物料清单（BOM）
@@ -198,7 +201,7 @@ matecloud  -- 42 个 Maven 模块（含 root 与 -Pmonolith）
 │   └── mate-test-starter           -- Testcontainers + @MateTest / @MateIntegrationTest
 ├── mate-gateway                    -- API 网关 [9010]（5 条路由含 ws://）
 ├── mate-auth                       -- 认证服务 [9020]
-├── mate-agent                      -- 独立智能体平台 [9070]（29 控制器 / 27 Flyway 迁移）
+├── mate-agent                      -- 独立智能体平台 [9070]（29 控制器 / 28 Flyway 迁移 / 40 测试）
 ├── mate-monolith                   -- 单体聚合形态（-Pmonolith 激活）
 ├── mate-cli                        -- CLI 工具 + 只读 stdio MCP Server（13 子命令 + --mcp）
 └── mate-biz

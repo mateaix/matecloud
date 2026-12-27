@@ -6,7 +6,7 @@
 
     <groupId>vip.mate</groupId>
     <artifactId>mate-bom</artifactId>
-    <version>5.0.8</version>
+    <version>5.1.8</version>
     <packaging>pom</packaging>
     <name>mate-bom</name>
     <description>
@@ -16,7 +16,7 @@
     </description>
 
     <properties>
-        <matecloud.version>1.0.0</matecloud.version>
+        <matecloud.version>5.1.8</matecloud.version>
     </properties>
 
     <dependencyManagement>

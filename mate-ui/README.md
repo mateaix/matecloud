@@ -1,103 +1,77 @@
 # mate-ui
 
-> MateCloud 前端 — 基于 Vite + Vue 3 + TypeScript + Element Plus 的登录/注册/仪表盘。
+> MateCloud `v5.1.8` 前端 Monorepo — 基于 **pnpm workspace + Turbo 2.11** 编排，覆盖管理后台（`@matecloud/admin`）、SEO/GEO 文档站（`@matecloud/docs`）、桌面端演进（`@matecloud/desktop`）与移动端（`@matecloud/mobile`）。
 
-## 技术栈
+## 核心技术栈
 
-- **Vite 6** + **Vue 3.5** + **TypeScript 5.7**
-- **Element Plus** — UI 组件库 + 自动按需引入 (`unplugin-auto-import` + `unplugin-vue-components`)
-- **Pinia** — 状态管理
-- **Vue Router 4** — 路由 + `beforeEach` 守卫
-- **Axios** — HTTP 客户端,拦截器统一处理 `Result<T>` 封装和 401 重定向
+| 依赖 | 版本 | 说明 |
+| --- | --- | --- |
+| **Vue** | `^3.5.48` | Composition API + `<script setup>` |
+| **Vite** | `^8.4.6` | 构建与开发代理（`apps/mobile` 为 `^6.4.6`） |
+| **Element Plus** | `^2.13.7` | 企业级 UI 组件库 + 自动按需引入 |
+| **TypeScript** | `^6.0.2` | 端到端类型安全 |
+| **Pinia / Vue Router** | `^3.0.4` / `4.6.4` | 状态管理与动态菜单路由 |
+| **vue-i18n / Axios** | `^11.7.0` / `^1.23.0` | 国际化与 HTTP 客户端 |
+| **ECharts** | `^6.1.0` | 仪表盘趋势图表（按需懒加载分包） |
+| **KaTeX / markdown-it** | `^0.18.11` / `^14.4.0` | 智能体对话 Markdown + 数学公式安全渲染 |
+| **VitePress** | `2.0.0-alpha.21` | SEO/GEO 文档站（内置 `vite 8.4.6`） |
+| **Turbo** | `^2.11.17` | Monorepo 增量构建编排 |
 
-## 功能
+依赖安全版本统一通过 [pnpm-workspace.yaml](pnpm-workspace.yaml) 中的 `overrides` 治理（已修复 GitHub Dependabot 164/165 告警，保留 `minimatch@3.1.5` 兼容 `eslint@8`）。
 
-| 页面 | 路径 | 说明 |
-|------|------|------|
-| 登录 | `/login` | 账号密码 / 手机验证码双 tab,图形验证码,表单校验 |
-| 注册 | `/register` | 用户名+密码+手机+邮箱,图形验证码,注册后自动登录 |
-| 仪表盘 | `/dashboard` | 显示当前用户信息、角色、权限 |
+## 目录结构
 
-路由守卫自动跳转未登录用户到 `/login?redirect=...`。
+```text
+mate-ui/
+├── apps/
+│   ├── admin/          # 管理后台 SPA（dev :3000 / 容器 :8888）
+│   ├── docs/           # VitePress 2 SEO/GEO 文档站（dev :5175）
+│   ├── desktop/        # 桌面端（Rust / Tauri 2 演进规划）
+│   └── mobile/         # 移动端预留
+├── packages/
+│   ├── core/           # Axios 客户端、类型定义、Pinia Store
+│   ├── hooks/          # 组合式函数（useTable, useForm, useDict 等）
+│   ├── ui/             # 共享组件库（Mate* 通用组件 + 18 个 Ai* 智能体组件 + renderMarkdown）
+│   └── utils/          # 通用工具函数
+├── tooling/            # eslint-config / tsconfig 共享配置
+├── pnpm-workspace.yaml # 工作区与安全 overrides
+└── turbo.json          # Turbo 任务编排
+```
 
-## 开发
+## 快速开始
 
 ```bash
 # 1. 安装依赖
 cd mate-ui
-npm install           # 或 pnpm install / yarn install
+pnpm install
 
-# 2. 启动后端 (另一个终端)
-# 确保 mate-gateway (9010) + mate-auth (9020) + mate-system (9030) 都在运行
-# 基础设施:
-make infra-up
-java -jar mate-cli/target/mate-cli.jar config init
-make up
+# 2. 启动管理端（确保后端网关 :9010 及相关服务已启动）
+pnpm dev              # → http://localhost:3000
 
-# 3. 启动前端
-npm run dev           # → http://localhost:3000
+# 3. 启动文档站
+pnpm dev:docs         # → http://localhost:5175
 
-# 4. 默认账号 (首次启动 mate-system 时 AdminUserSeeder 会自动创建)
-#   用户名: admin
-#   密码:   admin123
-#   手机:   13800138000
+# 4. 生产构建与类型检查
+pnpm --filter @matecloud/admin build
+pnpm --filter @matecloud/docs build
 ```
 
-Vite dev server 已配置 `/api` 代理到 `http://127.0.0.1:9010` (mate-gateway),
-所以前端直接调 `/api/v1/auth/login` 就会路由到后端。
-
-## 生产构建
-
-```bash
-npm run build         # → dist/
-npm run preview       # 本地预览
-```
-
-将 `dist/` 拷贝到任意静态文件服务器 (nginx / mate-gateway 静态资源路由 / CDN) 即可。
-
-## 目录结构
-
-```
-mate-ui/
-├── index.html
-├── package.json
-├── tsconfig.json
-├── vite.config.ts
-└── src/
-    ├── main.ts                      # 入口,注册 Pinia + Router + Element Plus
-    ├── App.vue                      # 根组件
-    ├── env.d.ts                     # Vite 类型声明
-    ├── api/
-    │   ├── http.ts                  # Axios 实例 + 拦截器 + token 本地存储
-    │   └── auth.ts                  # authApi (login/register/captcha/info/logout)
-    ├── router/
-    │   └── index.ts                 # 路由 + 守卫
-    ├── stores/
-    │   └── auth.ts                  # Pinia 登录状态 store
-    └── views/
-        ├── LoginView.vue            # 登录页 (密码/短信双 tab)
-        ├── RegisterView.vue         # 注册页
-        └── DashboardView.vue        # 登录后首页
-```
+默认开发账号：`admin` / `admin123`（Vite 默认将 `/api` 代理至 `http://127.0.0.1:9010`）。
 
 ## API 约定
 
-所有接口返回统一封装:
+所有接口返回统一封装 `Result<T>`：
 
 ```json
 {
   "code": "200",
   "msg": "Operation successful",
   "success": true,
-  "data": { ... }
+  "data": { ... },
+  "traceId": "..."
 }
 ```
 
-前端 `http.ts` 的响应拦截器会自动:
-1. 如果 `success === false`,弹出错误 toast 并 reject
-2. 如果 HTTP 状态 `401`,清除本地 token 并跳转 `/login`
-3. 其它情况返回 `response`,由业务代码从 `response.data.data` 取真正数据
-
-登录成功后,`LoginResult.tokenValue` 被存入 `localStorage`
-(键: `mate:token`),每次请求自动添加为请求头 (`Authorization` by default,
-实际 header 名由后端的 `tokenName` 字段决定)。
+- 响应拦截器检测 `data.success === false` 时弹出错误提示并 reject。
+- HTTP `401` 时清除本地 token 并跳转 `/login`。
+- 详见 [前端总览](apps/docs/frontend/overview.md) 与 [组件库文档](apps/docs/frontend/components.md)。

@@ -87,7 +87,7 @@ public class ModuleTemplate {
                     <parent>
                         <groupId>vip.mate</groupId>
                         <artifactId>mate-biz</artifactId>
-                        <version>1.0.0</version>
+                        <version>5.1.8</version>
                         <relativePath>../pom.xml</relativePath>
                     </parent>
                     <artifactId>%s</artifactId>

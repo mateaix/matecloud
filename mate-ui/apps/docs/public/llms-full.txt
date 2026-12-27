@@ -10,7 +10,7 @@ MateAIX 提供一套从 **25ms 纯 Rust 本机桌面接管** 到 **央国企信�
 - **MateDive**：对标 OpenAI Skydive / Freefall 的纯 Rust 本地优先桌面智能体（零 Python / 零 JVM、p50 ≤ 25ms）。
 - **MateOne**：多智能体研发工作台（Rust + Tauri v2，免 Java 单机，统一驱动 30 款本机编程 CLI、16 款 ACP 暖连接、Arena 盲测与隔离 Git Worktree）。
 - **MateClaw（太一开源版）**：可由 IT 部门签收部署的开源数字员工平台（Java 21 + Spring Boot 4.2 + Spring AI 2.1 + AgentScope Java + DSH，LLM Wiki 双向知识库、多供应商故障转移、8 大 IM 渠道）。
-- **MateCloud**：AI 原生多租户 DDD 微服务与独立智能体平台底座（Java 21 + Spring Boot 4.2.1 + Spring Cloud 2026.0.1 + Dubbo 3.3.8 + Spring AI 2.1.1 + Vue 3.5.48 + Vite 8.4.6，27 个 Starter、22 个模型预设（18 对话 + 4 向量）与健康熔断自动切流、18 个 Ai* 前端组件、HITL L0/L1/L2 审批与 DLP 审计）。
+- **MateCloud (`v5.1.8`)**：AI 原生多租户 DDD 微服务与独立智能体平台底座（Java 21 + Spring Boot 4.2.1 + Spring Cloud 2026.0.1 + Dubbo 3.3.8 + Spring AI 2.1.1 + Vue 3.5.48 + Vite 8.4.6，27 个 Starter、22 个模型预设（18 对话 + 4 向量）与健康熔断自动切流、18 个 Ai* 前端组件、HITL L0/L1/L2 审批与 DLP 审计）。
 - **太一智能体商业版（mate.vip）**：面向央国企、集团型企业与高合规行业的商业化数字员工平台，包含企业本体中心、岗位化数字员工网络、太一工作桌面端、国产信创全栈适配与完全断网离线交付。
 
 ## 关键事实与指标

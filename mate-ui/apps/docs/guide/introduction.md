@@ -9,7 +9,7 @@ tags:
 
 # 简介
 
-> **一句话定义**：**MateCloud** 是基于 Java 21、Spring Boot 4.2.1、Spring Cloud 2026.0.1、Dubbo 3.3.8 与 Spring AI 2.1.1 的 **AI 原生多租户 DDD 微服务脚手架**，内置独立智能体平台 `mate-agent`（`:9070`），是 MateAIX 开源生态（`MateDive` / `MateOne` / `MateClaw` / `MateCloud`）的云端治理底座。
+> **一句话定义**：**MateCloud `v5.1.8`** 是基于 Java 21、Spring Boot 4.2.1、Spring Cloud 2026.0.1、Dubbo 3.3.8 与 Spring AI 2.1.1 的 **AI 原生多租户 DDD 微服务脚手架**，内置独立智能体平台 `mate-agent`（`:9070`），是 MateAIX 开源生态（`MateDive` / `MateOne` / `MateClaw` / `MateCloud`）的云端治理底座。
 
 MateCloud 严格遵循 **DDD（领域驱动设计）** 与 **CQRS**，采用当前主流的 Java 技术栈：
 

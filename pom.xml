@@ -13,7 +13,7 @@
 
     <groupId>vip.mate</groupId>
     <artifactId>matecloud</artifactId>
-    <version>5.0.8</version>
+    <version>5.1.8</version>
     <packaging>pom</packaging>
     <name>MateCloud</name>
     <description>MateCloud DDD Microservice Scaffold</description>
@@ -59,7 +59,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- MateCloud Module Version -->
-        <matecloud.version>5.0.8</matecloud.version>
+        <matecloud.version>5.1.8</matecloud.version>
 
         <!-- Spring Ecosystem -->
         <spring-boot.version>4.2.1</spring-boot.version>

@@ -4,7 +4,7 @@ Web Starter，封装 REST 支持、全局异常处理、Jackson 配置。
 
 ## 提供的能力
 
-- **GlobalExceptionHandler** — 统一异常处理，所有异常转为 `Result<T>` 格式响应
+- **GlobalExceptionHandler** — 统一异常处理，所有异常转为 `Result<T>` 格式响应（含 `NoHandlerFoundException` 与 `NoResourceFoundException` 统一返回 `HTTP 404` / `SYSB005`）
 - **Jackson 配置** — Long 序列化为 String（防止前端精度丢失）、日期格式化
 - **CORS 配置** — 开发环境允许跨域
 - **DevTools** — 热重载支持
@@ -17,8 +17,9 @@ Web Starter，封装 REST 支持、全局异常处理、Jackson 配置。
 {
   "success": true,
   "code": "200",
-  "message": "操作成功",
-  "data": { ... }
+  "msg": "操作成功",
+  "data": { ... },
+  "traceId": "..."
 }
 ```
 
@@ -27,9 +28,10 @@ Web Starter，封装 REST 支持、全局异常处理、Jackson 配置。
 ```json
 {
   "success": false,
-  "code": "USRB001",
-  "message": "用户不存在",
-  "data": null
+  "code": "SYSB005",
+  "msg": "Resource not found",
+  "data": null,
+  "traceId": "..."
 }
 ```
 

@@ -261,7 +261,7 @@
   <rect class="box" x="30" y="634" width="930" height="30" rx="6"/>
   <text class="t1" style="font-size:10px" x="42" y="652">mate-common（零自动配置）</text>
   <g transform="translate(206, 639)">
-    <rect class="chip" x="0" y="0" width="132" height="20" rx="4"/><text class="mono-m" x="66" y="13" text-anchor="middle">mate-bom · 5.0.8</text>
+    <rect class="chip" x="0" y="0" width="132" height="20" rx="4"/><text class="mono-m" x="66" y="13" text-anchor="middle">mate-bom · 5.1.8</text>
     <rect class="chip" x="140" y="0" width="320" height="20" rx="4"/><text class="mono-m" x="300" y="13" text-anchor="middle">mate-base (BaseEntity / Result / BizException / Snowflake)</text>
     <rect class="chip" x="468" y="0" width="272" height="20" rx="4"/><text class="mono-m" x="604" y="13" text-anchor="middle">mate-api (Dubbo RPC 接口 / DTO / 共享枚举)</text>
   </g>
@@ -445,6 +445,6 @@
     <rect x="275" y="3" width="10" height="10" rx="2" fill="#f97316"/><text class="t3" x="290" y="12">Rust (Tauri 2) / 异步 / 安全</text>
     <rect x="435" y="3" width="10" height="10" rx="2" fill="#7c3aed"/><text class="t3" x="450" y="12">CLI / MCP / 配置 / WS 协议</text>
     <rect x="595" y="3" width="10" height="10" rx="2" fill="#f04438"/><text class="t3" x="610" y="12">安全边界与风控门禁</text>
-    <text class="mono-m" x="1152" y="12" text-anchor="end">MateCloud 5.0.8 · Architecture Blueprint · 2026</text>
+    <text class="mono-m" x="1152" y="12" text-anchor="end">MateCloud 5.1.8 · Architecture Blueprint · 2026</text>
   </g>
 </svg>

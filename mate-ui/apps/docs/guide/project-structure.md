@@ -9,7 +9,7 @@ tags:
 
 # 项目结构
 
-> 当前仓库（`v5.0.8`）共包含 **42 个 Maven 模块**（根 POM + 40 个常驻子模块 + `-Pmonolith` Profile 下的 `mate-monolith`）。逐模块实现深度见 **[全仓源码实现核查矩阵](/guide/source-audit-matrix)**。
+> 当前仓库（`v5.1.8`）共包含 **42 个 Maven 模块**（根 POM + 40 个常驻子模块 + `-Pmonolith` Profile 下的 `mate-monolith`）。逐模块实现深度见 **[全仓源码实现核查矩阵](/guide/source-audit-matrix)**。
 
 ```text
 matecloud/
