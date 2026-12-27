@@ -1,0 +1,26 @@
+# MateCloud
+
+> AI 原生、多租户 DDD 微服务开发平台（Java 21 · Spring Boot 4.2 · Spring Cloud 2026 · Nacos 3 · Dubbo 3.3 · Spring AI 2.1 · Sa-Token · MyBatis-Plus 3.5 · Vue 3）。
+
+## 快速入口
+- [简介](/guide/introduction): 核心技术栈、设计理念与适用场景
+- [快速开始](/guide/quick-start): 基础设施、Nacos、后端微服务与 Vue 3 前端启动步骤
+- [产品预览](/guide/showcase): 14 张真实运行界面截图总览（智能体平台 + 微服务后台管理）
+
+## 智能体平台 (mate-agent)
+- [智能体平台总览](/agent/overview): 独立微服务架构、五大模块矩阵与 L0/L1/L2 风险治理
+- [对话与协作](/agent/chat): 多轮真实大模型对话、实时模型切换、RAG/记忆/技能/连接器/附件接线与多专家并发协作
+- [模型管理与大模型接入](/agent/models): 18 大主流厂商预设、三类协议支持、AES-256-GCM 加密与 Playground
+- [专家、团队与扩展生态](/agent/experts): 专家与 Team-as-Agent、MBTI 16 型人格、技能包、连接器、插件与 ACP 运行时
+- [任务审批、知识库与安全治理](/agent/governance): HITL 审批门禁、回滚预案、知识库 RAG、分层记忆、用量成本与 DLP 审计
+
+## 架构与工程
+- [总体架构](/architecture/overview): 网关、认证、系统、通知、智能体服务与 DDD 四层架构
+- [DDD 四层结构](/architecture/ddd): trigger / application / domain / infrastructure 规范
+- [CQRS 模式](/architecture/cqrs): Command 与 Query 读写分离
+- [多租户](/architecture/multi-tenant): 行级隔离、Schema 隔离与独立数据源
+- [Starter 指南](/starters/overview): 即插即用 Starter 能力矩阵
+- [CLI 工具](/cli/overview): mate-cli 脚手架、服务管控、Nacos 与 MCP Server
+- [前端开发](/frontend/overview): pnpm monorepo + Vue 3 + Vite + Element Plus + TypeScript
+- [AI Starter 集成](/ai/overview): Spring AI 2.1、@Tool 自动发现与 MCP 协议
+- [部署运维](/deploy/docker): Docker Compose、生产部署与 Flyway 数据库迁移

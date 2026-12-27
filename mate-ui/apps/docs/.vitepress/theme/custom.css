@@ -282,3 +282,34 @@ text.arch-flow {
 .dark ::-webkit-scrollbar-thumb:hover {
   background-color: #4a5060;
 }
+
+/* ===================== 阅读排版增强 ===================== */
+.vp-doc {
+  line-height: 1.75;
+}
+
+.vp-doc table {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--vp-c-border);
+}
+
+.vp-doc tr:hover td {
+  background: var(--vp-c-brand-softer);
+}
+
+.vp-doc blockquote {
+  border-left-width: 3px;
+  border-left-color: var(--vp-c-brand-1);
+  background: var(--vp-c-bg-alt);
+  border-radius: 0 8px 8px 0;
+  padding: 10px 16px;
+}
+
+.vp-doc img {
+  border-radius: 8px;
+}
+
+.VPHome .vp-doc {
+  padding-bottom: 48px;
+}

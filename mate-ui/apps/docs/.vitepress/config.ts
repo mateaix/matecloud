@@ -1,25 +1,119 @@
 import { defineConfig } from 'vitepress'
 
+const SITE_URL = (process.env.DOCS_SITE_URL || 'https://docs.mate.vip').replace(/\/+$/, '')
+const DEFAULT_TITLE = 'MateCloud'
+const DEFAULT_DESCRIPTION =
+  'MateCloud AI 原生多租户 DDD 微服务平台文档 — Java 21、Spring Boot 4.2、Spring Cloud 2026、Nacos 3、Dubbo 3.3、Spring AI 2.1、Sa-Token、Vue 3 与智能体平台'
+const DEFAULT_OG_IMAGE = '/screenshots/dashboard.png'
+
 export default defineConfig({
-  title: 'MateCloud',
-  description: 'DDD 微服务脚手架 — Spring Boot 4 + Spring Cloud 2025 + Dubbo + Spring AI',
+  title: DEFAULT_TITLE,
+  titleTemplate: ':title · MateCloud 文档',
+  description: DEFAULT_DESCRIPTION,
   lang: 'zh-CN',
+  cleanUrls: true,
+  lastUpdated: true,
+
+  sitemap: {
+    hostname: SITE_URL,
+  },
 
   head: [
     ['link', { rel: 'icon', type: 'image/png', href: '/logo.png' }],
+    ['meta', { name: 'theme-color', content: '#155aef' }],
+    [
+      'meta',
+      {
+        name: 'keywords',
+        content:
+          'MateCloud,Spring Boot 4.2,Spring Cloud 2026,Spring AI 2.1,DDD,微服务,智能体平台,mate-agent,Dubbo 3,Nacos 3,Sa-Token,MyBatis-Plus,Vue 3,多租户',
+      },
+    ],
+    ['meta', { property: 'og:site_name', content: 'MateCloud 文档' }],
+    ['meta', { property: 'og:locale', content: 'zh_CN' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
+
+  transformHead({ pageData }) {
+    const rel = pageData.relativePath || 'index.md'
+    const routePath = rel === 'index.md'
+      ? '/'
+      : '/' + rel.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
+    const canonical = `${SITE_URL}${routePath}`
+    const isHome = pageData.frontmatter.layout === 'home' || routePath === '/'
+    const title = pageData.frontmatter.title || pageData.title || DEFAULT_TITLE
+    const description = pageData.frontmatter.description || DEFAULT_DESCRIPTION
+    const rawImage = typeof pageData.frontmatter.image === 'string' && pageData.frontmatter.image.trim()
+      ? pageData.frontmatter.image.trim()
+      : DEFAULT_OG_IMAGE
+    const imageUrl = /^https?:\/\//i.test(rawImage)
+      ? rawImage
+      : `${SITE_URL}${rawImage.startsWith('/') ? '' : '/'}${rawImage}`
+
+    const jsonLd = isHome
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'SoftwareApplication',
+          name: 'MateCloud',
+          applicationCategory: 'DeveloperApplication',
+          operatingSystem: 'Linux, macOS, Windows',
+          description,
+          url: canonical,
+          image: imageUrl,
+          inLanguage: 'zh-CN',
+          license: 'https://www.apache.org/licenses/LICENSE-2.0',
+          publisher: {
+            '@type': 'Organization',
+            name: 'MateCloud',
+            url: 'https://github.com/mateaix/matecloud',
+          },
+        }
+      : {
+          '@context': 'https://schema.org',
+          '@type': 'TechArticle',
+          headline: title,
+          description,
+          url: canonical,
+          image: imageUrl,
+          inLanguage: 'zh-CN',
+          author: {
+            '@type': 'Organization',
+            name: 'MateCloud',
+          },
+          publisher: {
+            '@type': 'Organization',
+            name: 'MateCloud',
+            url: 'https://github.com/mateaix/matecloud',
+          },
+        }
+
+    return [
+      ['link', { rel: 'canonical', href: canonical }],
+      ['meta', { property: 'og:type', content: isHome ? 'website' : 'article' }],
+      ['meta', { property: 'og:title', content: isHome ? 'MateCloud · AI 原生多租户 DDD 微服务平台' : `${title} · MateCloud 文档` }],
+      ['meta', { property: 'og:description', content: description }],
+      ['meta', { property: 'og:url', content: canonical }],
+      ['meta', { property: 'og:image', content: imageUrl }],
+      ['meta', { name: 'twitter:title', content: isHome ? 'MateCloud · AI 原生多租户 DDD 微服务平台' : `${title} · MateCloud 文档` }],
+      ['meta', { name: 'twitter:description', content: description }],
+      ['meta', { name: 'twitter:image', content: imageUrl }],
+      ['script', { type: 'application/ld+json' }, JSON.stringify(jsonLd)],
+    ]
+  },
 
   themeConfig: {
     logo: '/logo.png',
 
     nav: [
       { text: '指南', link: '/guide/introduction', activeMatch: '/guide/' },
+      { text: '智能体', link: '/agent/overview', activeMatch: '/agent/' },
       { text: '架构', link: '/architecture/overview', activeMatch: '/architecture/' },
       { text: 'Starters', link: '/starters/overview', activeMatch: '/starters/' },
       { text: 'CLI', link: '/cli/overview', activeMatch: '/cli/' },
       { text: '前端', link: '/frontend/overview', activeMatch: '/frontend/' },
-      { text: 'AI', link: '/ai/overview', activeMatch: '/ai/' },
+      { text: 'AI Starter', link: '/ai/overview', activeMatch: '/ai/' },
       { text: '部署', link: '/deploy/docker', activeMatch: '/deploy/' },
+      { text: 'Gitee', link: 'https://gitee.com/matevip/matecloud' },
     ],
 
     sidebar: {
@@ -29,6 +123,7 @@ export default defineConfig({
           items: [
             { text: '简介', link: '/guide/introduction' },
             { text: '快速开始', link: '/guide/quick-start' },
+            { text: '产品预览', link: '/guide/showcase' },
             { text: '项目结构', link: '/guide/project-structure' },
             { text: '配置体系', link: '/guide/configuration' },
           ],
@@ -40,6 +135,18 @@ export default defineConfig({
             { text: '错误码', link: '/guide/error-codes' },
             { text: '新建业务模块', link: '/guide/new-module' },
             { text: '菜单配置', link: '/guide/menu-config' },
+          ],
+        },
+      ],
+      '/agent/': [
+        {
+          text: '智能体平台 (mate-agent)',
+          items: [
+            { text: '平台总览', link: '/agent/overview' },
+            { text: '对话与协作', link: '/agent/chat' },
+            { text: '模型管理与大模型接入', link: '/agent/models' },
+            { text: '专家、团队与扩展生态', link: '/agent/experts' },
+            { text: '审批、知识与安全治理', link: '/agent/governance' },
           ],
         },
       ],
@@ -97,7 +204,7 @@ export default defineConfig({
       ],
       '/ai/': [
         {
-          text: 'AI 集成',
+          text: 'AI Starter 集成',
           items: [
             { text: '总览', link: '/ai/overview' },
             { text: '@Tool 注解', link: '/ai/tool-annotation' },
@@ -119,7 +226,7 @@ export default defineConfig({
     },
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/matevip/matecloud' },
+      { icon: 'github', link: 'https://github.com/mateaix/matecloud' },
     ],
 
     footer: {
@@ -129,10 +236,27 @@ export default defineConfig({
 
     search: {
       provider: 'local',
+      options: {
+        translations: {
+          button: {
+            buttonText: '搜索文档',
+            buttonAriaLabel: '搜索文档',
+          },
+          modal: {
+            noResultsText: '未找到相关文档',
+            resetButtonTitle: '清除查询条件',
+            footer: {
+              selectText: '选择',
+              navigateText: '切换',
+              closeText: '关闭',
+            },
+          },
+        },
+      },
     },
 
     editLink: {
-      pattern: 'https://github.com/matevip/matecloud/edit/main/mate-ui/apps/docs/:path',
+      pattern: 'https://github.com/mateaix/matecloud/edit/dev/mate-ui/apps/docs/:path',
       text: '在 GitHub 上编辑此页',
     },
 
@@ -141,6 +265,7 @@ export default defineConfig({
     },
 
     outline: {
+      level: [2, 3],
       label: '页面导航',
     },
 

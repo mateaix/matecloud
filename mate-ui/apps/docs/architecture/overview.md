@@ -60,14 +60,15 @@
     <rect class="arch-box" x="211" y="226" width="170" height="54" rx="8"/>
     <rect x="211" y="226" width="4" height="54" rx="2" fill="#155aef"/>
     <text class="arch-t1" x="225" y="247">mate-system · :9030</text>
-    <text class="arch-t2" x="225" y="266">RBAC · 字典 · 配置 · AI</text>
+    <text class="arch-t2" x="225" y="266">RBAC · 字典 · 参数</text>
     <rect class="arch-box" x="398" y="226" width="170" height="54" rx="8"/>
     <rect x="398" y="226" width="4" height="54" rx="2" fill="#f7a400"/>
     <text class="arch-t1" x="412" y="247">mate-notice · :9050</text>
     <text class="arch-t2" x="412" y="266">短信 · 邮件 · 站内信</text>
-    <rect class="arch-box" x="585" y="226" width="170" height="54" rx="8" stroke-dasharray="4 3"/>
-    <text class="arch-t1" x="670" y="247" text-anchor="middle">业务服务（可扩展）</text>
-    <text class="arch-t2" x="670" y="266" text-anchor="middle">mate new module</text>
+    <rect class="arch-box" x="585" y="226" width="170" height="54" rx="8"/>
+    <rect x="585" y="226" width="4" height="54" rx="2" fill="#00cc8c"/>
+    <text class="arch-t1" x="599" y="247">mate-agent · :9070</text>
+    <text class="arch-t2" x="599" y="266">智能体 · 模型池 · RAG</text>
   </g>
   <!-- Dubbo RPC 总线 -->
   <path class="arch-flow" marker-start="url(#arch-ah)" marker-end="url(#arch-ah)" d="M44,294 L735,294"/>
@@ -163,5 +164,6 @@
 
 - **同步调用**：网关 → 服务走 HTTP，服务间走 Dubbo RPC
 - **异步通信**：RabbitMQ 消息队列 + 领域事件
+- **智能体编排**：`mate-agent`（`:9070`）通过多协议 HTTP 客户端直连外部/本地大模型，通过 SSE 推送任务与审批事件，详见 [智能体平台总览](/agent/overview)
 - **服务发现**：Nacos
 - **配置中心**：Nacos

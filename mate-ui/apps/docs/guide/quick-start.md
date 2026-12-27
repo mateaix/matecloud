@@ -13,7 +13,7 @@
 ## 1. 克隆仓库
 
 ```bash
-git clone https://github.com/matevip/matecloud.git
+git clone https://github.com/mateaix/matecloud.git
 cd matecloud
 ```
 
@@ -76,6 +76,7 @@ mate-gateway       127.0.0.1:9010         UP       up-since=...
 mate-auth          127.0.0.1:9020         UP       up-since=...
 mate-system        127.0.0.1:9030         UP       up-since=...
 mate-notice        127.0.0.1:9050         UP       up-since=...
+mate-agent         127.0.0.1:9070         UP       up-since=...
 ```
 
 ## 7. 启动前端
@@ -98,8 +99,13 @@ make down
 
 | 服务 | 端口 | 说明 |
 |------|------|------|
-| mate-gateway | 9010 | API 网关（WebFlux + Sa-Token） |
+| mate-gateway | 9010 | API 网关（WebFlux + Sa-Token + 灰度路由） |
 | mate-auth | 9020 | 认证服务（Sa-Token + 短信登录 + 验证码） |
-| mate-system | 9030 | 系统管理（DDD 示范 + RBAC + 字典 + AI） |
+| mate-system | 9030 | 系统管理（DDD 示范 + RBAC + 字典 + 参数） |
 | mate-notice | 9050 | 通知服务（短信/邮件适配器） |
-| mate-ui (dev) | 3000 | Vue 3 前端（Vite 开发服务器） |
+| mate-agent | 9070 | 智能体平台（多轮对话、18 厂商模型管理、团队协作、RAG、HITL 审批） |
+| mate-ui (dev) | 3000 | Vue 3 前端（Vite 开发服务器；容器静态预览为 `8888`） |
+
+## 9. 配置第一个真实大模型（可选）
+
+登录管理端后前往 **智能体 → 模型管理**（`/agent/models`），选择 DeepSeek、通义千问、OpenAI、Anthropic 或本地 Ollama（`http://host.docker.internal:11434/v1`），填入 API Key 并测试连通后设为默认，即可在 **对话与协作**（`/agent/chat`）中体验真实多轮大模型对话。详见 [模型管理与大模型接入](/agent/models)。

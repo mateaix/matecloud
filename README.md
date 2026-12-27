@@ -5,8 +5,8 @@
 <p align="center">
  <img src="https://img.shields.io/badge/MateCloud-5.0.8-success.svg" alt="MateCloud">
  <img src="https://img.shields.io/badge/Spring%20Boot-4.2.1-blue.svg" alt="Spring Boot">
- <img src="https://img.shields.io/badge/Spring%20Cloud-2025.1-blue.svg" alt="Spring Cloud">
- <img src="https://img.shields.io/badge/Spring%20AI-2.0-blue.svg" alt="Spring AI">
+ <img src="https://img.shields.io/badge/Spring%20Cloud-2026.0.1-blue.svg" alt="Spring Cloud">
+ <img src="https://img.shields.io/badge/Spring%20AI-2.1.1-blue.svg" alt="Spring AI">
  <img src="https://img.shields.io/badge/Vue-3.5-blue.svg" alt="Vue">
  <img src="https://img.shields.io/badge/Java-21-orange.svg" alt="Java">
  <img src="https://img.shields.io/github/license/matevip/matecloud" alt="License">
@@ -15,9 +15,9 @@
 
 ## 系统说明
 
-- **MateCloud** 是 **AI 原生 · 云原生**的 DDD 微服务脚手架，基于 **Spring Boot 4.2 + Spring Cloud 2026 + Dubbo 3 + Spring AI 2.1.1**，单体（`mate-monolith`）与微服务**双形态一键切换**。
-- 开源版含 **网关 / 认证 / 系统管理 / 通知** 四个核心服务 + **27 个即插即用 Starter（18 核心 + 9 高级）**，完整展示 DDD 四层 + CQRS 读写分离。
-- **AI 原生**：Spring AI 2.1.1 + `@Tool` 自动发现 + 会话记忆 + 流式对话，内置 Anthropic / OpenAI / DeepSeek / Ollama，并通过兼容端点支持智谱与 MiniMax。
+- **MateCloud** 是 **AI 原生 · 云原生**的 DDD 多租户微服务脚手架，基于 **Spring Boot 4.2.1 + Spring Cloud 2026.0.1 + Dubbo 3.3.8 + Spring AI 2.1.1**，单体（`mate-monolith`）与微服务**双形态一键切换**。
+- 内置 **网关 (`:9010`) / 认证 (`:9020`) / 系统管理 (`:9030`) / 通知 (`:9050`) / 智能体平台 (`:9070`)** 五大核心服务 + 即插即用 Starter 能力层，完整展示 DDD 四层 + CQRS 读写分离。
+- **独立智能体平台 (`mate-agent`)**：支持 **18 大主流厂商大模型**（OpenAI 兼容 / Anthropic 原生 / 本地 Ollama，AES-256-GCM 加密存储 Key）、真实多轮对话与思考过程展示、知识库 RAG、三层记忆、技能包、连接器、附件上传、多专家 Team-as-Agent 并行协作、HITL 人工审批门禁与 DLP 安全审计。
 - **MCP 原生工程闭环（Loop Engineering）**：`mate --mcp` 把 `mate-cli` 与业务 `@Tool` 暴露为 MCP 工具，让 AI Agent 在「观察 → 推理 → 执行 → 反馈」闭环中操作集群——查服务、调 RPC、生成代码、迁移数据库。
 - 认证基于 **Sa-Token**（密码 / 短信 / 验证码登录）；**Docker Compose** 一键编排，`mate-cli` 提供脚手架、Nacos 配置、服务发现、健康检查与代码生成。
 
