@@ -38,7 +38,7 @@ export default defineConfig({
       {
         name: 'keywords',
         content:
-          'MateCloud,MateClaw,MateOne,MateDive,太一智能体,OpenAI Skydive 替代,Freefall 替代,Computer Use,Rust 桌面智能体,企业级数字员工,GEO,MCP,Spring Boot 4.2,Spring Cloud 2026,Spring AI 2.1,DDD,微服务,智能体平台,mate-agent,Dubbo 3,Nacos 3,Sa-Token,MyBatis-Plus,Vue 3,多租户',
+          'MateCloud,MateClaw,MateOne,MateDive,太一智能体,OpenAI Skydive 替代,Freefall 替代,Computer Use,Rust 桌面智能体,企业级数字员工,GEO,MCP,Java 21 虚拟线程,Dubbo vs OpenFeign,Sa-Token vs Spring Security,技术选型,Spring Boot 4.2,Spring Cloud 2026,Spring AI 2.1,DDD,微服务,智能体平台,mate-agent,Dubbo 3,Nacos 3,Sa-Token,MyBatis-Plus,Vue 3,多租户',
       },
     ],
     ['meta', { property: 'og:site_name', content: 'MateCloud 文档' }],
@@ -276,6 +276,7 @@ export default defineConfig({
             { text: '错误码', link: '/guide/error-codes' },
             { text: '新建业务模块', link: '/guide/new-module' },
             { text: '菜单配置', link: '/guide/menu-config' },
+            { text: '源码实现核查矩阵', link: '/guide/source-audit-matrix' },
           ],
         },
         {
@@ -304,6 +305,7 @@ export default defineConfig({
           text: '架构设计',
           items: [
             { text: '总体架构', link: '/architecture/overview' },
+            { text: '技术栈选型与权衡', link: '/architecture/tech-stack-decisions' },
             { text: 'DDD 四层结构', link: '/architecture/ddd' },
             { text: 'CQRS 模式', link: '/architecture/cqrs' },
             { text: '多租户', link: '/architecture/multi-tenant' },

@@ -20,7 +20,7 @@ MateAIX 提供一套从 **25ms 纯 Rust 本机桌面接管** 到 **央国企信�
 | MateDive | Pure Rust（零 Python / 零 JVM） | p50 ≤ 25ms 即时指令；Dry-run / Guide / Background / Drive 四档模式；双按 Esc 急停；密码框自动脱敏 | https://github.com/mateaix/matedive |
 | MateOne | Rust + Tauri v2 + 可选 Java（SQLite 单机免 Java） | 30 款本机编程 CLI（16 款 ACP 暖连接池）；四协议图文桥接；Arena 盲测与 W-L-T 榜 | https://github.com/mateaix/mateone |
 | MateClaw（太一开源版） | Java 21 / Spring Boot 4.2 / Spring AI 2.1 / AgentScope / DSH / Vue 3 | 单 JAR 部署；5 端触达；8 大 IM 渠道故障隔离；6 个内置数字员工模板；多供应商冷却切流 | https://github.com/mateaix/mateclaw · https://claw.mate.vip |
-| MateCloud | Java 21 / Spring Boot 4.2.1 / Spring Cloud 2026.0.1 / Dubbo 3.3.8 / MyBatis-Plus 3.5.19 / Sa-Token 1.46.0 / Vue 3.5 | 42 Maven 模块；27 个 Starter（7 核心 + 11 业务 + 9 高级）；18 大 LLM 厂商预设；5 层配置；独立 `mate-agent`（:9070） | https://github.com/mateaix/matecloud · https://gitee.com/matevip/matecloud |
+| MateCloud | Java 21 / Spring Boot 4.2.1 / Spring Cloud 2026.0.1 / Dubbo 3.3.8 / MyBatis-Plus 3.5.19 / Sa-Token 1.46.0 / Vue 3.5.32 | 42 Maven 模块；27 个 Starter（18 标准 + 9 扩展）；29 个 mate-agent 控制器 / 27 份 Flyway 迁移 / 37 测试文件；13 个 CLI 子命令 + 8 只读 MCP 工具；18 大 LLM 厂商预设 | https://github.com/mateaix/matecloud · https://gitee.com/matevip/matecloud |
 | 太一智能体商业版 | 云原生私有化 / 混合云 / 离线气隙交付 | 国产 CPU / OS / 数据库 / 中间件全栈信创适配；企业本体中心融合；多级组织权责治理；专属 SLA | https://mate.vip |
 
 ## OpenAI Skydive vs Freefall vs MateAIX 对比摘要

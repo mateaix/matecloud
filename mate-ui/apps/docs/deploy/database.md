@@ -46,15 +46,22 @@ src/main/resources/db/migration/V{version}__{description}.sql
 - `__` — 双下划线
 - `description` — 小写下划线描述
 
-## mate-system 的初始化基线（3 个文件）
+## 核心服务的迁移基线
 
-`mate-system` 的迁移集已收口为一个干净的初始基线，新项目以此为起点：
+各服务拥有独立的迁移目录与版本线（互不冲突）：
+
+### `mate-system`（`flyway_history_system`，4 个文件）
 
 | 文件 | 作用 |
 | --- | --- |
-| `V1.0.0__init_schema.sql` | 建表：核心 RBAC/系统/租户 + 仓库内产品表（channel/material/model/sso），共 25 张 |
-| `V1.0.1__init_seed.sql` | 最小种子：`admin/admin123`、内置角色、内置租户与套餐、系统参数、数据字典、完整菜单树及授权 |
-| `V1.0.2__example_add_column.sql` | Flyway 迁移**示例与规范**范本（复制它来写新迁移）|
+| `V1.0.0__init_schema.sql` | 建表：核心 RBAC/系统/租户 + 产品表（channel/material/model/sso） |
+| `V1.0.1__init_seed.sql` | 最小种子：`admin/admin123`、内置角色、内置租户与套餐、参数、字典与菜单授权 |
+| `V1.0.2__example_add_column.sql` | Flyway 迁移**示例与规范**范本（复制它来写新迁移） |
+| `V1.0.3__remove_legacy_ai_menus.sql` | 软删除早期遗留的 `/ai/*` 旧菜单，收口至独立 `mate-agent` 菜单树 |
+
+### `mate-agent`（`flyway_history_agent`，27 个文件）
+
+从 `V1.0.0` 持续演进至 `V1.0.27`（含任务/专家/审批/知识库/三层记忆/技能包/连接器/远程设备/18 厂商加密模型供应商 `mate_agent_llm_provider` 与主题归一化 `V1.0.27__normalize_midnight_theme.sql`），完整支撑独立智能体平台。
 
 > 业务表的菜单如何出现在后台，见 [菜单配置](/guide/menu-config)。
 

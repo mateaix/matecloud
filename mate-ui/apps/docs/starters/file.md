@@ -1,15 +1,31 @@
+---
+title: mate-file-starter & mate-file-oss
+description: MateCloud 统一文件存储 SPI（FileTemplate / @FileProvider），支持 MinIO、通用 S3StorageClient 与扩展模块 mate-file-oss（阿里云 OSS）。
+---
+
 # mate-file-starter
 
-文件存储 Starter，封装 MinIO 对象存储。
+统一对象存储 Starter（17 个 Java 文件），通过 **`@FileProvider` + `FileStorage` SPI** 解耦具体云厂商；配套扩展模块 **`mate-file-oss`**（3 个 Java 文件）提供阿里云 OSS 实现。
+
+## 真实核心类
+
+| 类 / 注解 | 职责 |
+| --- | --- |
+| `FileStorage` / `AbstractFileStorage` | 对象存储统一 SPI 接口与模板基类 |
+| `@FileProvider` | 标注存储实现厂商标识，自动注册到 `FileStorageRegistry` |
+| `FileTemplate` / `FileStorageResolver` | 业务侧统一门面与多存储动态解析 |
+| `MinioFileStorage` | MinIO 8.5.14 默认实现 |
+| `S3StorageClient` | AWS S3 SDK 2.46.17 通用 S3 兼容客户端 |
+| `OssFileStorage`（`mate-file-oss`） | 阿里云 OSS 扩展实现（`OssAutoConfiguration`） |
 
 ## 提供的能力
 
-- **文件上传** — 单文件 / 多文件上传到 MinIO
-- **文件下载** — 流式下载
-- **预签名 URL** — 生成临时访问链接（可设过期时间）
-- **Bucket 管理** — 自动创建 Bucket
+- 单文件 / 分片上传（`UploadCommand` / `MultipartUpload`）
+- 流式下载与对象元信息查询（`FileObject`）
+- 预签名临时访问 URL 生成
+- 多存储提供商动态切换（MinIO / S3 兼容 / 阿里云 OSS）
 
-## 配置
+## 配置示例
 
 ```yaml
 mate:
@@ -19,28 +35,4 @@ mate:
       access-key: ${MINIO_ACCESS_KEY:minioadmin}
       secret-key: ${MINIO_SECRET_KEY:minioadmin}
       bucket: mate-files
-```
-
-## 使用
-
-```java
-@RestController
-@RequestMapping("/api/v1/files")
-@RequiredArgsConstructor
-public class FileController {
-
-    private final FileService fileService;
-
-    @PostMapping("/upload")
-    public Result<String> upload(@RequestParam MultipartFile file) {
-        String url = fileService.upload(file);
-        return Result.ok(url);
-    }
-
-    @GetMapping("/presign")
-    public Result<String> presign(@RequestParam String objectName) {
-        String url = fileService.getPresignedUrl(objectName, 1, TimeUnit.HOURS);
-        return Result.ok(url);
-    }
-}
 ```

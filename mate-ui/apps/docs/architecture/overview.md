@@ -78,3 +78,8 @@ image: /screenshots/matecloud-architecture.png
 4. **CQRS 读写分离**：写操作统一收口至 `CommandService`（`@Transactional`），读操作独立于 `QueryService` 接口与实现。
 5. **五层配置与独立迁移**：遵循 [五层配置体系](/guide/configuration)（Env `-D` > Nacos 服务级 > `mate-infra` > `mate-defaults` > 15 行 `application.yml`）；每个服务拥有独立的 `flyway_history_<module>` 表。
 6. **默认安全（Fail-Closed）**：Sa-Token 网关 + 服务端双重鉴权、多租户无上下文拦截、API Key `AES-256-GCM` 密文存储、DLP 脱敏审计、SSRF 防护与高风险变更 L2 强制审批回滚。
+
+## 延伸阅读
+
+- **[技术栈深度选型与架构权衡](/architecture/tech-stack-decisions)**：深入拆解 Boot 4.2 + Java 21、Nacos 3.3.1 BOM 覆盖、Dubbo 3 vs OpenFeign、Caffeine+Redisson vs JetCache、Sa-Token vs Spring Security 与 Smart-Doc 等 9 项关键 ADR。
+- **[全仓源码实现核查矩阵](/guide/source-audit-matrix)**：42 个 Maven 模块、27 个 Starter、29 个智能体控制器与 13 个 CLI 命令的源码级核查真值表。

@@ -157,43 +157,52 @@ pnpm dev                       # → http://localhost:3000
 ## 模块说明
 
 ```lua
-mate-ui  -- Vue 3 前端 (pnpm monorepo)
-  ├── apps/admin                    -- 管理后台 SPA [3000]
-  ├── apps/docs                     -- VitePress 文档站 [5174]
+mate-ui  -- Vue 3.5.32 前端 (pnpm monorepo)
+  ├── apps/admin                    -- 管理后台 SPA [dev 3000 / 容器 8888]
+  ├── apps/docs                     -- VitePress SEO/GEO 文档站 [dev 5175]
   └── packages/                     -- 共享包 (core, hooks, ui, utils)
 
-matecloud
+matecloud  -- 42 个 Maven 模块（含 root 与 -Pmonolith）
+├── mate-bom                        -- 统一依赖物料清单（BOM）
 ├── mate-common                     -- 纯类型库（零自动配置）
-│   ├── mate-base                   -- BaseEntity, Result, BizException, ErrorCode
+│   ├── mate-base                   -- BaseEntity, Result, BizException, ErrorCode, mate-defaults.yml
 │   └── mate-api                    -- RPC 接口、命令、响应、枚举
-├── mate-starters                   -- 13 个即插即用 Starter（7 核心 + 6 业务）
-│   ├── mate-ds-starter             -- MyBatis Plus + Druid + Flyway
+├── mate-starters                   -- 18 个即插即用 Starter（7 核心 + 11 业务）
+│   ├── mate-ds-starter             -- MyBatis-Plus 3.5.19 + Druid 1.2.28 + Flyway
 │   ├── mate-web-starter            -- 全局异常 + Jackson + DevTools
-│   ├── mate-cache-starter          -- Caffeine L1 + Redis L2 + @DistributedLock
-│   ├── mate-nacos-starter          -- Nacos 注册发现 + 配置中心
-│   ├── mate-rpc-starter            -- Dubbo RPC
-│   ├── mate-sa-token-starter       -- Sa-Token（Servlet + Reactor）
+│   ├── mate-cache-starter          -- Caffeine L1 + Redisson 4.9 L2 + @DistributedLock
+│   ├── mate-nacos-starter          -- Nacos 3.3.1 注册发现 + 配置中心
+│   ├── mate-rpc-starter            -- Dubbo 3.3.8 RPC
+│   ├── mate-sa-token-starter       -- Sa-Token 1.46.0（Servlet + Reactor 双栈）
 │   ├── mate-monitor-starter        -- Actuator + Prometheus + Tracing
-│   ├── mate-mq-starter             -- RabbitMQ + 延迟队列
+│   ├── mate-mq-starter             -- RabbitMQ + 延迟队列 + 领域事件
 │   ├── mate-job-starter            -- XXL-Job 执行器
-│   ├── mate-security-starter       -- @ApiSign @RateLimit @AuditLog @Idempotent
-│   ├── mate-file-starter           -- MinIO 上传/下载/预签名
-│   ├── mate-excel-starter          -- EasyExcel 导入导出
-│   └── mate-tenant-starter         -- 多租户（行级/Schema/独立数据源）
-├── mate-starters-contrib           -- 8 个高级 Starter（按需引入）
-│   ├── mate-seata-starter          -- 分布式事务
-│   ├── mate-sharding-starter       -- ShardingSphere 分库分表
+│   ├── mate-security-starter       -- @ApiSign @RateLimit @AuditLog @DataPermission @Idempotent @Desensitize
+│   ├── mate-file-starter           -- 统一文件 SPI（MinIO + S3）
+│   ├── mate-file-oss               -- 阿里云 OSS 扩展
+│   ├── mate-excel-starter          -- EasyExcel 4.0.3 导入导出
+│   ├── mate-tenant-starter         -- 多租户（行级/Schema/独立数据源）
+│   ├── mate-sms-starter            -- 短信 SPI（@SmsProvider）
+│   ├── mate-channel-starter        -- 渠道配置加密存储
+│   ├── mate-sso-starter            -- 企微/钉钉/飞书/LDAP 统一身份源
+│   └── mate-menu-starter           -- menu-manifest.yml 自动菜单注册
+├── mate-starters-contrib           -- 9 个高级扩展 Starter（按需引入）
+│   ├── mate-seata-starter          -- Seata 最小自动装配
+│   ├── mate-sharding-starter       -- ShardingSphere 分库分表算法
 │   ├── mate-sentinel-starter       -- Sentinel 限流降级
-│   ├── mate-gray-starter           -- 灰度发布
-│   ├── mate-flow-starter           -- 轻量工作流引擎
-│   ├── mate-rule-starter           -- Aviator 规则引擎
-│   ├── mate-ai-starter             -- Spring AI 2.1.1 + @Tool + MCP
-│   └── mate-test-starter           -- Testcontainers + @MateTest
-├── mate-gateway                    -- API 网关 [9010]
+│   ├── mate-gray-starter           -- Dubbo 灰度上下文与过滤器
+│   ├── mate-flow-starter           -- 轻量内存工作流引擎
+│   ├── mate-rule-starter           -- 轻量规则引擎
+│   ├── mate-ai-starter             -- Spring AI 2.1.1 + @Tool + MCP + 网关签名校验
+│   ├── mate-model-starter          -- 模型配置存储与工厂
+│   └── mate-test-starter           -- Testcontainers + @MateTest / @MateIntegrationTest
+├── mate-gateway                    -- API 网关 [9010]（5 条路由含 ws://）
 ├── mate-auth                       -- 认证服务 [9020]
-├── mate-cli                        -- CLI 工具 + MCP Server
+├── mate-agent                      -- 独立智能体平台 [9070]（29 控制器 / 27 Flyway 迁移）
+├── mate-monolith                   -- 单体聚合形态（-Pmonolith 激活）
+├── mate-cli                        -- CLI 工具 + 只读 stdio MCP Server（13 子命令 + --mcp）
 └── mate-biz
-    ├── mate-system                 -- 系统管理（DDD 示范 + RBAC + 字典 + AI）[9030]
+    ├── mate-system                 -- 系统管理（DDD 示范 + RBAC + 字典 + 4 迁移）[9030]
     └── mate-notice                 -- 通知服务（短信/邮件适配器）[9050]
 ```
 
@@ -260,7 +269,7 @@ mate --mcp                                # 启动 MCP Server
 | **MateDive** | 纯 Rust 本地优先桌面自主智能体（≤ 25ms、MCP） | Pure Rust · 零 Python / JVM（Apache 2.0） | [GitHub](https://github.com/mateaix/matedive) |
 | **太一智能体商业版** | 企业级可管控数字员工平台（本体中心、信创离线交付） | 商业授权 · 专属 SLA 支持 | [mate.vip](https://mate.vip) |
 
-详见 [Mate 开源生态与太一商业版](mate-ui/apps/docs/guide/ecosystem.md) · [Skydive / Freefall 开源全栈替代对比](mate-ui/apps/docs/guide/skydive-freefall-alternative.md) · [企业级私有化智能体架构白皮书](mate-ui/apps/docs/guide/enterprise-agent-architecture.md)。
+详见 [Mate 开源生态与太一商业版](mate-ui/apps/docs/guide/ecosystem.md) · [Skydive / Freefall 开源全栈替代对比](mate-ui/apps/docs/guide/skydive-freefall-alternative.md) · [企业级私有化智能体架构白皮书](mate-ui/apps/docs/guide/enterprise-agent-architecture.md) · [全仓源码实现核查矩阵](mate-ui/apps/docs/guide/source-audit-matrix.md) · [技术栈深度选型与权衡](mate-ui/apps/docs/architecture/tech-stack-decisions.md)。
 
 ## 开源共建
 

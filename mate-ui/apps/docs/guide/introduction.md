@@ -38,4 +38,6 @@ MateCloud 严格遵循 **DDD（领域驱动设计）** 与 **CQRS**，采用当�
 
 ## 开源协议
 
+想先验证文档里的每一项能力是否真正落地，或了解核心技术栈取舍？建议继续阅读 **[全仓源码实现核查矩阵](/guide/source-audit-matrix)** 与 **[技术栈深度选型与权衡](/architecture/tech-stack-decisions)**。
+
 MateCloud 基于 [Apache License 2.0](https://github.com/matevip/matecloud/blob/main/LICENSE) 开源。

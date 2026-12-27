@@ -1,68 +1,69 @@
+---
+title: 项目结构
+description: MateCloud 42 个 Maven 模块（含 root 与 -Pmonolith）完整目录树，包含 18 个标准 Starter、9 个高级扩展 Starter、独立 mate-agent 智能体服务、mate-cli 与 Vue 3 / VitePress 前端。
+---
+
 # 项目结构
 
-```
+> 当前仓库（`v5.0.8`）共包含 **42 个 Maven 模块**（根 POM + 40 个常驻子模块 + `-Pmonolith` Profile 下的 `mate-monolith`）。逐模块实现深度见 **[全仓源码实现核查矩阵](/guide/source-audit-matrix)**。
+
+```text
 matecloud/
+├── mate-bom/                     # 统一依赖物料清单（BOM）
 ├── mate-common/                  # 纯类型库（零自动配置）
-│   ├── mate-base/                # BaseEntity, Result, BizException, ErrorCode, Snowflake
+│   ├── mate-base/                # BaseEntity, Result, BizException, ErrorCode, SnowflakeUtil, mate-defaults.yml
 │   └── mate-api/                 # RPC 接口、命令、响应、枚举
 │
-├── mate-starters/                # 13 个即插即用 Starter（7 核心 + 6 业务）
-│   ├── mate-ds-starter/          # MyBatis Plus + Druid + Flyway
+├── mate-starters/                # 18 个即插即用 Starter（7 核心基座 + 11 业务能力）
+│   ├── mate-ds-starter/          # MyBatis-Plus 3.5.19 + Druid 1.2.28 + Flyway
 │   ├── mate-web-starter/         # 全局异常处理 + Jackson + DevTools
-│   ├── mate-cache-starter/       # Caffeine L1 + Redis L2 + @DistributedLock + 雪花 ID
-│   ├── mate-nacos-starter/       # Nacos 注册发现 + 配置中心
-│   ├── mate-rpc-starter/         # Dubbo + DubboExceptionFilter
-│   ├── mate-sa-token-starter/    # Sa-Token（Servlet + Reactor）
-│   ├── mate-monitor-starter/     # Actuator + Prometheus + Tracing
-│   ├── mate-mq-starter/          # RabbitMQ + 延迟队列 + @DelayQueueListener
+│   ├── mate-cache-starter/       # Caffeine L1 + Redisson 4.9 L2 + @DistributedLock + 雪花 ID + MateRedisKey
+│   ├── mate-nacos-starter/       # Nacos 3.3.1 注册发现 + 配置中心
+│   ├── mate-rpc-starter/         # Dubbo 3.3.8 + Trace 透传
+│   ├── mate-sa-token-starter/    # Sa-Token 1.46.0（Servlet + Reactor 双栈）
+│   ├── mate-monitor-starter/     # Actuator + Prometheus + Micrometer Tracing
+│   ├── mate-mq-starter/          # RabbitMQ + 延迟队列 + 领域事件桥接
 │   ├── mate-job-starter/         # XXL-Job 执行器
-│   ├── mate-security-starter/    # @ApiSign @RateLimit @AuditLog @DataPermission @Idempotent
-│   ├── mate-file-starter/        # MinIO 上传/下载/预签名 URL
-│   ├── mate-excel-starter/       # @ExcelExport / @ExcelImport (EasyExcel)
-│   └── mate-tenant-starter/      # 多租户（行级/Schema/独立数据源）
+│   ├── mate-security-starter/    # @ApiSign @RateLimit @AuditLog @DataPermission @Idempotent @RepeatSubmit @Desensitize
+│   ├── mate-file-starter/        # 统一文件 SPI（MinIO + S3StorageClient）
+│   ├── mate-file-oss/            # 阿里云 OSS 扩展实现
+│   ├── mate-excel-starter/       # @ExcelExport / @ExcelImport（EasyExcel 4.0.3）
+│   ├── mate-tenant-starter/      # 多租户（行级 / Schema / 独立数据源）
+│   ├── mate-sms-starter/         # 短信 SPI（@SmsProvider）
+│   ├── mate-channel-starter/     # 渠道配置加密存储
+│   ├── mate-sso-starter/         # 企微 / 钉钉 / 飞书 / LDAP 统一身份源（41 Java 文件）
+│   └── mate-menu-starter/        # menu-manifest.yml 自动菜单注册
 │
-├── mate-starters-contrib/        # 8 个高级 Starter（按需引入）
-│   ├── mate-seata-starter/       # 分布式事务
-│   ├── mate-sharding-starter/    # ShardingSphere 2库×4表 哈希分片
-│   ├── mate-sentinel-starter/    # Sentinel + Nacos 动态规则
-│   ├── mate-gray-starter/        # 灰度发布（Dubbo + Gateway）
+├── mate-starters-contrib/        # 9 个高级扩展 Starter（按需引入）
+│   ├── mate-ai-starter/          # Spring AI 2.1.1 + @Tool + MCP + 网关签名校验
+│   ├── mate-model-starter/       # 模型配置存储与工厂
+│   ├── mate-gray-starter/        # 灰度发布（Dubbo Filter + Context）
+│   ├── mate-sentinel-starter/    # Sentinel Web/Dubbo 限流降级
+│   ├── mate-sharding-starter/    # ShardingSphere 分库分表算法
 │   ├── mate-flow-starter/        # 轻量工作流引擎
-│   ├── mate-rule-starter/        # Aviator 规则引擎
-│   ├── mate-ai-starter/          # Spring AI 2.1.1 + @Tool + MCP
-│   └── mate-test-starter/        # Testcontainers + @MateTest
+│   ├── mate-rule-starter/        # 轻量规则引擎
+│   ├── mate-seata-starter/       # Seata 最小自动装配
+│   └── mate-test-starter/        # Testcontainers + @MateTest / @MateIntegrationTest
 │
-├── mate-gateway/                 # API 网关（WebFlux, 9010）
-├── mate-auth/                    # 认证服务（9020）
-├── mate-cli/                     # CLI 工具（Picocli + MCP）
+├── mate-gateway/                 # API 网关（WebFlux, :9010, 5 条核心路由含 ws://）
+├── mate-auth/                    # 认证服务（:9020）
+├── mate-agent/                   # 独立智能体平台（:9070, 29 控制器 / 27 Flyway 迁移 / 37 测试文件）
 ├── mate-biz/
-│   ├── mate-system/              # 系统管理（9030, DDD 示范模块）
-│   └── mate-notice/              # 通知服务（9050）
-└── mate-ui/                      # Vue 3 前端
-    ├── apps/admin/               # 管理后台 SPA
+│   ├── mate-system/              # 系统管理（:9030, DDD 示范 + 4 份 Flyway 迁移）
+│   └── mate-notice/              # 通知服务（:9050）
+├── mate-monolith/                # 单体聚合入口（-Pmonolith 激活）
+├── mate-cli/                     # CLI 工具 + 只读 MCP Server（Picocli, 13 子命令 + --mcp）
+└── mate-ui/                      # pnpm monorepo 前端（Vue 3.5.32 + Vite 8.0.8 + Element Plus 2.13.7 + TS 6）
+    ├── apps/admin/               # 管理后台 SPA（dev :3000 / 容器 :8888）
+    ├── apps/docs/                # VitePress 文档站（dev :5175）
     └── packages/                 # 共享包（core, hooks, ui, utils）
 ```
 
-## 模块职责
+## 核心目录职责
 
-### mate-common
-
-纯类型定义，**不包含任何自动配置**。
-
-- **mate-base**：基础类型——`BaseEntity`、`Result`、`BizException`、`ErrorCode` 枚举、`SnowflakeUtil`
-- **mate-api**：跨服务共享的 DTO、Dubbo RPC 接口定义、命令对象、枚举
-
-### mate-starters
-
-每个 Starter 封装一个横切关注点，引入 Maven 依赖即自动生效。详见 [Starter 指南](/starters/overview)。
-
-### mate-biz
-
-业务模块目录。每个模块独立部署，严格遵循 [DDD 四层架构](/architecture/ddd)。
-
-### mate-ui
-
-Vue 3 前端，详见 [前端开发](/frontend/overview)。
-
-### mate-cli
-
-命令行工具，详见 [CLI 工具](/cli/overview)。
+- **`mate-common`**：只存放纯类型（DTO、Dubbo RPC 接口、枚举、异常、基础默认配置 `mate-defaults.yml`），**不包含自动配置**。
+- **`mate-starters` / `mate-starters-contrib`**：横切能力封装，引入即生效。详见 [Starter 总览](/starters/overview)。
+- **`mate-agent`**：独立智能体微服务（已彻底替代早期耦合的 `mate-ai`），`domain/` 保持零 Spring/MyBatis/Jakarta 依赖（由静态 grep 门禁验证），详见 [智能体平台总览](/agent/overview)。
+- **`mate-biz`**：业务微服务目录，遵循 [DDD 四层架构](/architecture/ddd)。
+- **`mate-cli`**：Picocli 命令行工具与只读 stdio MCP Server，详见 [CLI 工具](/cli/overview)。
+- **`mate-ui`**：Vue 3 管理端与 VitePress SEO/GEO 文档站，详见 [前端开发](/frontend/overview)。
