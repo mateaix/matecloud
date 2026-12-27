@@ -313,3 +313,129 @@ text.arch-flow {
 .VPHome .vp-doc {
   padding-bottom: 48px;
 }
+
+/* ===================== 高密度架构蓝图 ===================== */
+.arch-diagram-card {
+  margin: 18px 0 24px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--vp-c-border);
+  background: var(--vp-c-bg-elv);
+  box-shadow: var(--vp-shadow-2);
+  overflow-x: auto;
+}
+.arch-diagram-card svg {
+  display: block;
+  width: 100%;
+  min-width: 820px;
+  height: auto;
+}
+.arch-canvas {
+  fill: var(--vp-c-bg-elv);
+  stroke: var(--vp-c-border);
+  stroke-width: 1;
+}
+.arch-band {
+  fill: var(--vp-c-bg-alt);
+  stroke: var(--vp-c-divider);
+  stroke-width: 1;
+}
+.arch-box {
+  fill: var(--vp-c-bg-elv);
+  stroke: var(--vp-c-border);
+  stroke-width: 1;
+}
+.arch-box-accent {
+  fill: rgba(0, 204, 140, 0.05);
+  stroke: rgba(0, 204, 140, 0.45);
+  stroke-width: 1.2;
+}
+.dark .arch-box-accent {
+  fill: rgba(0, 204, 140, 0.08);
+  stroke: rgba(0, 204, 140, 0.5);
+}
+.arch-sub {
+  fill: var(--vp-c-bg-soft);
+  stroke: var(--vp-c-divider);
+  stroke-width: 0.8;
+}
+.arch-chip {
+  fill: var(--vp-c-bg-soft);
+  stroke: var(--vp-c-divider);
+  stroke-width: 0.7;
+}
+.arch-pill {
+  fill: var(--vp-c-brand-soft);
+  stroke: rgba(21, 90, 239, 0.25);
+  stroke-width: 0.8;
+}
+.arch-pill-green {
+  fill: rgba(0, 204, 140, 0.12);
+  stroke: rgba(0, 204, 140, 0.35);
+  stroke-width: 0.8;
+}
+.arch-pill-orange {
+  fill: rgba(247, 144, 9, 0.12);
+  stroke: rgba(247, 144, 9, 0.35);
+  stroke-width: 0.8;
+}
+.arch-pillar {
+  fill: var(--vp-c-bg-alt);
+  stroke: var(--vp-c-border);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.arch-cap {
+  fill: var(--vp-c-brand-1);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.arch-t1 {
+  fill: var(--vp-c-text-1);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.arch-t2 {
+  fill: var(--vp-c-text-2);
+  font-size: 9.5px;
+}
+.arch-t3 {
+  fill: var(--vp-c-text-3);
+  font-size: 8.6px;
+}
+.arch-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 8.6px;
+  fill: var(--vp-c-brand-1);
+  font-weight: 600;
+}
+.arch-mono-muted {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 8.4px;
+  fill: var(--vp-c-text-2);
+}
+.arch-flow {
+  stroke: var(--vp-c-brand-1);
+  stroke-width: 1.3;
+  fill: none;
+}
+.arch-flow-dashed {
+  stroke: var(--vp-c-text-3);
+  stroke-width: 1.1;
+  stroke-dasharray: 3 3;
+  fill: none;
+}
+.arch-lbl {
+  fill: var(--vp-c-text-3);
+  font-size: 9px;
+}
+.arch-brand {
+  fill: var(--vp-c-brand-1);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+text.arch-flow {
+  fill: var(--vp-c-brand-1);
+  stroke: none;
+}

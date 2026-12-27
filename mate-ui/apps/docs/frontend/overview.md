@@ -19,7 +19,7 @@ MateCloud 前端（`mate-ui`）是一个基于 **pnpm workspace** 的 monorepo�
 mate-ui/
 ├── apps/
 │   ├── admin/            # 管理后台 SPA（主应用）
-│   ├── desktop/          # 桌面端（Electron）
+│   ├── desktop/          # 桌面端规划（Rust · Tauri 2，替代 Electron）
 │   └── mobile/           # 移动端
 ├── packages/
 │   ├── core/             # API 客户端、类型定义、Store

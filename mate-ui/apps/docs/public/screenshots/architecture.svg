@@ -1,0 +1,450 @@
+<svg viewBox="0 0 1200 980" xmlns="http://www.w3.org/2000/svg" width="1200" height="980" role="img" aria-label="MateCloud 企业级 AI 原生微服务架构全景">
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L6,3 L0,6 Z" fill="#155aef"/>
+    </marker>
+    <marker id="ah-start" markerWidth="8" markerHeight="8" refX="2" refY="3" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M6,0 L0,3 L6,6 Z" fill="#155aef"/>
+    </marker>
+    <linearGradient id="hdr-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00cc8c"/>
+      <stop offset="48%" stop-color="#36b0e2"/>
+      <stop offset="100%" stop-color="#155aef"/>
+    </linearGradient>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif; }
+      .canvas { fill: #ffffff; stroke: #e2e8f0; stroke-width: 1; }
+      .band { fill: #f4f6fa; stroke: #e6ebf2; stroke-width: 1; }
+      .box { fill: #ffffff; stroke: #dde3ec; stroke-width: 1; }
+      .box-accent { fill: #f1fbf7; stroke: #7ad7b8; stroke-width: 1.2; }
+      .sub { fill: #f8fafc; stroke: #e6ebf2; stroke-width: 0.8; }
+      .chip { fill: #f1f5f9; stroke: #e2e8f0; stroke-width: 0.7; }
+      .pill { fill: #eff4ff; stroke: #bfd3ff; stroke-width: 0.8; }
+      .pill-green { fill: #ecfdf5; stroke: #86efac; stroke-width: 0.8; }
+      .pill-orange { fill: #fff7ed; stroke: #fdba74; stroke-width: 0.8; }
+      .pill-purple { fill: #f5f3ff; stroke: #c4b5fd; stroke-width: 0.8; }
+      .pillar { fill: #f8fafc; stroke: #d7dee8; stroke-width: 1; stroke-dasharray: 4 3; }
+      .cap { fill: #155aef; font-size: 9.5px; font-weight: 700; letter-spacing: 0.7px; }
+      .cap-sub { fill: #64748b; font-size: 8.8px; font-weight: 500; }
+      .t-title { fill: #0f172a; font-size: 16.5px; font-weight: 800; letter-spacing: -0.2px; }
+      .t1 { fill: #0f172a; font-size: 11.2px; font-weight: 700; }
+      .t2 { fill: #475569; font-size: 9.2px; }
+      .t3 { fill: #64748b; font-size: 8.4px; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 8.4px; fill: #155aef; font-weight: 600; }
+      .mono-m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 8.1px; fill: #475569; }
+      .flow { stroke: #155aef; stroke-width: 1.3; fill: none; }
+      .flow-g { stroke: #059669; stroke-width: 1.2; fill: none; }
+      .lbl { fill: #64748b; font-size: 8.8px; font-weight: 500; }
+    </style>
+  </defs>
+
+  <!-- Outer Canvas -->
+  <rect class="canvas" x="0.5" y="0.5" width="1199" height="979" rx="14"/>
+  <rect x="0.5" y="0.5" width="1199" height="4" rx="2" fill="url(#hdr-grad)"/>
+
+  <!-- Header Strip -->
+  <g transform="translate(24, 16)">
+    <text class="t-title" x="0" y="21">MateCloud 企业级 AI 原生微服务架构全景</text>
+    <text class="t2" x="0" y="36">最小公共 · Starter 即插即用 · DDD 四层（Domain 零框架）· CQRS 读写分离 · 集群 / 单体双形态交付</text>
+    <!-- Tech Badges -->
+    <g transform="translate(612, 9)">
+      <rect class="pill" x="0" y="0" width="58" height="22" rx="11"/><text class="mono" x="29" y="14" text-anchor="middle">Java 21</text>
+      <rect class="pill" x="64" y="0" width="98" height="22" rx="11"/><text class="mono" x="113" y="14" text-anchor="middle">Spring Boot 4.2</text>
+      <rect class="pill" x="168" y="0" width="108" height="22" rx="11"/><text class="mono" x="222" y="14" text-anchor="middle">Spring Cloud 2026</text>
+      <rect class="pill-green" x="282" y="0" width="76" height="22" rx="11"/><text class="mono" style="fill:#047857" x="320" y="14" text-anchor="middle">Dubbo 3.3</text>
+      <rect class="pill-purple" x="364" y="0" width="88" height="22" rx="11"/><text class="mono" style="fill:#6d28d9" x="408" y="14" text-anchor="middle">Spring AI 2.1</text>
+      <rect class="pill-orange" x="458" y="0" width="82" height="22" rx="11"/><text class="mono" style="fill:#c2410c" x="499" y="14" text-anchor="middle">Rust / Tauri 2</text>
+    </g>
+  </g>
+
+  <!-- ==================== LAYER 1: CLIENT & CHANNELS ==================== -->
+  <rect class="band" x="20" y="66" width="950" height="92" rx="10"/>
+  <text class="cap" x="32" y="81">L1 · 接入与终端层  CLIENT &amp; CHANNELS</text>
+  <text class="cap-sub" x="956" y="81" text-anchor="end">多端统一协议 · HTTPS / SSE / WS / MCP</text>
+
+  <g transform="translate(30, 88)">
+    <!-- Web Admin -->
+    <rect class="box" x="0" y="0" width="178" height="60" rx="7"/>
+    <rect x="0" y="0" width="178" height="3" rx="1.5" fill="#155aef"/>
+    <text class="t1" x="10" y="20">Web 管理端 · mate-ui</text>
+    <text class="t2" x="10" y="36">Vue 3.5 · Vite 8 · Element Plus</text>
+    <text class="mono-m" x="10" y="50">pnpm monorepo · :3000 / :8888</text>
+
+    <!-- Desktop Rust/Tauri 2 -->
+    <rect class="box-accent" x="188" y="0" width="178" height="60" rx="7"/>
+    <rect x="188" y="0" width="178" height="3" rx="1.5" fill="#f97316"/>
+    <text class="t1" x="198" y="20">桌面端（Rust 演进）</text>
+    <text class="t2" x="198" y="36">Rust · Tauri 2 · 系统原生托盘</text>
+    <text class="mono" style="fill:#c2410c" x="198" y="50">轻量化 · 本地沙箱（替代 Electron）</text>
+
+    <!-- Mobile & IM -->
+    <rect class="box" x="376" y="0" width="178" height="60" rx="7"/>
+    <rect x="376" y="0" width="178" height="3" rx="1.5" fill="#36b0e2"/>
+    <text class="t1" x="386" y="20">移动端与协同入口</text>
+    <text class="t2" x="386" y="36">H5 · 小程序 · 企微 / 钉钉 / 飞书</text>
+    <text class="mono-m" x="386" y="50">ActionCard 审批与签名回调</text>
+
+    <!-- CLI & MCP -->
+    <rect class="box" x="564" y="0" width="178" height="60" rx="7"/>
+    <rect x="564" y="0" width="178" height="3" rx="1.5" fill="#7c3aed"/>
+    <text class="t1" x="574" y="20">工程 CLI &amp; MCP Server</text>
+    <text class="t2" x="574" y="36">mate-cli · Picocli · 代码生成</text>
+    <text class="mono" style="fill:#6d28d9" x="574" y="50">mate --mcp · DB 迁移 / 巡检</text>
+
+    <!-- OpenAPI / Protocols -->
+    <rect class="box" x="752" y="0" width="178" height="60" rx="7"/>
+    <rect x="752" y="0" width="178" height="3" rx="1.5" fill="#00cc8c"/>
+    <text class="t1" x="762" y="20">开放接入与协议网关</text>
+    <text class="t2" x="762" y="36">OpenAPI · Webhook · 7 通道 IM</text>
+    <text class="mono-m" x="762" y="50">ACP JSON-RPC 2.0 · 边缘隧道</text>
+  </g>
+
+  <!-- Arrow L1 -> L2 -->
+  <path class="flow" marker-end="url(#ah)" d="M495,158 L495,176"/>
+  <text class="lbl" x="505" y="170">HTTPS REST /api/v1/** · SSE Stream · WebSocket /ws/agent/bridge</text>
+
+  <!-- ==================== LAYER 2: EDGE GATEWAY ==================== -->
+  <rect class="band" x="20" y="178" width="950" height="110" rx="10"/>
+  <text class="cap" x="32" y="193">L2 · 边缘接入与统一网关层  EDGE GATEWAY</text>
+  <text class="cap-sub" x="956" y="193" text-anchor="end">Spring Cloud Gateway · WebFlux / Reactor Netty</text>
+
+  <rect class="box" x="30" y="200" width="930" height="78" rx="8"/>
+  <rect x="30" y="200" width="4" height="78" rx="2" fill="#155aef"/>
+  <text class="t1" x="44" y="219">mate-gateway</text>
+  <text class="mono" x="128" y="219">:9010</text>
+  <text class="t3" x="168" y="219">统一南北向流量入口</text>
+
+  <!-- 5 Real Route Pills -->
+  <g transform="translate(278, 206)">
+    <rect class="chip" x="0" y="0" width="110" height="19" rx="9.5"/><text class="mono-m" x="55" y="12.5" text-anchor="middle">/api/v1/auth/**</text>
+    <rect class="chip" x="115" y="0" width="188" height="19" rx="9.5"/><text class="mono-m" x="209" y="12.5" text-anchor="middle">/api/v1/{users,dept,admin,sso}/**</text>
+    <rect class="chip" x="308" y="0" width="122" height="19" rx="9.5"/><text class="mono-m" x="369" y="12.5" text-anchor="middle">/api/v1/notices/**</text>
+    <rect class="pill-green" x="435" y="0" width="114" height="19" rx="9.5"/><text class="mono" style="fill:#047857" x="492" y="12.5" text-anchor="middle">/api/v1/agent/**</text>
+    <rect class="pill-purple" x="554" y="0" width="118" height="19" rx="9.5"/><text class="mono" style="fill:#6d28d9" x="613" y="12.5" text-anchor="middle">ws:// /ws/agent/bridge</text>
+  </g>
+
+  <!-- 6 Filter Chain Boxes -->
+  <g transform="translate(42, 236)">
+    <rect class="sub" x="0" y="0" width="146" height="32" rx="6"/>
+    <text class="t1" style="font-size:9.8px" x="73" y="14" text-anchor="middle">Sa-Token 统一鉴权</text>
+    <text class="t3" x="73" y="25" text-anchor="middle">Redis 会话 · ROLE_ADMIN 兜底</text>
+
+    <rect class="sub" x="152" y="0" width="146" height="32" rx="6"/>
+    <text class="t1" style="font-size:9.8px" x="225" y="14" text-anchor="middle">金丝雀灰度路由</text>
+    <text class="t3" x="225" y="25" text-anchor="middle">权重 / Header / 版本匹配</text>
+
+    <rect class="sub" x="304" y="0" width="146" height="32" rx="6"/>
+    <text class="t1" style="font-size:9.8px" x="377" y="14" text-anchor="middle">限流熔断与超时</text>
+    <text class="t3" x="377" y="25" text-anchor="middle">Sentinel · 动态阈值覆写</text>
+
+    <rect class="sub" x="456" y="0" width="146" height="32" rx="6"/>
+    <text class="t1" style="font-size:9.8px" x="529" y="14" text-anchor="middle">Trace &amp; 租户透传</text>
+    <text class="t3" x="529" y="25" text-anchor="middle">X-Tenant-Id · TraceContext</text>
+
+    <rect class="sub" x="608" y="0" width="146" height="32" rx="6"/>
+    <text class="t1" style="font-size:9.8px" x="681" y="14" text-anchor="middle">CORS 与安全响应头</text>
+    <text class="t3" x="681" y="25" text-anchor="middle">Webhook 白名单直通</text>
+
+    <rect class="sub" x="760" y="0" width="146" height="32" rx="6"/>
+    <text class="t1" style="font-size:9.8px" x="833" y="14" text-anchor="middle">SSE / WS 流式代理</text>
+    <text class="t3" x="833" y="25" text-anchor="middle">长连接保活 · 边缘隧道</text>
+  </g>
+
+  <!-- Arrow L2 -> L3 -->
+  <path class="flow" marker-end="url(#ah)" d="M495,288 L495,306"/>
+  <text class="lbl" x="505" y="300">lb:// 服务发现负载均衡（Nacos 3.3.1）· 统一 Result / ErrorCode 契约</text>
+
+  <!-- ==================== LAYER 3: MICROSERVICES & AGENT ==================== -->
+  <rect class="band" x="20" y="308" width="950" height="284" rx="10"/>
+  <text class="cap" x="32" y="323">L3 · 核心业务微服务与智能体中枢  MICROSERVICES &amp; AGENT RUNTIME</text>
+  <text class="cap-sub" x="956" y="323" text-anchor="end">独立数据库 Flyway 历史表 · 虚拟线程就绪</text>
+
+  <!-- Service 1: mate-auth -->
+  <rect class="box" x="30" y="330" width="186" height="138" rx="8"/>
+  <rect x="30" y="330" width="4" height="138" rx="2" fill="#36b0e2"/>
+  <text class="t1" x="42" y="349">mate-auth</text><text class="mono" x="176" y="349">:9020</text>
+  <text class="t3" x="42" y="362">统一认证与身份中心</text>
+  <g transform="translate(42, 370)">
+    <rect class="chip" x="0" y="0" width="164" height="20" rx="4"/><text class="t2" x="8" y="13">密码 / 短信 / 滑块安全验证</text>
+    <rect class="chip" x="0" y="24" width="164" height="20" rx="4"/><text class="t2" x="8" y="37">企微 / 钉钉 / 飞书 / LDAP SSO</text>
+    <rect class="chip" x="0" y="48" width="164" height="20" rx="4"/><text class="t2" x="8" y="61">Sa-Token 1.46 签发与刷新</text>
+    <rect class="chip" x="0" y="72" width="164" height="20" rx="4"/><text class="t2" x="8" y="85">Redis 角色权限集构建</text>
+  </g>
+
+  <!-- Service 2: mate-system -->
+  <rect class="box" x="226" y="330" width="200" height="138" rx="8"/>
+  <rect x="226" y="330" width="4" height="138" rx="2" fill="#155aef"/>
+  <text class="t1" x="238" y="349">mate-system</text><text class="mono" x="386" y="349">:9030</text>
+  <text class="t3" x="238" y="362">系统管理与 DDD 示范服务</text>
+  <g transform="translate(238, 370)">
+    <rect class="chip" x="0" y="0" width="178" height="20" rx="4"/><text class="t2" x="8" y="13">RBAC：菜单 / 角色 / 部门 / 管理员</text>
+    <rect class="chip" x="0" y="24" width="178" height="20" rx="4"/><text class="t2" x="8" y="37">menu-manifest.yml 自动注册</text>
+    <rect class="chip" x="0" y="48" width="178" height="20" rx="4"/><text class="t2" x="8" y="61">多租户套餐 · 字典 · 动态参数</text>
+    <rect class="chip" x="0" y="72" width="178" height="20" rx="4"/><text class="t2" x="8" y="85">灰度规则 · 登录/操作审计 · OSS</text>
+  </g>
+
+  <!-- Service 3: mate-notice -->
+  <rect class="box" x="436" y="330" width="186" height="138" rx="8"/>
+  <rect x="436" y="330" width="4" height="138" rx="2" fill="#f7a400"/>
+  <text class="t1" x="448" y="349">mate-notice</text><text class="mono" x="582" y="349">:9050</text>
+  <text class="t3" x="448" y="362">消息触达与通知调度</text>
+  <g transform="translate(448, 370)">
+    <rect class="chip" x="0" y="0" width="164" height="20" rx="4"/><text class="t2" x="8" y="13">短信网关（阿里云 / 腾讯云）</text>
+    <rect class="chip" x="0" y="24" width="164" height="20" rx="4"/><text class="t2" x="8" y="37">邮件 / 站内信 / 消息模板</text>
+    <rect class="chip" x="0" y="48" width="164" height="20" rx="4"/><text class="t2" x="8" y="61">IM 审批卡片与告警推送</text>
+    <rect class="chip" x="0" y="72" width="164" height="20" rx="4"/><text class="t2" x="8" y="85">MQ 异步削峰 · 失败重试</text>
+  </g>
+
+  <!-- Service 4: mate-agent (Featured) -->
+  <rect class="box-accent" x="632" y="330" width="328" height="138" rx="8"/>
+  <rect x="632" y="330" width="4" height="138" rx="2" fill="#00cc8c"/>
+  <text class="t1" x="644" y="349">mate-agent</text><text class="mono" style="fill:#047857" x="720" y="349">:9070</text>
+  <rect class="pill-green" x="762" y="336" width="186" height="17" rx="8.5"/><text class="mono" style="fill:#047857;font-size:7.6px" x="855" y="347.5" text-anchor="middle">AI 智能体平台 · 27 Flyway 迁移</text>
+  <text class="t3" x="644" y="362">多协议大模型引擎 · 协作编排 · 治理闭环</text>
+  <g transform="translate(644, 370)">
+    <rect class="box" x="0" y="0" width="149" height="20" rx="4"/><text class="t2" style="font-size:8.6px" x="7" y="13">多轮对话 · 实时切模型 · 思考</text>
+    <rect class="box" x="155" y="0" width="149" height="20" rx="4"/><text class="t2" style="font-size:8.6px" x="162" y="13">18 厂商模型池 · 三协议直连</text>
+    <rect class="box" x="0" y="24" width="149" height="20" rx="4"/><text class="t2" style="font-size:8.6px" x="7" y="37">Team-as-Agent · MBTI 16 型</text>
+    <rect class="box" x="155" y="24" width="149" height="20" rx="4"/><text class="t2" style="font-size:8.6px" x="162" y="37">RAG · 三层记忆 · 技能/连接器</text>
+    <rect class="box" x="0" y="48" width="149" height="20" rx="4"/><text class="t2" style="font-size:8.6px" x="7" y="61">L0/L1/L2 审批 · 回滚预案</text>
+    <rect class="box" x="155" y="48" width="149" height="20" rx="4"/><text class="t2" style="font-size:8.6px" x="162" y="61">DLP 脱敏 · Token 账本 · 审计</text>
+    <rect class="box" x="0" y="72" width="149" height="20" rx="4"/><text class="t2" style="font-size:8.6px" x="7" y="85">Git Worktree 沙箱 · ACP</text>
+    <rect class="box" x="155" y="72" width="149" height="20" rx="4"/><text class="t2" style="font-size:8.6px" x="162" y="85">SHA-256 附件 · 边缘桥接 · IM</text>
+  </g>
+
+  <!-- Service Bus Strip -->
+  <path class="flow" marker-start="url(#ah-start)" marker-end="url(#ah)" d="M36,489 L646,489"/>
+  <rect class="pill" x="108" y="478" width="234" height="22" rx="11"/>
+  <text class="mono" x="225" y="492" text-anchor="middle">Dubbo 3.3.8 RPC（同步服务间调用）</text>
+  <rect class="pill-orange" x="356" y="478" width="222" height="22" rx="11"/>
+  <text class="mono" style="fill:#c2410c" x="467" y="492" text-anchor="middle">RabbitMQ 领域事件（异步解耦）</text>
+  <rect class="pill-green" x="662" y="478" width="298" height="22" rx="11"/>
+  <text class="mono" style="fill:#047857" x="811" y="492" text-anchor="middle">双形态一键切换：微服务集群 ↔ mate-monolith 单体</text>
+
+  <!-- DDD 4-Layer + CQRS Strip -->
+  <rect class="box" x="30" y="510" width="930" height="72" rx="8"/>
+  <text class="cap" style="fill:#475569" x="42" y="526">服务内部统一规范 · DDD 四层 + CQRS 读写分离 + MapStruct 全量转换</text>
+  <g transform="translate(42, 533)">
+    <rect class="sub" x="0" y="0" width="212" height="40" rx="6"/>
+    <text class="t1" style="font-size:10px" x="9" y="15">trigger/  触发层（入站适配）</text>
+    <text class="t3" style="font-size:7.6px" x="9" y="30">REST · @DubboService · Event · Job · SSE</text>
+
+    <text class="mono" style="font-size:14px" x="221" y="25" text-anchor="middle">›</text>
+
+    <rect class="sub" x="230" y="0" width="212" height="40" rx="6"/>
+    <text class="t1" style="font-size:10px" x="239" y="15">application/  应用层（编排）</text>
+    <text class="t3" style="font-size:7.6px" x="239" y="30">Command / Query Service · MapStruct</text>
+
+    <text class="mono" style="font-size:14px" x="451" y="25" text-anchor="middle">›</text>
+
+    <rect class="box-accent" x="460" y="0" width="222" height="40" rx="6"/>
+    <text class="t1" style="font-size:10px;fill:#047857" x="469" y="15">domain/  领域层 · 零框架依赖</text>
+    <text class="t3" style="font-size:7.6px" x="469" y="30">Aggregate · Entity · ValObj · Port 接口</text>
+
+    <text class="mono" style="font-size:14px" x="691" y="25" text-anchor="middle">›</text>
+
+    <rect class="sub" x="700" y="0" width="206" height="40" rx="6"/>
+    <text class="t1" style="font-size:10px" x="709" y="15">infrastructure/  基础设施层</text>
+    <text class="t3" style="font-size:7.6px" x="709" y="30">MP DAO/PO · Repo · Redisson · HTTP</text>
+  </g>
+
+  <!-- Arrow L3 -> L4 -->
+  <path class="flow" marker-end="url(#ah)" d="M495,592 L495,610"/>
+  <text class="lbl" x="505" y="604">编译期依赖引入 · Spring Boot AutoConfiguration 即插即用</text>
+
+  <!-- ==================== LAYER 4: COMMON & 27 STARTERS ==================== -->
+  <rect class="band" x="20" y="612" width="950" height="182" rx="10"/>
+  <text class="cap" x="32" y="627">L4 · 公共契约与 27 个即插即用 Starter 矩阵  COMMON &amp; STARTERS</text>
+  <text class="cap-sub" x="956" y="627" text-anchor="end">共 42 Maven 模块 · BOM 统一版本治理</text>
+
+  <!-- mate-common bar -->
+  <rect class="box" x="30" y="634" width="930" height="30" rx="6"/>
+  <text class="t1" style="font-size:10px" x="42" y="652">mate-common（零自动配置）</text>
+  <g transform="translate(206, 639)">
+    <rect class="chip" x="0" y="0" width="132" height="20" rx="4"/><text class="mono-m" x="66" y="13" text-anchor="middle">mate-bom · 5.0.8</text>
+    <rect class="chip" x="140" y="0" width="320" height="20" rx="4"/><text class="mono-m" x="300" y="13" text-anchor="middle">mate-base (BaseEntity / Result / BizException / Snowflake)</text>
+    <rect class="chip" x="468" y="0" width="272" height="20" rx="4"/><text class="mono-m" x="604" y="13" text-anchor="middle">mate-api (Dubbo RPC 接口 / DTO / 共享枚举)</text>
+  </g>
+
+  <!-- Starter Group 1: Core 7 -->
+  <rect class="box" x="30" y="672" width="292" height="112" rx="8"/>
+  <rect x="30" y="672" width="292" height="3" rx="1.5" fill="#155aef"/>
+  <text class="t1" x="42" y="690">核心基座 Starter（7 个 · 默认引入）</text>
+  <g transform="translate(42, 699)">
+    <rect class="pill" x="0" y="0" width="76" height="20" rx="4"/><text class="mono" x="38" y="13" text-anchor="middle">web</text>
+    <rect class="pill" x="82" y="0" width="96" height="20" rx="4"/><text class="mono" x="130" y="13" text-anchor="middle">ds (MP/Flyway)</text>
+    <rect class="pill" x="184" y="0" width="84" height="20" rx="4"/><text class="mono" x="226" y="13" text-anchor="middle">cache (L1/L2)</text>
+    <rect class="pill" x="0" y="25" width="84" height="20" rx="4"/><text class="mono" x="42" y="38" text-anchor="middle">nacos 3.3.1</text>
+    <rect class="pill" x="90" y="25" width="84" height="20" rx="4"/><text class="mono" x="132" y="38" text-anchor="middle">rpc (Dubbo)</text>
+    <rect class="pill" x="180" y="25" width="88" height="20" rx="4"/><text class="mono" x="224" y="38" text-anchor="middle">sa-token 1.46</text>
+    <rect class="pill" x="0" y="50" width="268" height="20" rx="4"/><text class="mono" x="134" y="63" text-anchor="middle">monitor (Actuator · Prometheus · Tracing)</text>
+  </g>
+
+  <!-- Starter Group 2: Business 11 -->
+  <rect class="box" x="332" y="672" width="318" height="112" rx="8"/>
+  <rect x="332" y="672" width="318" height="3" rx="1.5" fill="#f7a400"/>
+  <text class="t1" x="344" y="690">业务能力 Starter（11 个 · 按需引入）</text>
+  <g transform="translate(344, 699)">
+    <rect class="chip" x="0" y="0" width="54" height="20" rx="4"/><text class="mono-m" x="27" y="13" text-anchor="middle">mq</text>
+    <rect class="chip" x="60" y="0" width="68" height="20" rx="4"/><text class="mono-m" x="94" y="13" text-anchor="middle">job (XXL)</text>
+    <rect class="chip" x="134" y="0" width="76" height="20" rx="4"/><text class="mono-m" x="172" y="13" text-anchor="middle">tenant</text>
+    <rect class="chip" x="216" y="0" width="78" height="20" rx="4"/><text class="mono-m" x="255" y="13" text-anchor="middle">excel</text>
+    <rect class="chip" x="0" y="25" width="90" height="20" rx="4"/><text class="mono-m" x="45" y="38" text-anchor="middle">file / file-oss</text>
+    <rect class="chip" x="96" y="25" width="52" height="20" rx="4"/><text class="mono-m" x="122" y="38" text-anchor="middle">sms</text>
+    <rect class="chip" x="154" y="25" width="64" height="20" rx="4"/><text class="mono-m" x="186" y="38" text-anchor="middle">channel</text>
+    <rect class="chip" x="224" y="25" width="70" height="20" rx="4"/><text class="mono-m" x="259" y="38" text-anchor="middle">sso / menu</text>
+    <rect class="pill-orange" x="0" y="50" width="294" height="20" rx="4"/><text class="mono" style="fill:#c2410c;font-size:7.6px" x="147" y="63" text-anchor="middle">security (@ApiSign @RateLimit @AuditLog @Idempotent @DataPerm)</text>
+  </g>
+
+  <!-- Starter Group 3: Contrib 9 -->
+  <rect class="box" x="660" y="672" width="300" height="112" rx="8"/>
+  <rect x="660" y="672" width="300" height="3" rx="1.5" fill="#00cc8c"/>
+  <text class="t1" x="672" y="690">高级扩展 · contrib（9 个）</text>
+  <g transform="translate(672, 699)">
+    <rect class="pill-green" x="0" y="0" width="136" height="20" rx="4"/><text class="mono" style="fill:#047857" x="68" y="13" text-anchor="middle">ai (Spring AI / @Tool)</text>
+    <rect class="pill-green" x="142" y="0" width="64" height="20" rx="4"/><text class="mono" style="fill:#047857" x="174" y="13" text-anchor="middle">model</text>
+    <rect class="chip" x="212" y="0" width="64" height="20" rx="4"/><text class="mono-m" x="244" y="13" text-anchor="middle">gray</text>
+    <rect class="chip" x="0" y="25" width="68" height="20" rx="4"/><text class="mono-m" x="34" y="38" text-anchor="middle">sentinel</text>
+    <rect class="chip" x="74" y="25" width="60" height="20" rx="4"/><text class="mono-m" x="104" y="38" text-anchor="middle">seata</text>
+    <rect class="chip" x="140" y="25" width="66" height="20" rx="4"/><text class="mono-m" x="173" y="38" text-anchor="middle">sharding</text>
+    <rect class="chip" x="212" y="25" width="64" height="20" rx="4"/><text class="mono-m" x="244" y="38" text-anchor="middle">flow</text>
+    <rect class="chip" x="0" y="50" width="84" height="20" rx="4"/><text class="mono-m" x="42" y="63" text-anchor="middle">rule</text>
+    <rect class="chip" x="90" y="50" width="186" height="20" rx="4"/><text class="mono-m" x="183" y="63" text-anchor="middle">test (Testcontainers 集成测试)</text>
+  </g>
+
+  <!-- Arrow L4 -> L5 -->
+  <path class="flow" marker-end="url(#ah)" d="M495,794 L495,812"/>
+  <text class="lbl" x="505" y="806">JDBC · Redisson · AMQP · gRPC / HTTP · S3 · 多协议 LLM HTTPS</text>
+
+  <!-- ==================== LAYER 5: INFRASTRUCTURE & ECOSYSTEM ==================== -->
+  <rect class="band" x="20" y="814" width="950" height="110" rx="10"/>
+  <text class="cap" x="32" y="829">L5 · 基础设施与外部模型生态  INFRASTRUCTURE &amp; EXTERNAL ECOSYSTEM</text>
+  <text class="cap-sub" x="956" y="829" text-anchor="end">Docker Compose 一键编排 · 复用中间件</text>
+
+  <g transform="translate(30, 838)">
+    <rect class="box" x="0" y="0" width="140" height="74" rx="7"/>
+    <text class="t1" x="70" y="22" text-anchor="middle">MySQL 8.0</text>
+    <text class="mono-m" x="70" y="37" text-anchor="middle">:3306 · Druid</text>
+    <text class="t3" x="70" y="52" text-anchor="middle">分服务 flyway_history_*</text>
+    <text class="t3" x="70" y="64" text-anchor="middle">utf8mb4 · 自动迁移</text>
+
+    <rect class="box" x="148" y="0" width="140" height="74" rx="7"/>
+    <text class="t1" x="218" y="22" text-anchor="middle">Redis 7</text>
+    <text class="mono-m" x="218" y="37" text-anchor="middle">:6379 · Redisson 4.9</text>
+    <text class="t3" x="218" y="52" text-anchor="middle">L2 缓存 · 分布式锁</text>
+    <text class="t3" x="218" y="64" text-anchor="middle">Sa-Token 会话与权限</text>
+
+    <rect class="box" x="296" y="0" width="136" height="74" rx="7"/>
+    <text class="t1" x="364" y="22" text-anchor="middle">RabbitMQ 3.13</text>
+    <text class="mono-m" x="364" y="37" text-anchor="middle">:5672 / :15672</text>
+    <text class="t3" x="364" y="52" text-anchor="middle">AMQP 异步消息</text>
+    <text class="t3" x="364" y="64" text-anchor="middle">领域事件广播总线</text>
+
+    <rect class="box" x="440" y="0" width="140" height="74" rx="7"/>
+    <text class="t1" x="510" y="22" text-anchor="middle">Nacos 3.2+</text>
+    <text class="mono-m" x="510" y="37" text-anchor="middle">:8848 / :9848</text>
+    <text class="t3" x="510" y="52" text-anchor="middle">服务注册与发现</text>
+    <text class="t3" x="510" y="64" text-anchor="middle">动态配置中心</text>
+
+    <rect class="box" x="588" y="0" width="124" height="74" rx="7"/>
+    <text class="t1" x="650" y="22" text-anchor="middle">MinIO (S3)</text>
+    <text class="mono-m" x="650" y="37" text-anchor="middle">:9000 / :9001</text>
+    <text class="t3" x="650" y="52" text-anchor="middle">对象存储 · 附件</text>
+    <text class="t3" x="650" y="64" text-anchor="middle">兼容 AWS S3</text>
+
+    <rect class="box-accent" x="720" y="0" width="210" height="74" rx="7"/>
+    <text class="t1" style="fill:#047857" x="825" y="21" text-anchor="middle">外部大模型与协同生态</text>
+    <text class="t3" x="825" y="37" text-anchor="middle">18 云厂商 HTTPS（OpenAI/Claude/DeepSeek</text>
+    <text class="t3" x="825" y="50" text-anchor="middle">Qwen/GLM/Volces/Gemini/Groq...）</text>
+    <text class="t3" x="825" y="63" text-anchor="middle">本地 Ollama · 企微 / 钉钉 / 飞书 / GitHub</text>
+  </g>
+
+  <!-- ==================== RIGHT CROSS-CUTTING PILLARS ==================== -->
+  <!-- Pillar 1: Security & Multi-tenant -->
+  <rect class="pillar" x="988" y="66" width="192" height="298" rx="10"/>
+  <rect x="988" y="66" width="192" height="4" rx="2" fill="#f04438"/>
+  <text class="cap" style="fill:#dc2626" x="1084" y="88" text-anchor="middle">安全与多租户横切</text>
+  <text class="t3" x="1084" y="102" text-anchor="middle">SECURITY &amp; MULTI-TENANT</text>
+  <g transform="translate(1000, 114)">
+    <rect class="box" x="0" y="0" width="168" height="35" rx="6"/>
+    <text class="t1" style="font-size:9.5px" x="9" y="15">Sa-Token 1.46 零信任</text>
+    <text class="t3" x="9" y="27">网关 + 服务端双重校验</text>
+
+    <rect class="box" x="0" y="41" width="168" height="35" rx="6"/>
+    <text class="t1" style="font-size:9.5px" x="9" y="56">Fail-Closed 多租户</text>
+    <text class="t3" x="9" y="68">行级 / Schema / 独立数据源</text>
+
+    <rect class="box" x="0" y="82" width="168" height="35" rx="6"/>
+    <text class="t1" style="font-size:9.5px" x="9" y="97">AES-256-GCM 凭证加密</text>
+    <text class="t3" x="9" y="109">API Key 密文落库 · 界面脱敏</text>
+
+    <rect class="box" x="0" y="123" width="168" height="35" rx="6"/>
+    <text class="t1" style="font-size:9.5px" x="9" y="138">DLP 脱敏与审计留痕</text>
+    <text class="t3" x="9" y="150">私钥 / Token / 敏感字段遮蔽</text>
+
+    <rect class="box" x="0" y="164" width="168" height="35" rx="6"/>
+    <text class="t1" style="font-size:9.5px" x="9" y="179">SSRF &amp; 沙箱白名单</text>
+    <text class="t3" x="9" y="191">拦截云元数据 · 禁 Shell 注入</text>
+
+    <rect class="box" x="0" y="205" width="168" height="35" rx="6"/>
+    <text class="t1" style="font-size:9.5px" x="9" y="220">HITL L2 审批门禁</text>
+    <text class="t3" x="9" y="232">强制回滚预案 · IM 签名回调</text>
+  </g>
+
+  <!-- Pillar 2: 5-Layer Config & Contract -->
+  <rect class="pillar" x="988" y="378" width="192" height="266" rx="10"/>
+  <rect x="988" y="378" width="192" height="4" rx="2" fill="#7c3aed"/>
+  <text class="cap" style="fill:#6d28d9" x="1084" y="400" text-anchor="middle">五层配置与契约</text>
+  <text class="t3" x="1084" y="414" text-anchor="middle">CONFIG LAYERING</text>
+  <g transform="translate(1000, 428)">
+    <rect class="pill-purple" x="0" y="0" width="168" height="28" rx="6"/>
+    <text class="mono" style="fill:#6d28d9" x="8" y="17">L1  Env / JVM -D 变量</text>
+    <rect class="box" x="0" y="34" width="168" height="28" rx="6"/>
+    <text class="t2" x="8" y="51">L2  Nacos 服务级覆写 yml</text>
+    <rect class="box" x="0" y="68" width="168" height="28" rx="6"/>
+    <text class="t2" x="8" y="85">L3  Nacos mate-infra 共享</text>
+    <rect class="box" x="0" y="102" width="168" height="28" rx="6"/>
+    <text class="t2" x="8" y="119">L4  mate-defaults 框架常量</text>
+    <rect class="box" x="0" y="136" width="168" height="28" rx="6"/>
+    <text class="t2" x="8" y="153">L5  15 行 application.yml</text>
+    <rect class="sub" x="0" y="174" width="168" height="28" rx="6"/>
+    <text class="t3" x="84" y="191" text-anchor="middle">Smart-Doc 零侵入 API 文档</text>
+  </g>
+
+  <!-- Pillar 3: Observability & Delivery -->
+  <rect class="pillar" x="988" y="658" width="192" height="266" rx="10"/>
+  <rect x="988" y="658" width="192" height="4" rx="2" fill="#00cc8c"/>
+  <text class="cap" style="fill:#047857" x="1084" y="680" text-anchor="middle">可观测与交付运维</text>
+  <text class="t3" x="1084" y="694" text-anchor="middle">OBSERVABILITY &amp; OPS</text>
+  <g transform="translate(1000, 708)">
+    <rect class="box" x="0" y="0" width="168" height="32" rx="6"/>
+    <text class="t1" style="font-size:9.5px" x="8" y="13">Actuator + Prometheus</text>
+    <text class="t3" x="8" y="25">健康探针 · JVM / QPS 指标</text>
+
+    <rect class="box" x="0" y="39" width="168" height="32" rx="6"/>
+    <text class="t1" style="font-size:9.5px" x="8" y="52">Micrometer Tracing</text>
+    <text class="t3" x="8" y="64">跨网关 / RPC 全链路 TraceId</text>
+
+    <rect class="box" x="0" y="78" width="168" height="32" rx="6"/>
+    <text class="t1" style="font-size:9.5px" x="8" y="91">API 耗时 &amp; Token 账本</text>
+    <text class="t3" x="8" y="103">配额治理 · CSV 防注入导出</text>
+
+    <rect class="box" x="0" y="117" width="168" height="32" rx="6"/>
+    <text class="t1" style="font-size:9.5px" x="8" y="130">Docker Compose 编排</text>
+    <text class="t3" x="8" y="142">轻量容器 · 秒级重建热更新</text>
+
+    <rect class="box" x="0" y="156" width="168" height="38" rx="6"/>
+    <text class="t1" style="font-size:9.5px" x="8" y="170">Testcontainers + CI</text>
+    <text class="t3" x="8" y="183">领域纯净门禁 · 42 模块单测</text>
+  </g>
+
+  <!-- Footer Legend -->
+  <g transform="translate(24, 942)">
+    <rect x="0" y="3" width="10" height="10" rx="2" fill="#155aef"/><text class="t3" x="15" y="12">核心平台 / 网关 / 底座</text>
+    <rect x="130" y="3" width="10" height="10" rx="2" fill="#00cc8c"/><text class="t3" x="145" y="12">智能体 / AI / 领域纯净层</text>
+    <rect x="275" y="3" width="10" height="10" rx="2" fill="#f97316"/><text class="t3" x="290" y="12">Rust (Tauri 2) / 异步 / 安全</text>
+    <rect x="435" y="3" width="10" height="10" rx="2" fill="#7c3aed"/><text class="t3" x="450" y="12">CLI / MCP / 配置 / WS 协议</text>
+    <rect x="595" y="3" width="10" height="10" rx="2" fill="#f04438"/><text class="t3" x="610" y="12">安全边界与风控门禁</text>
+    <text class="mono-m" x="1152" y="12" text-anchor="end">MateCloud 5.0.8 · Architecture Blueprint · 2026</text>
+  </g>
+</svg>
