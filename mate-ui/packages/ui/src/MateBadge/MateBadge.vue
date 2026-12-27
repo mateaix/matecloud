@@ -37,6 +37,7 @@ const props = withDefaults(defineProps<{
   dot?: boolean
 }>(), {
   type: 'default',
+  status: null,
   dot: true,
   domain: 'entity',
 })
@@ -98,8 +99,8 @@ const effectiveType = computed<BadgeType>(() => {
 .mc-badge--default .mc-badge__dot { background: var(--mc-text-disabled); }
 
 /* ---- Dark mode refinements ---- */
-html.dark .mc-badge--success { color: #47CD89; }
-html.dark .mc-badge--warning { color: #FDB022; }
-html.dark .mc-badge--danger { color: #F97066; }
-html.dark .mc-badge--info { color: #36BFFA; }
+:global(html.dark) .mc-badge--success { color: #47CD89; }
+:global(html.dark) .mc-badge--warning { color: #FDB022; }
+:global(html.dark) .mc-badge--danger { color: #F97066; }
+:global(html.dark) .mc-badge--info { color: #36BFFA; }
 </style>

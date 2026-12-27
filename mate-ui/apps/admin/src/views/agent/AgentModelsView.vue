@@ -67,7 +67,7 @@
           :key="p.id"
           :title="p.displayName"
           :code="p.providerCode"
-          :description="`${p.baseUrl} · 默认：${p.defaultModel || '未设置'} · 优先级 ${p.priority ?? 100}`"
+          :description="p.baseUrl"
           :disabled="!p.enabled"
         >
           <template #icon>
@@ -75,20 +75,24 @@
           </template>
           <template #status>
             <MateBadge v-if="p.isActive" type="success">默认</MateBadge>
-            <MateBadge :type="p.enabled ? 'info' : 'warning'">{{ p.protocol }}</MateBadge>
             <MateBadge v-if="p.healthStatus === 'COOLDOWN'" type="warning">熔断 {{ p.cooldownRemainingSec }}s</MateBadge>
             <MateBadge v-else-if="p.lastTestStatus === 'OK'" type="success">连通 {{ p.lastTestLatencyMs }}ms</MateBadge>
             <MateBadge v-else-if="p.lastTestStatus === 'FAILED'" type="danger">失败</MateBadge>
           </template>
+          <template #body>
+            <div class="provider-meta-row">
+              <MateBadge type="info" :dot="false">{{ p.protocol }}</MateBadge>
+              <span class="provider-meta-chip">默认模型：<code>{{ p.defaultModel || '未设置' }}</code></span>
+              <span class="provider-meta-chip">优先级 {{ p.priority ?? 100 }}</span>
+              <span v-if="p.failoverEnabled === false" class="provider-meta-chip is-warn">禁切</span>
+            </div>
+          </template>
           <template #footer-left>
-            <span>
-              {{ p.models.length }} 模型 · {{ p.apiKeySet ? 'Key 已加密' : '免 Key / 本地' }}
-              <template v-if="p.failoverEnabled === false"> · 禁切</template>
-            </span>
+            <span>{{ p.models.length }} 模型 · {{ p.apiKeySet ? 'Key 已加密' : '免 Key' }}</span>
           </template>
           <template #footer-right>
             <el-button size="small" link type="primary" :loading="testingId === p.id" @click="handleTest(p)">测试</el-button>
-            <el-button size="small" link type="primary" :loading="syncingId === p.id" @click="handleSync(p)">拉取模型</el-button>
+            <el-button size="small" link type="primary" :loading="syncingId === p.id" @click="handleSync(p)">拉取</el-button>
             <el-button v-if="p.enabled && !p.isActive" size="small" link type="success" @click="handleActivate(p)">设为默认</el-button>
             <el-button size="small" link @click="openEdit(p)">编辑</el-button>
             <el-button size="small" link type="warning" @click="handleToggle(p)">{{ p.enabled ? '禁用' : '启用' }}</el-button>
@@ -362,9 +366,34 @@ onMounted(loadAll)
 }
 .catalog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 14px;
   margin-bottom: 14px;
+}
+.provider-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.provider-meta-chip {
+  font-size: 11.5px;
+  line-height: 18px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--mc-bg-soft, #f9fafb);
+  border: 1px solid var(--mc-border, #eaecf0);
+  color: var(--mc-text-secondary, #354052);
+}
+.provider-meta-chip code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--mc-primary, #155aef);
+}
+.provider-meta-chip.is-warn {
+  background: var(--mc-warning-soft, #fffaeb);
+  color: var(--mc-warning-strong, #b54708);
+  border-color: color-mix(in srgb, var(--mc-warning, #f79009) 28%, transparent);
 }
 .empty-tip {
   padding: 24px;
