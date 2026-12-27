@@ -30,6 +30,10 @@ MateCloud 是一套基于 **DDD（领域驱动设计）** 的微服务脚手架�
 - 需要 AI 能力集成的后台管理系统
 - 学习 DDD + 微服务 + Spring AI 的开发者
 
+::: tip Mate 生态矩阵与太一商业版
+除本文档介绍的 **MateCloud**（云端微服务与智能体底座）外，MateAIX 生态还提供 **MateClaw**（太一开源版 · 数字员工平台）、**MateOne**（多 CLI 研发工作台）与 **MateDive**（纯 Rust 桌面自主智能体）三款开源项目，并面向央国企及高合规行业提供 **太一智能体商业版（[mate.vip](https://mate.vip)）**。详见 [Mate 开源生态与太一商业版](/guide/ecosystem)。
+:::
+
 ## 开源协议
 
 MateCloud 基于 [Apache License 2.0](https://github.com/matevip/matecloud/blob/main/LICENSE) 开源。

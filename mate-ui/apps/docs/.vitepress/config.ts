@@ -26,7 +26,7 @@ export default defineConfig({
       {
         name: 'keywords',
         content:
-          'MateCloud,Spring Boot 4.2,Spring Cloud 2026,Spring AI 2.1,DDD,微服务,智能体平台,mate-agent,Dubbo 3,Nacos 3,Sa-Token,MyBatis-Plus,Vue 3,多租户',
+          'MateCloud,MateClaw,MateOne,MateDive,太一智能体,Spring Boot 4.2,Spring Cloud 2026,Spring AI 2.1,DDD,微服务,智能体平台,mate-agent,Dubbo 3,Nacos 3,Sa-Token,MyBatis-Plus,Vue 3,多租户',
       },
     ],
     ['meta', { property: 'og:site_name', content: 'MateCloud 文档' }],
@@ -105,14 +105,33 @@ export default defineConfig({
     logo: '/logo.png',
 
     nav: [
-      { text: '指南', link: '/guide/introduction', activeMatch: '/guide/' },
-      { text: '智能体', link: '/agent/overview', activeMatch: '/agent/' },
+      { text: '指南', link: '/guide/introduction', activeMatch: '^/guide/(?!ecosystem)' },
+      {
+        text: '智能体',
+        activeMatch: '^/(agent|ai)/',
+        items: [
+          { text: '智能体平台 (mate-agent)', link: '/agent/overview' },
+          { text: '对话与协作', link: '/agent/chat' },
+          { text: '模型管理与大模型接入', link: '/agent/models' },
+          { text: 'AI Starter 集成 (Spring AI)', link: '/ai/overview' },
+        ],
+      },
       { text: '架构', link: '/architecture/overview', activeMatch: '/architecture/' },
       { text: 'Starters', link: '/starters/overview', activeMatch: '/starters/' },
       { text: 'CLI', link: '/cli/overview', activeMatch: '/cli/' },
       { text: '前端', link: '/frontend/overview', activeMatch: '/frontend/' },
-      { text: 'AI Starter', link: '/ai/overview', activeMatch: '/ai/' },
       { text: '部署', link: '/deploy/docker', activeMatch: '/deploy/' },
+      {
+        text: '生态',
+        activeMatch: '^/guide/ecosystem',
+        items: [
+          { text: 'Mate 生态与太一商业版', link: '/guide/ecosystem' },
+          { text: 'MateClaw · 数字员工平台 (太一开源版)', link: 'https://github.com/mateaix/mateclaw' },
+          { text: 'MateOne · 多 CLI 研发工作台', link: 'https://github.com/mateaix/mateone' },
+          { text: 'MateDive · Rust 桌面智能体', link: 'https://github.com/mateaix/matedive' },
+          { text: '太一智能体商业版 (mate.vip)', link: 'https://mate.vip' },
+        ],
+      },
       { text: 'Gitee', link: 'https://gitee.com/matevip/matecloud' },
     ],
 
@@ -135,6 +154,12 @@ export default defineConfig({
             { text: '错误码', link: '/guide/error-codes' },
             { text: '新建业务模块', link: '/guide/new-module' },
             { text: '菜单配置', link: '/guide/menu-config' },
+          ],
+        },
+        {
+          text: '生态与商业版',
+          items: [
+            { text: 'Mate 生态与太一商业版', link: '/guide/ecosystem' },
           ],
         },
       ],

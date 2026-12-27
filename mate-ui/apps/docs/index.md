@@ -80,3 +80,5 @@ features:
 ---
 
 <FeatureShowcase />
+
+<EcosystemSection />

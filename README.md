@@ -250,6 +250,18 @@ mate ai chat "..."                        # AI 对话
 mate --mcp                                # 启动 MCP Server
 ```
 
+## Mate 开源生态与商业版
+
+| 产品 | 定位 | 形态与授权 | 链接 |
+| --- | --- | --- | --- |
+| **MateCloud** | AI 原生多租户 DDD 微服务与智能体底座 | Java 21 · Spring Boot 4.2 · Vue 3（Apache 2.0） | 当前仓库 |
+| **MateClaw（太一开源版）** | 可插拔 Agent Runtime 与数字员工平台（LLM Wiki、8 大 IM） | Java 21 · Spring Boot 4.2 · AgentScope · DSH（Apache 2.0） | [GitHub](https://github.com/mateaix/mateclaw) · [claw.mate.vip](https://claw.mate.vip) |
+| **MateOne** | 多智能体研发工作台（30 款编程 CLI、Arena、Worktree） | Rust + Tauri v2 + 可选 Java（Apache 2.0） | [GitHub](https://github.com/mateaix/mateone) |
+| **MateDive** | 纯 Rust 本地优先桌面自主智能体（≤ 25ms、MCP） | Pure Rust · 零 Python / JVM（Apache 2.0） | [GitHub](https://github.com/mateaix/matedive) |
+| **太一智能体商业版** | 企业级可管控数字员工平台（本体中心、信创离线交付） | 商业授权 · 专属 SLA 支持 | [mate.vip](https://mate.vip) |
+
+详见 [Mate 开源生态与太一商业版文档](mate-ui/apps/docs/guide/ecosystem.md)。
+
 ## 开源共建
 
 ### 开源协议

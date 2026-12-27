@@ -42,7 +42,7 @@ public class DictAiTools {
 
 ### 3. MCP Server 桥接
 
-通过 `mate-cli --mcp` 或服务内置 MCP 传输，Claude Code / Claude Desktop 可以直接调用集群中的 `@Tool` 方法。
+通过 `mate-cli --mcp` 或服务内置 MCP 传输，Claude Code / Claude Desktop 可以直接调用集群中的 `@Tool` 方法；同时也可直接接入同生态的 **[MateClaw](https://github.com/mateaix/mateclaw)**（数字员工平台）、**[MateOne](https://github.com/mateaix/mateone)**（多 CLI 研发工作台）与 **[MateDive](https://github.com/mateaix/matedive)**（纯 Rust 桌面智能体）作为 MCP 协同端，形成端云联动的工程闭环。详见 [Mate 开源生态与太一商业版](/guide/ecosystem)。
 
 ## 访问方式
 

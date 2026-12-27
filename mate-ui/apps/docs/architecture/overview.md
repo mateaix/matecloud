@@ -59,6 +59,8 @@ MateCloud 采用 **AI 原生 · 云原生 · 领域驱动（DDD）** 分层架�
 - **原生本地协同**：通过 Rust 安全能力层直接对接本地工作区、命令白名单沙箱、系统通知与快捷唤起，与 `mate-agent` 边缘桥接形成闭环。
 - **前后端 UI 零重写**：直接复用 `mate-ui` 的 Vue 3 + TypeScript 页面与组件库（`packages/{core,hooks,ui,utils}`）。
 
+这一 Rust 桌面端演进路线与同生态的 **[MateOne](https://github.com/mateaix/mateone)**（Rust + Tauri v2 多 CLI 研发工作台）、**[MateDive](https://github.com/mateaix/matedive)**（纯 Rust 桌面自主智能体）以及商业旗舰 **太一工作桌面端**一脉相承，详见 [Mate 开源生态与太一商业版](/guide/ecosystem)。
+
 ## Starter 能力分层矩阵（27 个模块）
 
 | 层次 | 数量 | 模块清单 |

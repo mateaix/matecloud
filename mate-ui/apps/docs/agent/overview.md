@@ -78,6 +78,14 @@ infrastructure/   多协议 HttpClient 大模型适配器、MyBatis-Plus 仓储�
   ]"
 />
 
+::: tip 端云协同与商业版演进
+- **服务端治理**：`mate-agent` 负责多租户模型池、审批门禁与可审计协作。
+- **数字员工与多渠道**：如需独立单 JAR 部署的可插拔 Agent Runtime（Native + DSH）、LLM Wiki 与 8 大 IM 触达，请了解 **[MateClaw（太一开源版）](https://claw.mate.vip)**。
+- **个人研发协同**：可配合同生态开源的 **[MateOne](https://github.com/mateaix/mateone)**（30 款编程 CLI + Git Worktree）完成本机研发闭环。
+- **桌面 GUI 执行**：可配合纯 Rust 的 **[MateDive](https://github.com/mateaix/matedive)** 通过 MCP 执行低延迟桌面操作。
+- **企业规模化投产**：面向央国企与集团级数字员工建设、信创适配与离线交付，请了解 **[太一智能体商业版](/guide/ecosystem#taiyi-commercial)**（[mate.vip](https://mate.vip)）。
+:::
+
 ## 下一步阅读
 
 - [对话与协作指南](/agent/chat)：了解多轮真实对话、上下文挂载与团队并行协作

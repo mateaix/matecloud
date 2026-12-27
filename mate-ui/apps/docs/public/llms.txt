@@ -24,3 +24,10 @@
 - [前端开发](/frontend/overview): pnpm monorepo + Vue 3 + Vite + Element Plus + TypeScript
 - [AI Starter 集成](/ai/overview): Spring AI 2.1、@Tool 自动发现与 MCP 协议
 - [部署运维](/deploy/docker): Docker Compose、生产部署与 Flyway 数据库迁移
+
+## Mate 开源生态与商业版
+- [Mate 开源生态与太一商业版](/guide/ecosystem): MateCloud、MateClaw、MateOne、MateDive 开源矩阵选型、协同架构与太一商业版对比
+- [MateClaw（太一开源版）](https://github.com/mateaix/mateclaw): 可插拔 Agent Runtime 与数字员工平台（Native AgentScope + DSH、LLM Wiki、8 大 IM 渠道，官网 claw.mate.vip）
+- [MateOne (GitHub)](https://github.com/mateaix/mateone): Rust + Tauri v2 多智能体研发工作台（30 款编程 CLI、Arena 盲测、Git Worktree 并行协同）
+- [MateDive (GitHub)](https://github.com/mateaix/matedive): 纯 Rust 本地优先桌面自主智能体（零 Python / JVM、≤ 25ms 指令、MCP 就绪）
+- [太一智能体商业版 (mate.vip)](https://mate.vip): 面向央国企与高合规行业的企业级数字员工平台（本体中心、信创适配与离线私有化交付）
