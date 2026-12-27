@@ -1,3 +1,12 @@
+---
+title: 数据库迁移（Flyway）
+description: MateCloud 按服务独立版本线 flyway_history_<module> 管理数据库迁移，涵盖 mate-system（4 份）与 mate-agent（27 份）初始化与演进规范。
+tags:
+  - 工程实践
+  - 微服务架构
+  - 源码核查
+---
+
 # 数据库迁移（Flyway）
 
 MateCloud 用 **Flyway** 管理每个服务的数据库版本。服务启动时自动执行未应用的迁移，**无需手动建库建表**——只要 MySQL 可连、库已创建（`matecloud`），首次启动即完成初始化。

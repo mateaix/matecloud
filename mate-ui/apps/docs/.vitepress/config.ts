@@ -38,7 +38,7 @@ export default defineConfig({
       {
         name: 'keywords',
         content:
-          'MateCloud,MateClaw,MateOne,MateDive,太一智能体,OpenAI Skydive 替代,Freefall 替代,Computer Use,Rust 桌面智能体,企业级数字员工,GEO,MCP,Harness Engineering,MCP vs CLI,Agent Harness,Shadow Agents,Java 21 虚拟线程,Dubbo vs OpenFeign,Sa-Token vs Spring Security,技术选型,Spring Boot 4.2,Spring Cloud 2026,Spring AI 2.1,DDD,微服务,智能体平台,mate-agent,Dubbo 3,Nacos 3,Sa-Token,MyBatis-Plus,Vue 3,多租户',
+          'MateCloud,MateClaw,MateOne,MateDive,太一智能体,Java 智能体,Java AI Agent,Java vs Python AI,OpenAI Skydive 替代,Freefall 替代,Computer Use,Rust 桌面智能体,企业级数字员工,GEO,MCP,Harness Engineering,MCP vs CLI,Agent Harness,Shadow Agents,Modular Monolith,模块化单体,微服务 vs 单体,Java 21 虚拟线程,Dubbo vs OpenFeign,Sa-Token vs Spring Security,技术选型,Spring Boot 4.2,Spring Cloud 2026,Spring AI 2.1,DDD,微服务,智能体平台,mate-agent,Dubbo 3,Nacos 3,Sa-Token,MyBatis-Plus,Vue 3,多租户',
       },
     ],
     ['meta', { property: 'og:site_name', content: 'MateCloud 文档' }],
@@ -186,6 +186,14 @@ export default defineConfig({
       if (typeof pageData.lastUpdated === 'number' && pageData.lastUpdated > 0) {
         headTags.push(['meta', { property: 'article:modified_time', content: new Date(pageData.lastUpdated).toISOString() }])
       }
+      const rawTags = pageData.frontmatter.tags
+      if (Array.isArray(rawTags)) {
+        for (const t of rawTags) {
+          if (typeof t === 'string' && t.trim()) {
+            headTags.push(['meta', { property: 'article:tag', content: t.trim() }])
+          }
+        }
+      }
     }
 
     if (typeof pageData.frontmatter.keywords === 'string' && pageData.frontmatter.keywords.trim()) {
@@ -277,6 +285,7 @@ export default defineConfig({
             { text: '新建业务模块', link: '/guide/new-module' },
             { text: '菜单配置', link: '/guide/menu-config' },
             { text: '源码实现核查矩阵', link: '/guide/source-audit-matrix' },
+            { text: '标签索引', link: '/guide/tags' },
           ],
         },
         {
@@ -307,6 +316,8 @@ export default defineConfig({
             { text: '总体架构', link: '/architecture/overview' },
             { text: '技术栈选型与权衡', link: '/architecture/tech-stack-decisions' },
             { text: 'Harness 工程与 MCP vs CLI', link: '/architecture/harness-engineering-and-mcp-vs-cli' },
+            { text: 'AI 时代单体与微服务之争', link: '/architecture/modular-monolith-vs-microservices-in-ai-era' },
+            { text: '大模型时代为何需要 Java 智能体', link: '/architecture/why-java-agents-in-llm-era' },
             { text: 'DDD 四层结构', link: '/architecture/ddd' },
             { text: 'CQRS 模式', link: '/architecture/cqrs' },
             { text: '多租户', link: '/architecture/multi-tenant' },

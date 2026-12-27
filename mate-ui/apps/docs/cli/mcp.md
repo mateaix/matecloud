@@ -2,6 +2,10 @@
 title: MCP Server（mate-cli --mcp）
 description: 对齐 McpServerMode.java 源码：mate-cli --mcp 基于 JSON-RPC 2.0（2024-11-05）暴露 8 个只读运维 MCP 工具，并对比 Spring AI 直连 POST /mcp 的业务 @Tool 暴露方式。
 keywords: mate-cli --mcp,MCP Server,JSON-RPC 2.0,Claude Code,MateOne,MateDive,只读运维工具
+tags:
+  - MCP
+  - Harness Engineering
+  - 安全治理
 ---
 
 # MCP Server

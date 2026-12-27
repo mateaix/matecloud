@@ -2,6 +2,11 @@
 title: 技术栈深度选型与架构权衡（ADR 精华）
 description: 深入拆解 MateCloud 的 9 项核心技术选型与源码级工程权衡：Java 21 + Spring Boot 4.2、Nacos 3.3.1 BOM 覆盖、Dubbo 3.3 vs OpenFeign、Caffeine+Redisson vs JetCache、Sa-Token vs Spring Security、Spring AI + 动态模型池、Smart-Doc vs Swagger、双形态单体切换与 Rust/Tauri 2。
 keywords: Java 21 虚拟线程,Spring Boot 4.2 选型,Dubbo 3 vs OpenFeign,Sa-Token vs Spring Security,Caffeine Redisson vs JetCache,Spring AI 2.1 架构,Smart-Doc vs Swagger,Tauri 2 vs Electron,DDD 架构权衡
+tags:
+  - 技术选型
+  - Spring Boot 4.2
+  - 微服务架构
+  - Rust 桌面端
 image: /screenshots/matecloud-architecture.png
 faq:
   - q: 为什么 MateCloud 用 Caffeine + Redisson 而不是 JetCache？

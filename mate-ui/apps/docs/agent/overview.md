@@ -2,6 +2,10 @@
 title: 智能体平台总览
 description: MateCloud 独立智能体微服务 mate-agent（:9070）架构设计、五大功能模块矩阵、DDD 领域纯净分层与 L0/L1/L2 风险治理体系。
 keywords: mate-agent,MateCloud 智能体平台,Spring Boot 4.2 AI Agent,HITL 审批门禁,Team-as-Agent,多协议大模型池,DLP 审计
+tags:
+  - AI 智能体
+  - 安全治理
+  - DDD
 image: /screenshots/agent-chat.png
 ---
 

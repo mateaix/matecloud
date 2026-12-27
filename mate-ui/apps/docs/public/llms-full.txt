@@ -60,6 +60,9 @@ A: 当企业超越技术验证与单团队提效，进入集团级多组织权�
 - 文档站：https://docs.mate.vip
 - Skydive / Freefall 替代专题：https://docs.mate.vip/guide/skydive-freefall-alternative
 - MCP vs CLI 与 Harness Engineering 深度长文：https://docs.mate.vip/architecture/harness-engineering-and-mcp-vs-cli
+- AI 时代单体与微服务之争：https://docs.mate.vip/architecture/modular-monolith-vs-microservices-in-ai-era
+- 大模型时代为何需要 Java 智能体：https://docs.mate.vip/architecture/why-java-agents-in-llm-era
+- 文档标签索引：https://docs.mate.vip/guide/tags
 - 企业级私有化智能体架构白皮书：https://docs.mate.vip/guide/enterprise-agent-architecture
 - 生态与太一商业版：https://docs.mate.vip/guide/ecosystem
 - MateCloud：https://github.com/mateaix/matecloud （镜像：https://gitee.com/matevip/matecloud）

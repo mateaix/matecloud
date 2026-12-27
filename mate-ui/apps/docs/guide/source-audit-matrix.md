@@ -2,6 +2,11 @@
 title: 全仓源码实现核查矩阵（Source-to-Doc Audit）
 description: MateCloud 42 个 Maven 模块、27 个 Starter、mate-agent（29 控制器 / 27 Flyway 迁移 / 37 测试文件）、mate-cli（13 子命令 + 8 只读 MCP 工具）逐项对照源码的真实实现深度核查报告。
 keywords: MateCloud 源码核查,Spring Boot 4.2 实战,Starter 实现清单,DDD 架构门禁,mate-agent 源码,mate-cli MCP,技术债透明化
+tags:
+  - 源码核查
+  - Spring Boot 4.2
+  - 微服务架构
+  - 工程实践
 image: /screenshots/matecloud-architecture.png
 faq:
   - q: 这份文档核查矩阵的数据来源是什么？

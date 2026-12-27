@@ -25,7 +25,10 @@
 - [总体架构](/architecture/overview): 网关、认证、系统、通知、智能体服务与 DDD 四层架构
 - [技术栈深度选型与架构权衡](/architecture/tech-stack-decisions): Boot 4.2、Dubbo 3 vs OpenFeign、Caffeine+Redisson vs JetCache、Sa-Token、Spring AI 等 9 项核心 ADR
 - [MCP vs CLI、Harness Engineering 与确定性微服务](/architecture/harness-engineering-and-mcp-vs-cli): 2026 AI 工程三大争论深度解析（内外双环、复合错误率、审批疲劳与影子智能体治理）
+- [AI 时代的单体与微服务之争](/architecture/modular-monolith-vs-microservices-in-ai-era): 为什么「Modular Monolith + 零分叉拆分」正在胜出（-Pmonolith + mate-agent 故障域拆分）
+- [大模型时代，为什么我们依然需要 Java 智能体？](/architecture/why-java-agents-in-llm-era): 引用 Rod Johnson、Mark Pollack 观点，拆解 Python/Rust/Java 三语言黄金分工
 - [全仓源码实现核查矩阵](/guide/source-audit-matrix): 42 个 Maven 模块、27 个 Starter、29 个 mate-agent 控制器与 13 个 CLI 子命令逐项源码核查
+- [文档标签索引](/guide/tags): 按 12 个核心技术标签检索全站文档
 - [DDD 四层结构](/architecture/ddd): trigger / application / domain / infrastructure 规范
 - [CQRS 模式](/architecture/cqrs): Command 与 Query 读写分离
 - [多租户](/architecture/multi-tenant): 行级隔离、Schema 隔离与独立数据源

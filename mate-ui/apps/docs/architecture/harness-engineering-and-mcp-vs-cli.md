@@ -2,6 +2,11 @@
 title: MCP vs CLI、Harness Engineering 与确定性微服务如何驯服概率型智能体
 description: 深度拆解 2026 AI 工程三大热点争论（MCP vs CLI 内外双环、Harness Engineering、生产级 HITL 审批疲劳与影子智能体治理），结合 MateCloud、MateClaw、MateOne 与 MateDive 真实源码给出可落地的企业架构答案。
 keywords: Harness Engineering,MCP vs CLI,Agent Harness,Shadow Agents,Why AI Agents Fail in Production,HITL 审批疲劳,确定性微服务,概率型智能体,MateCloud,MateClaw,MateOne,MateDive,太一智能体
+tags:
+  - Harness Engineering
+  - MCP
+  - AI 智能体
+  - 安全治理
 image: /screenshots/matecloud-architecture.png
 faq:
   - q: MCP 和 CLI 到底应该选哪个？

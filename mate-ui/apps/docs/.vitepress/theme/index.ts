@@ -5,6 +5,7 @@ import ScreenGallery from './components/ScreenGallery.vue'
 import FeatureShowcase from './components/FeatureShowcase.vue'
 import EcosystemSection from './components/EcosystemSection.vue'
 import HomeLanding from './components/HomeLanding.vue'
+import TagExplorer from './components/TagExplorer.vue'
 import './custom.css'
 
 const theme: Theme = {
@@ -15,6 +16,7 @@ const theme: Theme = {
     app.component('FeatureShowcase', FeatureShowcase)
     app.component('EcosystemSection', EcosystemSection)
     app.component('HomeLanding', HomeLanding)
+    app.component('TagExplorer', TagExplorer)
   },
 }
 

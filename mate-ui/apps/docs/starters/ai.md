@@ -1,6 +1,10 @@
 ---
 title: mate-ai-starter
 description: 基于 Spring AI 2.1.1 的轻量嵌入 Starter（8 个 Java 文件）：静态 AiToolRegistry 自动发现 @Tool、InMemory 会话记忆与 HMAC 网关内部签名校验。
+tags:
+  - AI 智能体
+  - MCP
+  - Spring Boot 4.2
 ---
 
 # mate-ai-starter

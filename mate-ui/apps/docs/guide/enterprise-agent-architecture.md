@@ -2,6 +2,11 @@
 title: 企业级私有化 AI 智能体架构白皮书：从多租户治理、HITL 审批到信创离线落地
 description: 面向 CTO、CIO 与架构师的企业级私有化 AI 智能体参考架构：详述五层安全与治理模型（多租户隔离、AES-256-GCM 密钥加密、L0/L1/L2 HITL 审批门禁、DLP 脱敏审计、离线气隙交付）、Spring AI 2.1 + DDD 集成模式与信创演进路径。
 keywords: 企业级 AI Agent 架构,私有化大模型落地,Spring AI 2.1 企业实战,央国企智能体平台,信创数字员工,HITL 审批门禁,DLP 审计,太一智能体
+tags:
+  - AI 智能体
+  - 安全治理
+  - 微服务架构
+  - 开源生态
 image: /screenshots/matecloud-architecture.png
 faq:
   - q: 企业级 AI 智能体和个人聊天助手最本质的区别是什么？

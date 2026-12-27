@@ -1,3 +1,11 @@
+---
+title: 快速开始
+description: 5 分钟完成 MateCloud 基础设施、Nacos 配置、后端微服务与 Vue 3 管理前端本地启动。
+tags:
+  - 工程实践
+  - Spring Boot 4.2
+---
+
 # 快速开始
 
 ## 环境要求

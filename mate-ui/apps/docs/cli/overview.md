@@ -2,6 +2,10 @@
 title: CLI 工具（mate-cli）
 description: MateCloud Picocli 命令行工具 mate-cli 全量 13 个子命令（含交互式 shell REPL）与 --mcp 只读 stdio MCP Server 使用指南。
 keywords: mate-cli,Picocli,MCP Server,脚手架生成,Nacos CLI,Dubbo RPC 调试
+tags:
+  - 工程实践
+  - MCP
+  - Harness Engineering
 ---
 
 # CLI 工具（mate-cli）

@@ -2,6 +2,10 @@
 title: Starter 总览（27 个即插即用模块）
 description: MateCloud 27 个 Starter 全景表（18 个标准 Starter + 9 个高级扩展 Starter）：全部对齐仓库源码，覆盖真实 AutoConfiguration、核心注解、文件数与实现状态。
 keywords: MateCloud Starter,Spring Boot 4.2 Starter,mate-cache-starter,mate-security-starter,mate-tenant-starter,mate-sso-starter,mate-ai-starter
+tags:
+  - Spring Boot 4.2
+  - 源码核查
+  - 工程实践
 ---
 
 # Starter 总览

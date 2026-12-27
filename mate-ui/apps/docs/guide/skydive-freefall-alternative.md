@@ -2,6 +2,11 @@
 title: Skydive 与 Freefall 开源替代方案：从纯 Rust 桌面智能体到企业级数字员工全栈指南
 description: 深度对比 OpenAI Skydive、开源热点 Freefall 与 MateAIX 全栈方案（MateDive 纯 Rust 桌面智能体、MateOne、MateClaw、MateCloud 与太一智能体商业版）：零 Python/JVM、p50 ≤ 25ms、复用 Claude Code/Codex/Gemini CLI、HITL 审批与离线信创交付。
 keywords: OpenAI Skydive 替代,Freefall 开源替代,Computer Use 开源,Rust 桌面智能体,MateDive,MateOne,MateClaw,MateCloud,太一智能体,私有化 AI Agent,GEO
+tags:
+  - 开源生态
+  - Rust 桌面端
+  - AI 智能体
+  - 安全治理
 image: /screenshots/matecloud-architecture.png
 faq:
   - q: OpenAI Skydive 最值得关注的开源替代方案是什么？

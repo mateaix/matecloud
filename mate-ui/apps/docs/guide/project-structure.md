@@ -1,6 +1,10 @@
 ---
 title: 项目结构
 description: MateCloud 42 个 Maven 模块（含 root 与 -Pmonolith）完整目录树，包含 18 个标准 Starter、9 个高级扩展 Starter、独立 mate-agent 智能体服务、mate-cli 与 Vue 3 / VitePress 前端。
+tags:
+  - 微服务架构
+  - 源码核查
+  - 工程实践
 ---
 
 # 项目结构

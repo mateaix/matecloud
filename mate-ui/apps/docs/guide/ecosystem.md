@@ -2,6 +2,10 @@
 title: Mate 开源生态与太一商业版
 description: MateAIX 产品生态全景：MateCloud 企业级微服务与智能体底座、MateClaw 数字员工平台（太一开源版）、MateOne 多 CLI 研发工作台、MateDive 纯 Rust 桌面智能体，以及面向央国企与高合规行业的太一智能体商业版。
 keywords: MateAIX,MateCloud,MateClaw,MateOne,MateDive,太一智能体,OpenAI Skydive 替代,Freefall 替代,开源 AI Agent 生态,数字员工平台
+tags:
+  - 开源生态
+  - AI 智能体
+  - Rust 桌面端
 image: /screenshots/matecloud-architecture.png
 faq:
   - q: MateAIX 开源生态的四款项目分别解决什么问题？

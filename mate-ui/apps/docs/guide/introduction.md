@@ -1,3 +1,12 @@
+---
+title: MateCloud 简介
+description: MateCloud 是基于 Java 21、Spring Boot 4.2.1、Spring Cloud 2026.0.1、Dubbo 3.3.8 与 Spring AI 2.1.1 的 AI 原生多租户 DDD 微服务脚手架。
+tags:
+  - 微服务架构
+  - Spring Boot 4.2
+  - DDD
+---
+
 # 简介
 
 > **一句话定义**：**MateCloud** 是基于 Java 21、Spring Boot 4.2.1、Spring Cloud 2026.0.1、Dubbo 3.3.8 与 Spring AI 2.1.1 的 **AI 原生多租户 DDD 微服务脚手架**，内置独立智能体平台 `mate-agent`（`:9070`），是 MateAIX 开源生态（`MateDive` / `MateOne` / `MateClaw` / `MateCloud`）的云端治理底座。
@@ -38,6 +47,6 @@ MateCloud 严格遵循 **DDD（领域驱动设计）** 与 **CQRS**，采用当�
 
 ## 开源协议
 
-想先验证文档里的每一项能力是否真正落地，或了解核心技术栈取舍？建议继续阅读 **[全仓源码实现核查矩阵](/guide/source-audit-matrix)** 与 **[技术栈深度选型与权衡](/architecture/tech-stack-decisions)**。
+想先验证文档里的每一项能力是否真正落地，或了解核心技术栈取舍？建议继续阅读 **[大模型时代为何需要 Java 智能体](/architecture/why-java-agents-in-llm-era)**、**[全仓源码实现核查矩阵](/guide/source-audit-matrix)** 与 **[技术栈深度选型与权衡](/architecture/tech-stack-decisions)**。
 
 MateCloud 基于 [Apache License 2.0](https://github.com/matevip/matecloud/blob/main/LICENSE) 开源。

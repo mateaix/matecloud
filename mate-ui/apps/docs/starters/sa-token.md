@@ -1,6 +1,9 @@
 ---
 title: mate-sa-token-starter
 description: Sa-Token 1.46.0（Spring Boot 4 适配）双栈认证鉴权 Starter：通过 @ComponentScan 隔离 Servlet 与 WebFlux，内置 RedisStpInterface 与超管通配权限。
+tags:
+  - 安全治理
+  - Spring Boot 4.2
 ---
 
 # mate-sa-token-starter
