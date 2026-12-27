@@ -14,7 +14,7 @@
     "clean": "turbo clean && rm -rf node_modules"
   },
   "devDependencies": {
-    "turbo": "^2.9.6",
+    "turbo": "^2.11.17",
     "typescript": "^6.0.2"
   }
 }

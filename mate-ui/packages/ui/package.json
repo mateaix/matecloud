@@ -9,9 +9,9 @@
     "element-plus": "^2.13.7",
     "@vscode/markdown-it-katex": "^1.1.1",
     "highlight.js": "^11.10.0",
-    "katex": "^0.16.11",
-    "markdown-it": "^14.1.0",
-    "vue": "^3.5.32"
+    "katex": "^0.18.11",
+    "markdown-it": "^14.4.0",
+    "vue": "^3.5.48"
   },
   "devDependencies": {
     "@types/katex": "^0.16.7",

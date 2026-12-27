@@ -21,26 +21,26 @@
     "@vue-flow/core": "^1.48.2",
     "@vue-flow/minimap": "^1.5.4",
     "@vueuse/core": "^12.0.0",
-    "axios": "^1.7.0",
-    "echarts": "^5.5.1",
+    "axios": "^1.23.0",
+    "echarts": "^6.1.0",
     "element-plus": "^2.13.7",
     "lucide-vue-next": "^0.468.0",
     "pdfjs-dist": "^4.7.76",
     "pinia": "^3.0.4",
     "pinia-plugin-persistedstate": "^4.0.0",
-    "vue": "^3.5.32",
-    "vue-i18n": "11.3.2",
+    "vue": "^3.5.48",
+    "vue-i18n": "^11.7.0",
     "vue-router": "4.6.4"
   },
   "devDependencies": {
     "@matecloud/eslint-config": "workspace:*",
     "@matecloud/tsconfig": "workspace:*",
-    "@vitejs/plugin-vue": "^6.0.5",
+    "@vitejs/plugin-vue": "^6.1.2",
     "typescript": "^6.0.2",
     "unocss": "^66.6.8",
     "unplugin-auto-import": "^19.0.0",
     "unplugin-vue-components": "^28.0.0",
-    "vite": "^8.0.8",
+    "vite": "^8.4.6",
     "vue-tsc": "^2.2.0"
   }
 }
