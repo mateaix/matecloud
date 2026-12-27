@@ -3,6 +3,7 @@ package vip.mate.agent.application;
 import org.junit.jupiter.api.Test;
 import vip.mate.agent.application.command.SkillPackageCommandService;
 import vip.mate.agent.application.command.SkillPackageCommandService.CreateSkillCommand;
+import vip.mate.agent.application.command.SkillPackageCommandService.UpdateSkillCommand;
 import vip.mate.agent.domain.adapter.repository.IAgentSkillBindingRepository;
 import vip.mate.agent.domain.adapter.repository.ISkillPackageRepository;
 import vip.mate.agent.domain.model.aggregate.SkillPackageAggregate;
@@ -61,7 +62,17 @@ class SkillPackageCommandServiceTest {
         assertThat(bindings).hasSize(1);
         assertThat(created.getInstallCount()).isEqualTo(1);
 
+        SkillPackageAggregate updated = svc.updateSkill(created.getId(), new UpdateSkillCommand(
+                "API Lint v2", "2.0.0", "qa", "updated desc", "new prompt", null, ResourceShareScope.GLOBAL));
+        assertThat(updated.getName()).isEqualTo("API Lint v2");
+        assertThat(updated.getVersion()).isEqualTo("2.0.0");
+        assertThat(updated.getShareScope()).isEqualTo(ResourceShareScope.GLOBAL);
+
+        svc.toggleEnabled(created.getId(), false);
+        assertThat(updated.getEnabled()).isZero();
+
         created.setBuiltIn(1);
         assertThatThrownBy(() -> svc.deleteSkill(created.getId())).isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> svc.toggleEnabled(created.getId(), true)).isInstanceOf(BizException.class);
     }
 }

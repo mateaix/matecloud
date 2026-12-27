@@ -117,6 +117,9 @@ public class AgentContextAssemblerService {
                 List<SkillPackageAggregate> allSkills = skillService.listSkills(null, null);
                 StringBuilder skillBuf = new StringBuilder();
                 for (SkillPackageAggregate s : allSkills) {
+                    if (s.getEnabled() != null && s.getEnabled() == 0) {
+                        continue;
+                    }
                     if (codes.contains(s.getCode())) {
                         activeSkillCodes.add(s.getCode());
                         skillBuf.append("### 技能：").append(s.getName()).append(" (`").append(s.getCode()).append("`)\n");

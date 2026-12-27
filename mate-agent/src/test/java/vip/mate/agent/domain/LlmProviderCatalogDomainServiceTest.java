@@ -15,8 +15,13 @@ class LlmProviderCatalogDomainServiceTest {
 
     @Test
     void exposesPresetsValidatesUrlsAndNormalizesEndpoints() {
-        assertEquals(18, service.listPresets().size());
+        long chatPresets = service.listPresets().stream().filter(p -> p.purpose() == vip.mate.agent.types.enums.LlmPurpose.CHAT).count();
+        long embedPresets = service.listPresets().stream().filter(p -> p.purpose() == vip.mate.agent.types.enums.LlmPurpose.EMBEDDING).count();
+        assertEquals(18, chatPresets);
+        assertEquals(4, embedPresets);
         assertTrue(service.findPreset("deepseek").isPresent());
+        assertTrue(service.findPreset("openai-embedding").isPresent());
+        assertTrue(service.findPreset("siliconflow-embedding").isPresent());
         assertTrue(service.findPreset("anthropic").isPresent());
         assertTrue(service.findPreset("volces").isPresent());
         assertTrue(service.findPreset("hunyuan").isPresent());
@@ -33,6 +38,10 @@ class LlmProviderCatalogDomainServiceTest {
                 service.normalizeChatCompletionsUrl("https://api.anthropic.com", LlmProtocol.ANTHROPIC));
         assertEquals("http://host.docker.internal:11434/api/tags",
                 service.normalizeModelsUrl("http://host.docker.internal:11434/v1", LlmProtocol.OLLAMA));
+        assertEquals("https://api.openai.com/v1/embeddings",
+                service.normalizeEmbeddingsUrl("https://api.openai.com/v1", LlmProtocol.OPENAI_COMPAT));
+        assertEquals("http://host.docker.internal:11434/api/embeddings",
+                service.normalizeEmbeddingsUrl("http://host.docker.internal:11434/v1", LlmProtocol.OLLAMA));
 
         // Allows local/LAN HTTP gateways, blocks remote HTTP & cloud metadata IP
         service.validateBaseUrl("http://127.0.0.1:3000/v1", LlmProtocol.OPENAI_COMPAT);

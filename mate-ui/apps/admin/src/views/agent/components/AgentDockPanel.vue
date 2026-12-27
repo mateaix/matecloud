@@ -226,6 +226,14 @@
         暂无步骤轨迹。发送消息后可在此查看知识库引用、记忆召回与每步耗时/Token 消耗。
       </div>
       <template v-else>
+        <section v-if="skillSteps.length" class="dock-sec">
+          <div class="dock-sec-title">已挂载技能</div>
+          <div v-for="sk in skillSteps" :key="sk.id" class="ctx-item">
+            <div class="ctx-title">{{ sk.contentSummary }}</div>
+            <pre v-if="sk.artifactJson" class="dock-pre">{{ pretty(sk.artifactJson) }}</pre>
+          </div>
+        </section>
+
         <section v-if="knowledgeSteps.length" class="dock-sec">
           <div class="dock-sec-title">知识库引用（RAG）</div>
           <div v-for="ks in knowledgeSteps" :key="ks.id" class="ctx-item">
@@ -281,7 +289,7 @@ const TABS: Array<{ key: DockTabKey; label: string }> = [
   { key: 'files', label: '文件 & Diff' },
   { key: 'terminal', label: '终端' },
   { key: 'handoff', label: '接管' },
-  { key: 'context', label: '轨迹' },
+  { key: 'context', label: '上下文' },
 ]
 
 const TERM_PRESETS = ['git status', 'git diff --stat', 'ls']
@@ -322,6 +330,7 @@ const diffLines = computed(() =>
 const allSteps = computed(() => props.steps || [])
 const knowledgeSteps = computed(() => allSteps.value.filter((s) => s.toolName === 'knowledge_rag'))
 const memorySteps = computed(() => allSteps.value.filter((s) => s.toolName === 'memory_recall'))
+const skillSteps = computed(() => allSteps.value.filter((s) => s.toolName === 'skill_inject'))
 const totalTokens = computed(() => allSteps.value.reduce((sum, s) => sum + (s.tokenCost || 0), 0))
 const totalLatency = computed(() => allSteps.value.reduce((sum, s) => sum + (s.latencyMs || 0), 0))
 
@@ -495,7 +504,7 @@ watch(() => props.taskId, () => {
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--mc-divider-subtle, #e2e8f0);
-  background: var(--mc-surface, #fff);
+  background: var(--mc-bg-elevated, #fff);
   min-height: 0;
 }
 .dock-header {
@@ -511,7 +520,7 @@ watch(() => props.taskId, () => {
   border: none; background: transparent; cursor: pointer;
   color: var(--mc-text-muted, #64748b); display: inline-flex; padding: 4px; border-radius: 6px;
 }
-.dock-close:hover { background: var(--mc-surface-muted, #f1f5f9); }
+.dock-close:hover { background: var(--mc-bg-soft, #f1f5f9); }
 .dock-tabs {
   display: flex;
   gap: 2px;
@@ -543,7 +552,7 @@ watch(() => props.taskId, () => {
 
 .ws-bar {
   display: flex; align-items: center; gap: 6px;
-  padding: 6px 9px; border-radius: 8px; background: var(--mc-surface-muted, #f8fafc);
+  padding: 6px 9px; border-radius: 8px; background: var(--mc-bg-soft, #f8fafc);
   border: 1px solid var(--mc-divider-subtle, #e2e8f0);
 }
 .ws-branch { font-family: ui-monospace, monospace; font-size: 11.5px; font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -556,7 +565,7 @@ watch(() => props.taskId, () => {
   display: flex; align-items: center; gap: 6px; border: none; background: transparent;
   padding: 4px 6px; border-radius: 6px; cursor: pointer; text-align: left; font-size: 12px;
 }
-.file-row:hover { background: var(--mc-surface-muted, #f1f5f9); }
+.file-row:hover { background: var(--mc-bg-soft, #f1f5f9); }
 .file-row.active { background: rgb(37 99 235 / 0.1); color: #1d4ed8; }
 .f-kind { font-family: ui-monospace, monospace; font-size: 10px; color: var(--mc-text-muted, #64748b); }
 .f-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; }
@@ -576,7 +585,7 @@ watch(() => props.taskId, () => {
 
 .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .preset-chip {
-  border: 1px solid var(--mc-border, #cbd5e1); background: var(--mc-surface-muted, #f8fafc);
+  border: 1px solid var(--mc-border, #cbd5e1); background: var(--mc-bg-soft, #f8fafc);
   border-radius: 999px; padding: 2px 9px; font-size: 11px; font-family: ui-monospace, monospace; cursor: pointer;
 }
 .preset-chip:hover { border-color: #2563eb; color: #2563eb; }
@@ -588,7 +597,7 @@ watch(() => props.taskId, () => {
 .term-meta.err { color: #dc2626; }
 
 .handoff-card {
-  padding: 10px 12px; border-radius: 8px; background: var(--mc-surface-muted, #f8fafc);
+  padding: 10px 12px; border-radius: 8px; background: var(--mc-bg-soft, #f8fafc);
   border: 1px solid var(--mc-divider-subtle, #e2e8f0);
 }
 .hc-top { display: flex; align-items: center; justify-content: space-between; }
@@ -609,7 +618,7 @@ watch(() => props.taskId, () => {
 .traj-list { display: flex; flex-direction: column; gap: 4px; }
 .traj-row {
   display: flex; align-items: center; gap: 6px; padding: 5px 8px;
-  border-radius: 7px; background: var(--mc-surface-muted, #f8fafc);
+  border-radius: 7px; background: var(--mc-bg-soft, #f8fafc);
   border: 1px solid var(--mc-divider-subtle, #e2e8f0); font-size: 11px;
 }
 .traj-no { font-family: ui-monospace, monospace; color: var(--mc-text-muted, #64748b); width: 24px; }

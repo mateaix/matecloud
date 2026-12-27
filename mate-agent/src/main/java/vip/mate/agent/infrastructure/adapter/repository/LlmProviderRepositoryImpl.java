@@ -40,6 +40,7 @@ public class LlmProviderRepositoryImpl implements ILlmProviderRepository {
         LambdaQueryWrapper<LlmProviderPO> qw = new LambdaQueryWrapper<LlmProviderPO>()
                 .eq(LlmProviderPO::getTenantId, resolved)
                 .orderByDesc(LlmProviderPO::getIsActive)
+                .orderByAsc(LlmProviderPO::getPriority)
                 .orderByDesc(LlmProviderPO::getEnabled)
                 .orderByAsc(LlmProviderPO::getProviderCode);
         if (purpose != null) {

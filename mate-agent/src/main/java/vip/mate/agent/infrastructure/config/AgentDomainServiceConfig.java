@@ -12,8 +12,11 @@ import vip.mate.agent.domain.service.CronScheduleDomainService;
 import vip.mate.agent.domain.service.DlpRedactionDomainService;
 import vip.mate.agent.domain.service.ImRoutingDomainService;
 import vip.mate.agent.domain.service.KnowledgeSearchDomainService;
+import vip.mate.agent.domain.service.LlmHealthRegistry;
+import vip.mate.agent.domain.service.LlmModelCapabilityClassifier;
 import vip.mate.agent.domain.service.LlmProviderCatalogDomainService;
 import vip.mate.agent.domain.service.MbtiPersonaCatalogService;
+import vip.mate.agent.domain.service.MemoryMaintenanceDomainService;
 import vip.mate.agent.domain.service.MemoryRetrievalDomainService;
 import vip.mate.agent.domain.service.PayloadOffloadDomainService;
 import vip.mate.agent.domain.service.PluginManifestDomainService;
@@ -61,6 +64,11 @@ public class AgentDomainServiceConfig {
     @Bean
     public MemoryRetrievalDomainService memoryRetrievalDomainService() {
         return new MemoryRetrievalDomainService();
+    }
+
+    @Bean
+    public MemoryMaintenanceDomainService memoryMaintenanceDomainService() {
+        return new MemoryMaintenanceDomainService();
     }
 
     @Bean
@@ -136,5 +144,15 @@ public class AgentDomainServiceConfig {
     @Bean
     public LlmProviderCatalogDomainService llmProviderCatalogDomainService() {
         return new LlmProviderCatalogDomainService();
+    }
+
+    @Bean
+    public LlmModelCapabilityClassifier llmModelCapabilityClassifier() {
+        return new LlmModelCapabilityClassifier();
+    }
+
+    @Bean
+    public LlmHealthRegistry llmHealthRegistry() {
+        return new LlmHealthRegistry();
     }
 }

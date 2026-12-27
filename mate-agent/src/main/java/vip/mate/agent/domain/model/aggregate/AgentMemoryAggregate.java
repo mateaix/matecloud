@@ -59,6 +59,23 @@ public class AgentMemoryAggregate extends BaseEntity {
         this.lastRecalledAt = LocalDateTime.now();
     }
 
+    public void update(MemoryTier tier, String title, String content, String tags, Integer importance) {
+        if (title != null && title.isBlank()) {
+            throw new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(), "title cannot be blank");
+        }
+        if (content != null && content.isBlank()) {
+            throw new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(), "content cannot be blank");
+        }
+        if (importance != null && (importance < 1 || importance > 10)) {
+            throw new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(), "importance must be in [1, 10]");
+        }
+        if (tier != null) this.tier = tier;
+        if (title != null) this.title = title.trim();
+        if (content != null) this.content = content.trim();
+        if (tags != null) this.tags = tags.trim();
+        if (importance != null) this.importance = importance;
+    }
+
     public void pin(boolean value) {
         this.pinned = value ? 1 : 0;
     }

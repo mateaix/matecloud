@@ -52,7 +52,7 @@ const offloadedCount = computed(() => props.steps.filter((s) => Boolean(s.artifa
   margin: 6px 0;
   border: 1px solid var(--mc-divider-subtle, #e2e8f0);
   border-radius: 8px;
-  background: var(--mc-surface-muted, #f8fafc);
+  background: var(--mc-bg-soft, #f8fafc);
   overflow: hidden;
 }
 .process-toggle {

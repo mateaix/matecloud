@@ -4,7 +4,7 @@
       <div class="hitl-title-row">
         <ShieldAlert :size="16" class="hitl-icon" />
         <span class="hitl-title">{{ gate.title }}</span>
-        <span class="hitl-risk">{{ gate.riskLevel }}</span>
+        <AiRiskBadge :level="gate.riskLevel" compact />
         <span class="hitl-status">{{ statusLabel }}</span>
       </div>
       <code class="hitl-tool">{{ gate.toolName }}</code>
@@ -54,6 +54,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ShieldAlert } from 'lucide-vue-next'
+import { AiRiskBadge } from '@matecloud/ui'
 import type { ApprovalGateView } from '@matecloud/core'
 
 const props = defineProps<{
@@ -90,17 +91,30 @@ const formattedPayload = computed(() => {
 
 <style scoped>
 .hitl-card {
-  border: 1px solid #f59e0b;
+  border: 1px solid color-mix(in srgb, var(--mc-warning, #f79009) 45%, var(--mc-border, #eaecf0));
   border-left-width: 4px;
+  border-left-color: var(--mc-warning, #f79009);
   border-radius: 10px;
   padding: 12px 14px;
-  background: var(--mc-surface, #fffbeb);
+  background: var(--mc-warning-soft, #fffaeb);
   margin: 8px 0;
 }
-.hitl-card.risk-l2 { border-color: #ef4444; background: rgb(254 242 242 / 0.7); }
+.hitl-card.risk-l2 {
+  border-color: color-mix(in srgb, var(--mc-danger, #f04438) 45%, var(--mc-border, #eaecf0));
+  border-left-color: var(--mc-danger, #f04438);
+  background: var(--mc-danger-soft, #fef3f2);
+}
 .hitl-card.status-approved,
-.hitl-card.status-approved_session { border-color: #10b981; background: rgb(236 253 245 / 0.65); }
-.hitl-card.status-rejected { border-color: #94a3b8; background: rgb(248 250 252 / 0.8); }
+.hitl-card.status-approved_session {
+  border-color: color-mix(in srgb, var(--mc-success, #17b26a) 45%, var(--mc-border, #eaecf0));
+  border-left-color: var(--mc-success, #17b26a);
+  background: var(--mc-success-soft, #ecfdf3);
+}
+.hitl-card.status-rejected {
+  border-color: var(--mc-border, #eaecf0);
+  border-left-color: var(--mc-text-muted, #676f83);
+  background: var(--mc-bg-soft, #f9fafb);
+}
 
 .hitl-header {
   display: flex;
@@ -110,36 +124,39 @@ const formattedPayload = computed(() => {
   flex-wrap: wrap;
 }
 .hitl-title-row { display: flex; align-items: center; gap: 6px; }
-.hitl-title { font-weight: 600; font-size: 13px; color: var(--mc-text-primary, #0f172a); }
-.hitl-risk, .hitl-status {
+.hitl-title { font-weight: 600; font-size: 13px; color: var(--mc-text-primary, #101828); }
+.hitl-status {
   font-size: 11px;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgb(239 68 68 / 0.14);
-  color: #b91c1c;
+  background: var(--mc-bg-elevated, #fff);
+  color: var(--mc-text-secondary, #354052);
+  border: 1px solid var(--mc-border, #eaecf0);
 }
-.hitl-status { background: rgb(15 23 42 / 0.08); color: var(--mc-text-secondary, #334155); }
 .hitl-tool {
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: rgb(15 23 42 / 0.06);
-  color: var(--mc-text-secondary, #475569);
+  background: var(--mc-bg-elevated, #fff);
+  color: var(--mc-text-secondary, #354052);
+  border: 1px solid var(--mc-border, #eaecf0);
 }
-.hitl-summary { margin: 8px 0; font-size: 13px; color: var(--mc-text-secondary, #334155); }
+.hitl-summary { margin: 8px 0; font-size: 13px; color: var(--mc-text-secondary, #354052); }
 .hitl-block { margin-top: 8px; }
-.hitl-block-label { font-size: 11px; font-weight: 600; color: var(--mc-text-muted, #64748b); margin-bottom: 4px; }
+.hitl-block-label { font-size: 11px; font-weight: 600; color: var(--mc-text-muted, #676f83); margin-bottom: 4px; }
 .hitl-pre {
   margin: 0;
   padding: 8px;
   border-radius: 6px;
-  background: rgb(15 23 42 / 0.05);
+  background: var(--mc-bg-elevated, #fff);
+  border: 1px solid var(--mc-border, #eaecf0);
+  color: var(--mc-text-primary, #101828);
   font-size: 12px;
   overflow-x: auto;
   max-height: 160px;
 }
-.hitl-rollback-text { font-size: 12px; color: #0f766e; }
+.hitl-rollback-text { font-size: 12px; color: var(--mc-success-strong, #067647); }
 .hitl-actions {
   margin-top: 10px;
   display: flex;
@@ -148,5 +165,5 @@ const formattedPayload = computed(() => {
   flex-wrap: wrap;
 }
 .hitl-comment { flex: 1; min-width: 160px; }
-.hitl-decided { margin-top: 8px; font-size: 12px; color: var(--mc-text-muted, #64748b); }
+.hitl-decided { margin-top: 8px; font-size: 12px; color: var(--mc-text-muted, #676f83); }
 </style>

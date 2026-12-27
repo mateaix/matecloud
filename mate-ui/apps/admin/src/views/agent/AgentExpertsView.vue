@@ -50,7 +50,7 @@
             <span class="meta-chip">{{ p.roleType }}</span>
             <span v-if="p.mbtiType" class="member-tag">{{ p.mbtiType }}</span>
             <span class="meta-chip">{{ p.hitlPolicy }}</span>
-            <span class="meta-chip risk">{{ p.riskCeiling }}</span>
+            <AiRiskBadge :level="p.riskCeiling" compact />
           </div>
           <div v-if="p.kind === 'TEAM' && p.memberCodes.length" class="meta-line">
             <span v-for="m in p.memberCodes" :key="m" class="member-tag">@{{ m }}</span>
@@ -88,25 +88,39 @@
       </MateCatalogCard>
     </div>
 
-    <div v-else-if="activeTab === 'skills'" class="catalog-grid">
-      <MateCatalogCard
-        v-for="s in skills"
-        :key="s.id"
-        :title="s.name"
-        :code="s.code"
-        :description="s.description"
-        compact
-      >
-        <template #icon><Wrench :size="20" /></template>
-        <template #status>
-          <MateBadge type="info">{{ s.shareScope }}</MateBadge>
-          <MateBadge type="success">v{{ s.version }}</MateBadge>
-        </template>
-        <template #footer-left><span>安装 {{ s.installCount }} 次</span></template>
-        <template #footer-right>
-          <el-button size="small" type="primary" @click="quickBindSkill(s.code)">挂载到 ops-sre</el-button>
-        </template>
-      </MateCatalogCard>
+    <div v-else-if="activeTab === 'skills'">
+      <div class="workbench-bar">
+        <AiAgentSelector
+          v-model="targetSkillAgent"
+          :agents="profiles"
+          variant="select"
+          label="绑定目标"
+          placeholder="选择目标专家/团队"
+          style="width: 280px"
+          @update:model-value="loadBoundSkillsForTarget"
+        />
+        <el-input v-model="skillQuery" clearable placeholder="搜索技能名称或编码..." style="width: 220px" />
+        <el-select v-model="skillCategory" clearable placeholder="全部分类" style="width: 140px">
+          <el-option v-for="c in skillCategories" :key="c" :label="c" :value="c" />
+        </el-select>
+        <el-button type="primary" @click="openSkillCreate">
+          <Plus :size="14" /> 新建技能
+        </el-button>
+      </div>
+      <div class="catalog-grid">
+        <AiSkillCard
+          v-for="s in filteredSkills"
+          :key="s.id"
+          :skill="s"
+          :bound="targetBoundSkills.includes(s.code)"
+          :show-bind-toggle="Boolean(targetSkillAgent)"
+          @toggle-bind="onToggleSkillBind"
+          @toggle-enabled="onToggleSkillEnabled"
+          @edit="openSkillEdit"
+          @delete="onDeleteSkill"
+        />
+      </div>
+      <div v-if="!filteredSkills.length" class="empty-tip">暂无匹配技能包</div>
     </div>
 
     <div v-else-if="activeTab === 'connectors'" class="catalog-grid">
@@ -158,7 +172,7 @@
         <span class="acp-label">ACP 外委运行时</span>
         <div class="acp-chips">
           <div v-for="b in acpBackends" :key="b.type" class="acp-chip" :title="b.detail">
-            <span class="acp-dot" :class="b.enabled && b.available ? 'ok' : (b.enabled ? 'warn' : 'off')" />
+            <AiStatusDot :state="b.enabled && b.available ? 'online' : (b.enabled ? 'pending' : 'offline')" />
             <span class="acp-name">{{ b.displayName }}</span>
             <span class="acp-state">{{ b.enabled && b.available ? '就绪' : (b.enabled ? '未安装' : '未启用') }}</span>
           </div>
@@ -178,9 +192,7 @@
           <Wrench :size="20" />
         </template>
         <template #status>
-          <MateBadge :type="t.riskLevel === 'L0' ? 'success' : t.riskLevel === 'L1' ? 'warning' : 'danger'">
-            {{ t.riskLevel }}
-          </MateBadge>
+          <AiRiskBadge :level="t.riskLevel" :requires-rollback="t.requiresRollbackPlan" compact />
         </template>
         <template #footer-left>
           <span>{{ t.requiresRollbackPlan ? '强制回滚预案' : '无副作用/预演' }}</span>
@@ -217,31 +229,14 @@
           </el-select>
         </el-form-item>
         <el-form-item label="绑定模型">
-          <el-select
+          <AiModelPicker
             v-model="form.modelCode"
+            :options="modelPool?.chatModels || []"
+            :resolve-logo="getProviderLogo"
             clearable
-            filterable
             allow-create
-            default-first-option
             placeholder="留空则跟随「模型管理」中激活的默认模型"
-            style="width: 100%"
-          >
-            <el-option
-              v-for="opt in modelPool?.chatModels || []"
-              :key="opt.ref"
-              :label="`${opt.providerName} · ${opt.modelName}${opt.reasoning ? ' (推理)' : ''}`"
-              :value="opt.ref"
-            >
-              <span style="display: inline-flex; align-items: center; gap: 8px">
-                <img
-                  :src="getProviderLogo(opt.providerCode)"
-                  style="width: 16px; height: 16px; object-fit: contain; border-radius: 3px; flex-shrink: 0"
-                  alt=""
-                />
-                <span>{{ opt.providerName }} · {{ opt.modelName }}{{ opt.reasoning ? ' (推理)' : '' }}</span>
-              </span>
-            </el-option>
-          </el-select>
+          />
         </el-form-item>
         <el-form-item label="MBTI 人格模板">
           <el-select v-model="form.mbtiType" clearable placeholder="可选（16 型人格）" style="width: 100%">
@@ -257,6 +252,41 @@
         <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
       </template>
     </MateDrawer>
+    <MateDrawer v-model="skillDrawerVisible" :title="editingSkillId ? '编辑技能包' : '新建技能包'" size="520px">
+      <el-form :model="skillForm" label-position="top">
+        <el-form-item label="唯一编码 (code)" required>
+          <el-input v-model="skillForm.code" :disabled="Boolean(editingSkillId)" placeholder="如 ddd-code-review" />
+        </el-form-item>
+        <el-form-item label="技能名称" required>
+          <el-input v-model="skillForm.name" placeholder="展示名称" />
+        </el-form-item>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px">
+          <el-form-item label="版本">
+            <el-input v-model="skillForm.version" placeholder="1.0.0" />
+          </el-form-item>
+          <el-form-item label="分类">
+            <el-input v-model="skillForm.category" placeholder="engineering" />
+          </el-form-item>
+          <el-form-item label="可见范围">
+            <el-select v-model="skillForm.shareScope" style="width: 100%">
+              <el-option label="私有 (PRIVATE)" value="PRIVATE" />
+              <el-option label="租户 (TENANT)" value="TENANT" />
+              <el-option label="全局 (GLOBAL)" value="GLOBAL" />
+            </el-select>
+          </el-form-item>
+        </div>
+        <el-form-item label="技能描述">
+          <el-input v-model="skillForm.description" type="textarea" :rows="2" />
+        </el-form-item>
+        <el-form-item label="Prompt 规则模板">
+          <el-input v-model="skillForm.promptTemplate" type="textarea" :rows="5" placeholder="注入至专家 System Prompt 的可执行规范..." />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="skillDrawerVisible = false">取消</el-button>
+        <el-button type="primary" :loading="skillSaving" @click="saveSkill">保存</el-button>
+      </template>
+    </MateDrawer>
   </MatePageCard>
 </template>
 
@@ -264,7 +294,20 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Bot, Plus, Users, Wrench } from 'lucide-vue-next'
-import { MateBadge, MateCatalogCard, MateDrawer, MateMessage, MateMessageBox, MatePageCard } from '@matecloud/ui'
+import {
+  AiAgentSelector,
+  AiModelPicker,
+  AiRiskBadge,
+  AiSkillCard,
+  AiStatusDot,
+  MateBadge,
+  MateCatalogCard,
+  MateDrawer,
+  MateMessage,
+  MateMessageBox,
+  MatePageCard,
+  type AiSkillCardItem,
+} from '@matecloud/ui'
 import { getProviderLogo } from '@/utils/providerIcons'
 import {
   agentApi,
@@ -278,6 +321,7 @@ import {
   type ConnectorCatalogEntry,
   type ConnectorInstanceView,
   type MbtiPersonaTemplate,
+  type ResourceShareScope,
   type SkillPackageView,
 } from '@matecloud/core'
 
@@ -291,6 +335,39 @@ const marketplace = ref<AgentProfileView[]>([])
 const mbtiList = ref<MbtiPersonaTemplate[]>([])
 const tools = ref<AgentToolDescriptor[]>([])
 const skills = ref<SkillPackageView[]>([])
+const targetSkillAgent = ref('')
+const targetBoundSkills = ref<string[]>([])
+const skillQuery = ref('')
+const skillCategory = ref('')
+const skillDrawerVisible = ref(false)
+const editingSkillId = ref<string | null>(null)
+const skillSaving = ref(false)
+const skillForm = reactive({
+  code: '',
+  name: '',
+  version: '1.0.0',
+  category: 'engineering',
+  description: '',
+  promptTemplate: '',
+  shareScope: 'TENANT' as ResourceShareScope,
+})
+
+const skillCategories = computed(() =>
+  Array.from(new Set(skills.value.map((s) => s.category).filter(Boolean))),
+)
+
+const filteredSkills = computed(() => {
+  const q = skillQuery.value.trim().toLowerCase()
+  return skills.value.filter((s) => {
+    if (skillCategory.value && s.category !== skillCategory.value) return false
+    if (!q) return true
+    return (
+      s.code.toLowerCase().includes(q)
+      || s.name.toLowerCase().includes(q)
+      || (s.description || '').toLowerCase().includes(q)
+    )
+  })
+})
 const connectorCatalog = ref<ConnectorCatalogEntry[]>([])
 const connectorInstances = ref<ConnectorInstanceView[]>([])
 const acpBackends = ref<AcpBackendInfo[]>([])
@@ -341,6 +418,98 @@ async function load() {
   mbtiList.value = mbRes.data || []
   plugins.value = plRes.data || []
   modelPool.value = mpRes.data || null
+  if (!targetSkillAgent.value && profiles.value.length) {
+    targetSkillAgent.value = profiles.value[0].code
+  }
+  await loadBoundSkillsForTarget(targetSkillAgent.value)
+}
+
+async function loadBoundSkillsForTarget(agentCode: string) {
+  if (!agentCode) {
+    targetBoundSkills.value = []
+    return
+  }
+  const res = await agentApi.listAgentSkills(agentCode).catch(() => ({ data: [] }))
+  targetBoundSkills.value = (res.data || []).map((b) => b.skillCode).filter(Boolean)
+}
+
+async function onToggleSkillBind(skill: AiSkillCardItem, bind: boolean) {
+  if (!targetSkillAgent.value) return
+  if (bind) {
+    await agentApi.bindSkill(targetSkillAgent.value, skill.code)
+    MateMessage.success(`已将 ${skill.name} 绑定至 ${targetSkillAgent.value}`)
+  } else {
+    await agentApi.unbindSkill(targetSkillAgent.value, skill.code)
+    MateMessage.info(`已解绑 ${skill.name}`)
+  }
+  await load()
+}
+
+async function onToggleSkillEnabled(skill: AiSkillCardItem, enabled: boolean) {
+  await agentApi.toggleSkill(skill.id, enabled)
+  await load()
+}
+
+async function onDeleteSkill(skill: AiSkillCardItem) {
+  await agentApi.deleteSkill(skill.id)
+  MateMessage.success('技能已删除')
+  await load()
+}
+
+function openSkillCreate() {
+  editingSkillId.value = null
+  Object.assign(skillForm, {
+    code: '',
+    name: '',
+    version: '1.0.0',
+    category: 'engineering',
+    description: '',
+    promptTemplate: '',
+    shareScope: 'TENANT',
+  })
+  skillDrawerVisible.value = true
+}
+
+function openSkillEdit(s: AiSkillCardItem) {
+  editingSkillId.value = s.id
+  Object.assign(skillForm, {
+    code: s.code,
+    name: s.name,
+    version: s.version || '1.0.0',
+    category: s.category || 'engineering',
+    description: s.description || '',
+    promptTemplate: s.promptTemplate || '',
+    shareScope: (s.shareScope || 'TENANT') as ResourceShareScope,
+  })
+  skillDrawerVisible.value = true
+}
+
+async function saveSkill() {
+  if (!skillForm.name.trim() || (!editingSkillId.value && !skillForm.code.trim())) {
+    MateMessage.warning('请填写技能编码和名称')
+    return
+  }
+  skillSaving.value = true
+  try {
+    if (editingSkillId.value) {
+      await agentApi.updateSkill(editingSkillId.value, {
+        name: skillForm.name,
+        version: skillForm.version,
+        category: skillForm.category,
+        description: skillForm.description,
+        promptTemplate: skillForm.promptTemplate,
+        shareScope: skillForm.shareScope,
+      })
+      MateMessage.success('技能已更新')
+    } else {
+      await agentApi.createSkill({ ...skillForm })
+      MateMessage.success('技能已创建')
+    }
+    skillDrawerVisible.value = false
+    await load()
+  } finally {
+    skillSaving.value = false
+  }
 }
 
 async function togglePlugin(pl: AgentPluginView) {
@@ -351,12 +520,6 @@ async function togglePlugin(pl: AgentPluginView) {
 async function handleFork(m: AgentProfileView) {
   await agentApi.forkProfile(m.id)
   MateMessage.success(`已克隆「${m.name}」到我的专家`)
-  await load()
-}
-
-async function quickBindSkill(skillCode: string) {
-  await agentApi.bindSkill('ops-sre', skillCode)
-  MateMessage.success(`技能 ${skillCode} 已挂载至 ops-sre`)
   await load()
 }
 
@@ -445,12 +608,25 @@ onMounted(load)
   gap: 14px;
   margin-top: 8px;
 }
+.workbench-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.empty-tip {
+  padding: 24px;
+  text-align: center;
+  color: var(--mc-text-muted, #676f83);
+  font-size: 13px;
+}
 .meta-line { display: flex; flex-wrap: wrap; gap: 6px; }
 .meta-chip {
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 6px;
-  background: var(--mc-surface-muted, #f1f5f9);
+  background: var(--mc-bg-soft, #f1f5f9);
   color: var(--mc-text-secondary, #475569);
 }
 .meta-chip.risk { background: rgb(239 68 68 / 0.1); color: #b91c1c; }
@@ -465,14 +641,14 @@ onMounted(load)
 .tools-tab-body { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .acp-strip {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 10px 12px; border-radius: 10px; background: var(--mc-surface-muted, #f8fafc);
+  padding: 10px 12px; border-radius: 10px; background: var(--mc-bg-soft, #f8fafc);
   border: 1px solid var(--mc-divider-subtle, #e2e8f0);
 }
 .acp-label { font-size: 12px; font-weight: 600; color: var(--mc-text-secondary, #475569); }
 .acp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .acp-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
-  border-radius: 999px; background: var(--mc-surface, #fff);
+  border-radius: 999px; background: var(--mc-bg-elevated, #fff);
   border: 1px solid var(--mc-divider-subtle, #e2e8f0); font-size: 12px;
 }
 .acp-dot { width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }

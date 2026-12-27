@@ -160,6 +160,32 @@ class AgentCommandServiceReviewTest {
         service.regenerateLastTurn(task.getId(), null);
         assertThat(savedSteps.size()).isGreaterThan(beforeRegen);
 
+        // /help slash command responds cleanly without crashing.
+        service.postMessage(task.getId(), "/help");
+        assertThat(savedSteps).anyMatch(s -> "slash_help".equals(s.getToolName()));
+
+        // Fork session creates an independent branch with copied history.
+        AgentTaskAggregate branch = service.forkTask(task.getId(), null);
+        assertThat(branch.getId()).isNotEqualTo(task.getId());
+        assertThat(branch.getTitle()).startsWith("[分支]");
+        assertThat(savedSteps.stream().filter(s -> branch.getId().equals(s.getTaskId())).count()).isGreaterThan(0);
+
+        // Edit earlier step branches cleanly without mutating original history.
+        String firstMsgId = savedSteps.stream()
+                .filter(s -> task.getId().equals(s.getTaskId()) && s.getKind() == StepKind.MESSAGE)
+                .findFirst().orElseThrow().getId();
+        AgentTaskAggregate editedBranch = service.editAndResend(task.getId(), firstMsgId, "改写后的提问", null);
+        assertThat(editedBranch.getId()).isNotEqualTo(task.getId());
+        assertThat(savedSteps.stream()
+                .anyMatch(s -> editedBranch.getId().equals(s.getTaskId())
+                        && s.getContentSummary() != null
+                        && s.getContentSummary().contains("改写后的提问"))).isTrue();
+
+        // Markdown export contains title and transcript.
+        String md = service.exportMarkdown(task.getId());
+        assertThat(md).contains("# DDD 分层讨论");
+        assertThat(md).contains("解释 DDD 分层");
+
         service.deleteTask(task.getId());
         assertThat(deletedIds).containsExactly(task.getId());
     }

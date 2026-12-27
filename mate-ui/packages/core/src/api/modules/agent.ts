@@ -413,6 +413,40 @@ export interface MemoryRecallHit {
   pinned: boolean
 }
 
+export interface MemoryStatsView {
+  total: number
+  pinnedCount: number
+  episodicCount: number
+  semanticCount: number
+  proceduralCount: number
+  totalRecalls: number
+  duplicateCandidateCount: number
+}
+
+export interface MemoryDedupResult {
+  scanned: number
+  removed: number
+}
+
+export interface MemoryUpdateCommand {
+  tier?: MemoryTier
+  title?: string
+  content?: string
+  tags?: string
+  importance?: number
+}
+
+export interface SkillSaveCommand {
+  code?: string
+  name: string
+  version?: string
+  category?: string
+  description?: string
+  promptTemplate?: string
+  toolBindingsJson?: string
+  shareScope?: ResourceShareScope
+}
+
 export interface SkillPackageView {
   id: string
   tenantId: string
@@ -532,6 +566,20 @@ export const agentApi = {
   },
   deleteTask(id: string) {
     return client.delete<any, Result<void>>(`/agent/tasks/${id}`)
+  },
+  forkTask(id: string, upToStepId?: string) {
+    return client.post<any, Result<AgentTaskDetailView>>(`/agent/tasks/${encodeURIComponent(id)}/fork`, null, {
+      params: upToStepId ? { upToStepId } : undefined,
+    })
+  },
+  editTaskStep(id: string, stepId: string, message: string, options?: TurnContextOptions) {
+    return client.post<any, Result<AgentTaskDetailView>>(
+      `/agent/tasks/${encodeURIComponent(id)}/steps/${encodeURIComponent(stepId)}/edit`,
+      { message, ...(options || {}) },
+    )
+  },
+  exportTaskMarkdown(id: string) {
+    return client.get<any, Result<string>>(`/agent/tasks/${encodeURIComponent(id)}/export`)
   },
   approvePlan(id: string) {
     return client.post<any, Result<AgentTaskDetailView>>(`/agent/tasks/${id}/plan/approve`)
@@ -710,15 +758,28 @@ export const agentApi = {
   listMemories(params?: { agentCode?: string; tier?: MemoryTier }) {
     return client.get<any, Result<AgentMemoryView[]>>('/agent/memories', { params })
   },
+  getMemoryStats(agentCode?: string) {
+    return client.get<any, Result<MemoryStatsView>>('/agent/memories/stats', {
+      params: agentCode ? { agentCode } : undefined,
+    })
+  },
   recallMemories(params: { agentCode?: string; query: string; topK?: number }) {
     return client.get<any, Result<MemoryRecallHit[]>>('/agent/memories/recall', { params })
   },
   createMemory(body: { agentCode: string; tier: MemoryTier; title: string; content: string; tags?: string; importance?: number }) {
     return client.post<any, Result<AgentMemoryView>>('/agent/memories', body)
   },
+  updateMemory(id: string, body: MemoryUpdateCommand) {
+    return client.put<any, Result<AgentMemoryView>>(`/agent/memories/${encodeURIComponent(id)}`, body)
+  },
   pinMemory(id: string, pinned: boolean) {
     return client.put<any, Result<AgentMemoryView>>(`/agent/memories/${encodeURIComponent(id)}/pin`, null, {
       params: { pinned },
+    })
+  },
+  dedupMemories(agentCode?: string) {
+    return client.post<any, Result<MemoryDedupResult>>('/agent/memories/dedup', null, {
+      params: agentCode ? { agentCode } : undefined,
     })
   },
   deleteMemory(id: string) {
@@ -729,14 +790,43 @@ export const agentApi = {
       params: agentCode ? { agentCode } : undefined,
     })
   },
+  importMemories(items: Array<{ agentCode?: string; tier?: MemoryTier; title: string; content: string; tags?: string; importance?: number }>, agentCode?: string) {
+    return client.post<any, Result<number>>('/agent/memories/import', items, {
+      params: agentCode ? { agentCode } : undefined,
+    })
+  },
 
   listSkills(params?: { category?: string; scope?: ResourceShareScope }) {
     return client.get<any, Result<SkillPackageView[]>>('/agent/skills', { params })
+  },
+  createSkill(body: SkillSaveCommand) {
+    return client.post<any, Result<SkillPackageView>>('/agent/skills', body)
+  },
+  updateSkill(id: string, body: Omit<SkillSaveCommand, 'code'>) {
+    return client.put<any, Result<SkillPackageView>>(`/agent/skills/${encodeURIComponent(id)}`, body)
+  },
+  toggleSkill(id: string, enabled: boolean) {
+    return client.put<any, Result<SkillPackageView>>(`/agent/skills/${encodeURIComponent(id)}/enabled`, null, {
+      params: { enabled },
+    })
+  },
+  deleteSkill(id: string) {
+    return client.delete<any, Result<void>>(`/agent/skills/${encodeURIComponent(id)}`)
+  },
+  listAgentSkills(agentCode: string) {
+    return client.get<any, Result<Array<{ id: string; agentCode: string; skillCode: string; enabled: number }>>>(
+      `/agent/skills/agent/${encodeURIComponent(agentCode)}`,
+    )
   },
   bindSkill(agentCode: string, skillCode: string) {
     return client.post<any, Result<unknown>>(`/agent/skills/agent/${encodeURIComponent(agentCode)}/bind`, null, {
       params: { skillCode },
     })
+  },
+  unbindSkill(agentCode: string, skillCode: string) {
+    return client.delete<any, Result<void>>(
+      `/agent/skills/agent/${encodeURIComponent(agentCode)}/bind/${encodeURIComponent(skillCode)}`,
+    )
   },
 
   listConnectorCatalog() {
@@ -972,8 +1062,20 @@ export const agentApi = {
   getActiveModelPool() {
     return client.get<any, Result<ActiveModelPoolView>>('/agent/models/active')
   },
+  setActiveModel(body: { providerId: string; model?: string }) {
+    return client.put<any, Result<ActiveModelPoolView>>('/agent/models/active', body)
+  },
   createModelProvider(body: LlmProviderSave) {
     return client.post<any, Result<LlmProviderView>>('/agent/models/providers', body)
+  },
+  testDraftModelProvider(body: DraftProviderRequest) {
+    return client.post<any, Result<DraftTestResult>>('/agent/models/providers/test-draft', body)
+  },
+  fetchDraftModels(body: DraftProviderRequest) {
+    return client.post<any, Result<LlmModelItem[]>>('/agent/models/providers/fetch-models', body)
+  },
+  getProviderReferences(id: string) {
+    return client.get<any, Result<ProviderReferenceView>>(`/agent/models/providers/${encodeURIComponent(id)}/references`)
   },
   updateModelProvider(id: string, body: LlmProviderSave) {
     return client.put<any, Result<LlmProviderView>>(`/agent/models/providers/${encodeURIComponent(id)}`, body)
@@ -996,8 +1098,16 @@ export const agentApi = {
   syncProviderModels(id: string) {
     return client.post<any, Result<LlmProviderView>>(`/agent/models/providers/${encodeURIComponent(id)}/sync-models`)
   },
-  deleteModelProvider(id: string) {
-    return client.delete<any, Result<void>>(`/agent/models/providers/${encodeURIComponent(id)}`)
+  deleteModelProvider(id: string, clearReferences = false) {
+    return client.delete<any, Result<void>>(`/agent/models/providers/${encodeURIComponent(id)}`, {
+      params: clearReferences ? { clearReferences: true } : undefined,
+    })
+  },
+  getModelHealth() {
+    return client.get<any, Result<LlmHealthEntry[]>>('/agent/models/health')
+  },
+  resetModelHealth(params?: { providerCode?: string; modelId?: string }) {
+    return client.post<any, Result<LlmHealthEntry[]>>('/agent/models/health/reset', null, { params })
   },
   modelChatTest(body: { providerId: string; model?: string; systemPrompt?: string; userPrompt: string }) {
     return client.post<any, Result<LlmCompletionResult>>('/agent/models/chat-test', body)
@@ -1015,6 +1125,11 @@ export interface LlmModelItem {
   maxTokens?: number
   reasoning?: boolean
   embedding?: boolean
+  vision?: boolean
+  toolCall?: boolean
+  rerank?: boolean
+  inputModalities?: string[]
+  apiMode?: string
 }
 
 export interface LlmProviderPreset {
@@ -1041,6 +1156,55 @@ export interface LlmProviderSave {
   models: LlmModelItem[]
   defaultModel?: string
   note?: string
+  priority?: number
+  failoverEnabled?: boolean
+  streamUsage?: boolean
+}
+
+export interface DraftProviderRequest {
+  providerId?: string
+  protocol: LlmProtocol
+  purpose: LlmPurpose
+  baseUrl: string
+  apiKey?: string
+  model?: string
+}
+
+export interface DraftTestResult {
+  ok: boolean
+  model: string
+  latencyMs: number
+  message: string
+  failureKind: string
+}
+
+export interface AgentRefItem {
+  id: string
+  code: string
+  name: string
+  kind: string
+  modelCode: string
+}
+
+export interface ProviderReferenceView {
+  providerId: string
+  providerCode: string
+  displayName: string
+  isActiveDefault: boolean
+  referencingAgents: AgentRefItem[]
+}
+
+export interface LlmHealthEntry {
+  providerCode: string
+  modelId: string
+  scope: 'PROVIDER' | 'MODEL' | string
+  status: 'HEALTHY' | 'COOLDOWN' | string
+  failureKind: string
+  consecutiveFailures: number
+  lastError: string
+  cooldownRemainingSec: number
+  lastSuccessEpochMs: number
+  lastFailureEpochMs: number
 }
 
 export interface LlmProviderView {
@@ -1060,6 +1224,11 @@ export interface LlmProviderView {
   lastTestMessage?: string
   lastTestLatencyMs?: number
   note?: string
+  priority?: number
+  failoverEnabled?: boolean
+  streamUsage?: boolean
+  healthStatus?: string
+  cooldownRemainingSec?: number
 }
 
 export interface ResolvedModelOption {
@@ -1071,6 +1240,15 @@ export interface ResolvedModelOption {
   modelId: string
   modelName: string
   reasoning: boolean
+  contextWindow?: number
+  maxTokens?: number
+  vision?: boolean
+  toolCall?: boolean
+  rerank?: boolean
+  embedding?: boolean
+  inputModalities?: string[]
+  healthStatus?: string
+  cooldownRemainingSec?: number
 }
 
 export interface ActiveModelPoolView {
@@ -1078,11 +1256,14 @@ export interface ActiveModelPoolView {
   activeChatProviderCode?: string
   activeChatProviderName?: string
   activeChatModel?: string
+  activeEmbeddingProviderId?: string
   activeEmbeddingProviderCode?: string
+  activeEmbeddingProviderName?: string
   activeEmbeddingModel?: string
   configuredCount: number
   enabledCount: number
   chatModels: ResolvedModelOption[]
+  embeddingModels: ResolvedModelOption[]
 }
 
 export interface LlmCompletionResult {

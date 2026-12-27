@@ -28,7 +28,7 @@ const expanded = ref(false)
 .thinking-bubble {
   border: 1px dashed var(--mc-border, #cbd5e1);
   border-radius: 9px;
-  background: var(--mc-surface-muted, #f8fafc);
+  background: var(--mc-bg-soft, #f8fafc);
   overflow: hidden;
   max-width: 92%;
 }

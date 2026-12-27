@@ -23,18 +23,18 @@ public class LlmProviderCatalogDomainService {
                     LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "https://api.openai.com/v1", true, "sk-",
                     "GPT-4.1 / GPT-4o / o3-mini 等官方推理与对话模型",
                     List.of(
-                            new LlmModelItem("gpt-4.1", "GPT-4.1", true, 1047576, 32768, false, false),
-                            new LlmModelItem("gpt-4o", "GPT-4o", true, 128000, 16384, false, false),
-                            new LlmModelItem("gpt-4o-mini", "GPT-4o mini", true, 128000, 16384, false, false),
-                            new LlmModelItem("o3-mini", "o3-mini", true, 200000, 32768, true, false)
+                            new LlmModelItem("gpt-4.1", "GPT-4.1", true, 1047576, 32768, false, false, true, true, false, List.of("text", "image"), "chat_completions"),
+                            new LlmModelItem("gpt-4o", "GPT-4o", true, 128000, 16384, false, false, true, true, false, List.of("text", "image"), "chat_completions"),
+                            new LlmModelItem("gpt-4o-mini", "GPT-4o mini", true, 128000, 16384, false, false, true, true, false, List.of("text", "image"), "chat_completions"),
+                            new LlmModelItem("o3-mini", "o3-mini", true, 200000, 32768, true, false, false, true, false, List.of("text"), "chat_completions")
                     )),
             new LlmProviderPreset("anthropic", "Anthropic", "Anthropic Claude", "cloud",
                     LlmProtocol.ANTHROPIC, LlmPurpose.CHAT, "https://api.anthropic.com", true, "sk-ant-",
                     "Claude Sonnet / Opus 原生 Messages 协议接入",
                     List.of(
-                            new LlmModelItem("claude-sonnet-4-20250514", "Claude Sonnet 4", true, 200000, 8192, true, false),
-                            new LlmModelItem("claude-3-7-sonnet-20250219", "Claude 3.7 Sonnet", true, 200000, 8192, true, false),
-                            new LlmModelItem("claude-3-5-haiku-20241022", "Claude 3.5 Haiku", true, 200000, 8192, false, false)
+                            new LlmModelItem("claude-sonnet-4-20250514", "Claude Sonnet 4", true, 200000, 8192, true, false, true, true, false, List.of("text", "image"), "chat_completions"),
+                            new LlmModelItem("claude-3-7-sonnet-20250219", "Claude 3.7 Sonnet", true, 200000, 8192, true, false, true, true, false, List.of("text", "image"), "chat_completions"),
+                            new LlmModelItem("claude-3-5-haiku-20241022", "Claude 3.5 Haiku", true, 200000, 8192, false, false, true, true, false, List.of("text", "image"), "chat_completions")
                     )),
             new LlmProviderPreset("deepseek", "DeepSeek", "DeepSeek 深度求索", "cloud-cn",
                     LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "https://api.deepseek.com/v1", true, "sk-",
@@ -76,8 +76,8 @@ public class LlmProviderCatalogDomainService {
                     LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "https://generativelanguage.googleapis.com/v1beta/openai", true, "AIza",
                     "Gemini 2.5 Pro / Flash（OpenAI 兼容接口）",
                     List.of(
-                            new LlmModelItem("gemini-2.5-pro", "Gemini 2.5 Pro", true, 1048576, 8192, true, false),
-                            new LlmModelItem("gemini-2.5-flash", "Gemini 2.5 Flash", true, 1048576, 8192, true, false)
+                            new LlmModelItem("gemini-2.5-pro", "Gemini 2.5 Pro", true, 1048576, 8192, true, false, true, true, false, List.of("text", "image"), "chat_completions"),
+                            new LlmModelItem("gemini-2.5-flash", "Gemini 2.5 Flash", true, 1048576, 8192, true, false, true, true, false, List.of("text", "image"), "chat_completions")
                     )),
             new LlmProviderPreset("siliconflow", "SiliconFlow", "硅基流动 SiliconFlow", "cloud-cn",
                     LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "https://api.siliconflow.cn/v1", true, "sk-",
@@ -144,7 +144,35 @@ public class LlmProviderCatalogDomainService {
             new LlmProviderPreset("custom-openai", "Custom OpenAI Gateway", "自定义 OpenAI 兼容网关", "custom",
                     LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "http://localhost:3000/v1", false, "",
                     "对接 New-API / One-API / LiteLLM / vLLM / SGLang 等兼容接口",
-                    List.of())
+                    List.of()),
+            new LlmProviderPreset("openai-embedding", "OpenAI Embedding", "OpenAI 向量嵌入", "embedding",
+                    LlmProtocol.OPENAI_COMPAT, LlmPurpose.EMBEDDING, "https://api.openai.com/v1", true, "sk-",
+                    "OpenAI text-embedding-3 向量模型，用于 RAG 语义检索",
+                    List.of(
+                            new LlmModelItem("text-embedding-3-large", "Text Embedding 3 Large", true, 8191, null, false, true, false, false, false, List.of("text"), "chat_completions"),
+                            new LlmModelItem("text-embedding-3-small", "Text Embedding 3 Small", true, 8191, null, false, true, false, false, false, List.of("text"), "chat_completions")
+                    )),
+            new LlmProviderPreset("siliconflow-embedding", "SiliconFlow Embedding", "硅基流动向量与重排", "embedding",
+                    LlmProtocol.OPENAI_COMPAT, LlmPurpose.EMBEDDING, "https://api.siliconflow.cn/v1", true, "sk-",
+                    "BGE-M3 多语言向量与 BGE-Reranker 精排服务",
+                    List.of(
+                            new LlmModelItem("BAAI/bge-m3", "BGE-M3", true, 8192, null, false, true, false, false, false, List.of("text"), "chat_completions"),
+                            new LlmModelItem("BAAI/bge-reranker-v2-m3", "BGE-Reranker v2 M3", true, 8192, null, false, false, false, false, true, List.of("text"), "chat_completions")
+                    )),
+            new LlmProviderPreset("qwen-embedding", "Qwen Embedding", "通义千问向量模型", "embedding",
+                    LlmProtocol.OPENAI_COMPAT, LlmPurpose.EMBEDDING, "https://dashscope.aliyuncs.com/compatible-mode/v1", true, "sk-",
+                    "阿里云百炼 text-embedding-v3 / v4 兼容接口",
+                    List.of(
+                            new LlmModelItem("text-embedding-v4", "Text Embedding v4", true, 8192, null, false, true, false, false, false, List.of("text"), "chat_completions"),
+                            new LlmModelItem("text-embedding-v3", "Text Embedding v3", true, 8192, null, false, true, false, false, false, List.of("text"), "chat_completions")
+                    )),
+            new LlmProviderPreset("ollama-embedding", "Ollama Embedding", "本地 Ollama 向量", "embedding",
+                    LlmProtocol.OLLAMA, LlmPurpose.EMBEDDING, "http://host.docker.internal:11434/v1", false, "",
+                    "本地 Ollama 自托管向量嵌入模型（免 Key）",
+                    List.of(
+                            new LlmModelItem("bge-m3", "BGE-M3 (Local)", true, 8192, null, false, true, false, false, false, List.of("text"), "chat_completions"),
+                            new LlmModelItem("nomic-embed-text", "Nomic Embed Text", true, 8192, null, false, true, false, false, false, List.of("text"), "chat_completions")
+                    ))
     );
 
     public List<LlmProviderPreset> listPresets() {
@@ -216,6 +244,22 @@ public class LlmProviderCatalogDomainService {
         if (base.endsWith("/models")) return base;
         if (base.matches(".*/v\\d+(beta\\d*)?(/openai)?$")) return base + "/models";
         return base + "/v1/models";
+    }
+
+    public String normalizeEmbeddingsUrl(String baseUrl, LlmProtocol protocol) {
+        String base = stripTrailingSlash(baseUrl);
+        if (protocol == LlmProtocol.OLLAMA) {
+            if (base.endsWith("/v1")) {
+                return base.substring(0, base.length() - 3) + "/api/embeddings";
+            }
+            if (base.endsWith("/api/embeddings") || base.endsWith("/api/embed")) {
+                return base;
+            }
+            return base + "/api/embeddings";
+        }
+        if (base.endsWith("/embeddings")) return base;
+        if (base.matches(".*/v\\d+(beta\\d*)?(/openai)?$")) return base + "/embeddings";
+        return base + "/v1/embeddings";
     }
 
     private boolean isLocalOrPrivateHost(String host) {

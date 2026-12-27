@@ -75,7 +75,7 @@ const citations = computed<CitationItem[]>(() => {
   align-items: center;
   gap: 4px;
   border: 1px solid rgb(16 185 129 / 0.28);
-  background: var(--mc-surface, #fff);
+  background: var(--mc-bg-elevated, #fff);
   color: var(--mc-text-primary, #0f172a);
   border-radius: 999px;
   padding: 2px 8px;

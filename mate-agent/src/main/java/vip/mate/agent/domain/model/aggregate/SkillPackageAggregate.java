@@ -63,6 +63,35 @@ public class SkillPackageAggregate extends BaseEntity {
         return builtIn != null && builtIn == 1;
     }
 
+    public void update(String name, String version, String category, String description,
+                       String promptTemplate, String toolBindingsJson, ResourceShareScope shareScope) {
+        if (name != null && !name.isBlank()) {
+            this.name = name.trim();
+        }
+        if (version != null && !version.isBlank()) {
+            this.version = version.trim();
+        }
+        if (category != null && !category.isBlank()) {
+            this.category = category.trim();
+        }
+        if (description != null) {
+            this.description = description.trim();
+        }
+        if (promptTemplate != null) {
+            this.promptTemplate = promptTemplate;
+        }
+        if (toolBindingsJson != null && !toolBindingsJson.isBlank()) {
+            this.toolBindingsJson = toolBindingsJson;
+        }
+        if (shareScope != null) {
+            this.shareScope = shareScope;
+        }
+    }
+
+    public void toggleEnabled(boolean enable) {
+        this.enabled = enable ? 1 : 0;
+    }
+
     public void incrementInstall() {
         this.installCount = (this.installCount == null ? 0 : this.installCount) + 1;
     }

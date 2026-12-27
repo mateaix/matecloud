@@ -31,6 +31,9 @@ public class LlmProviderAggregate {
     private String lastTestStatus;
     private String lastTestMessage;
     private Long lastTestLatencyMs;
+    private Integer priority;
+    private Integer failoverEnabled;
+    private Integer streamUsage;
     private String note;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -65,6 +68,9 @@ public class LlmProviderAggregate {
                 .lastTestStatus("UNTESTED")
                 .lastTestMessage("")
                 .lastTestLatencyMs(0L)
+                .priority(100)
+                .failoverEnabled(1)
+                .streamUsage(1)
                 .note(note == null ? "" : note.trim())
                 .build();
     }
@@ -79,6 +85,18 @@ public class LlmProviderAggregate {
 
     public boolean isActiveDefault() {
         return Integer.valueOf(1).equals(this.isActive);
+    }
+
+    public boolean isFailoverEnabled() {
+        return this.failoverEnabled == null || Integer.valueOf(1).equals(this.failoverEnabled);
+    }
+
+    public boolean isStreamUsageEnabled() {
+        return this.streamUsage == null || Integer.valueOf(1).equals(this.streamUsage);
+    }
+
+    public int effectivePriority() {
+        return this.priority == null ? 100 : this.priority;
     }
 
     public void toggleEnabled(boolean enable) {

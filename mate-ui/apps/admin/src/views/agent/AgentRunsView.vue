@@ -3,7 +3,14 @@
     <el-tabs v-model="tab">
       <el-tab-pane label="任务运行记录" name="tasks">
         <div class="toolbar">
-          <el-select v-model="statusFilter" clearable placeholder="全部状态" style="width: 180px" @change="loadTasks">
+          <AiAgentSelector
+            v-model="agentFilter"
+            :agents="profiles"
+            variant="bar"
+            allow-all
+            :max-visible="5"
+          />
+          <el-select v-model="statusFilter" clearable placeholder="全部状态" style="width: 160px" @change="loadTasks">
             <el-option label="PLANNING" value="PLANNING" />
             <el-option label="WAITING_APPROVAL" value="WAITING_APPROVAL" />
             <el-option label="RUNNING" value="RUNNING" />
@@ -15,7 +22,7 @@
           <el-button @click="loadTasks">刷新</el-button>
         </div>
 
-        <el-table :data="tasks" stripe>
+        <el-table :data="displayedTasks" stripe>
           <el-table-column prop="title" label="任务标题" min-width="220" />
           <el-table-column prop="agentCode" label="专家/团队" width="160" />
           <el-table-column prop="status" label="状态" width="160">
@@ -219,21 +226,31 @@
           <el-input v-model="termCommand" placeholder="输入命令进行沙箱安全评估与解读（如 mvn test -pl mate-agent）" style="width: 420px" @keydown.enter="handleAnalyzeCmd" />
           <el-button type="primary" @click="handleAnalyzeCmd">安全解读</el-button>
         </div>
-        <el-alert
-          v-if="termAdvice"
-          :type="termAdvice.allowed ? (termAdvice.riskLevel === 'L2' ? 'warning' : 'success') : 'error'"
-          :title="`[${termAdvice.riskLevel}] ${termAdvice.explanation}`"
-          :description="[...termAdvice.warnings, termAdvice.suggestedFix].filter(Boolean).join(' · ') || '可安全执行'"
-          show-icon
-          class="preflight-alert"
-        />
+        <div v-if="termAdvice" class="term-advice-wrap">
+          <AiRiskBadge :level="termAdvice.riskLevel" compact />
+          <el-alert
+            :type="termAdvice.allowed ? (termAdvice.riskLevel === 'L2' ? 'warning' : 'success') : 'error'"
+            :title="termAdvice.explanation"
+            :description="[...termAdvice.warnings, termAdvice.suggestedFix].filter(Boolean).join(' · ') || '可安全执行'"
+            show-icon
+            style="flex: 1"
+          />
+        </div>
       </el-tab-pane>
     </el-tabs>
 
     <MateDrawer v-model="schedDrawerVisible" title="新建定时任务" size="460px">
       <el-form :model="schedForm" label-position="top">
         <el-form-item label="任务名称"><el-input v-model="schedForm.name" placeholder="每日健康巡检" /></el-form-item>
-        <el-form-item label="执行专家编码"><el-input v-model="schedForm.agentCode" placeholder="ops-sre" /></el-form-item>
+        <el-form-item label="执行专家 / 团队">
+          <AiAgentSelector
+            v-model="schedForm.agentCode"
+            :agents="profiles"
+            variant="select"
+            allow-create
+            placeholder="选择执行专家或团队"
+          />
+        </el-form-item>
         <el-form-item label="Cron 表达式（5 段：分 时 日 月 周）">
           <el-input v-model="schedForm.cronExpression" placeholder="0 9 * * *" />
         </el-form-item>
@@ -263,9 +280,18 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { MateBadge, MateDrawer, MateMessage, MatePageCard, type BadgeType } from '@matecloud/ui'
+import {
+  AiAgentSelector,
+  AiRiskBadge,
+  MateBadge,
+  MateDrawer,
+  MateMessage,
+  MatePageCard,
+  type BadgeType,
+} from '@matecloud/ui'
 import {
   agentApi,
+  type AgentProfileView,
   type AgentProjectView,
   type AgentTaskView,
   type ApprovalGateView,
@@ -293,7 +319,12 @@ const exportedScript = ref('')
 const projects = ref<AgentProjectView[]>([])
 const projForm = reactive({ projectCode: '', name: '', repoUrl: '' })
 const statusFilter = ref<TaskStatus | undefined>(undefined)
+const agentFilter = ref('')
+const profiles = ref<AgentProfileView[]>([])
 const tasks = ref<AgentTaskView[]>([])
+const displayedTasks = computed(() =>
+  agentFilter.value ? tasks.value.filter((t) => t.agentCode === agentFilter.value) : tasks.value,
+)
 const approvals = ref<ApprovalGateView[]>([])
 const releases = ref<DeployReleaseView[]>([])
 const schedules = ref<ScheduledAgentTaskView[]>([])
@@ -536,15 +567,21 @@ async function handleAnalyzeCmd() {
   termAdvice.value = res.data || null
 }
 
-onMounted(() => Promise.all([loadTasks(), loadApprovals(), loadReleases(), loadSchedules(), loadProjects(), loadBrowserSessions()]))
+async function loadProfiles() {
+  const res = await agentApi.listProfiles()
+  profiles.value = res.data || []
+}
+
+onMounted(() => Promise.all([loadProfiles(), loadTasks(), loadApprovals(), loadReleases(), loadSchedules(), loadProjects(), loadBrowserSessions()]))
 </script>
 
 <style scoped>
 .toolbar, .release-bar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
-.empty-tip { padding: 32px; text-align: center; color: var(--mc-text-muted, #94a3b8); font-size: 13px; }
+.empty-tip { padding: 32px; text-align: center; color: var(--mc-text-muted, #676f83); font-size: 13px; }
 .approval-wrap { margin-bottom: 10px; }
 .approval-extra { padding: 4px 2px 0; text-align: right; }
 .preflight-alert { margin-bottom: 12px; }
+.term-advice-wrap { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
 .preflight-list { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.6; }
 .muted-cell { font-size: 12px; color: var(--mc-text-muted, #94a3b8); }
 .im-preview-wrap { display: flex; flex-direction: column; gap: 8px; }

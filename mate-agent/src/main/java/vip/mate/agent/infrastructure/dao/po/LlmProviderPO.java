@@ -29,6 +29,9 @@ public class LlmProviderPO {
     private String lastTestStatus;
     private String lastTestMessage;
     private Long lastTestLatencyMs;
+    private Integer priority;
+    private Integer failoverEnabled;
+    private Integer streamUsage;
     private String note;
 
     @TableField(fill = FieldFill.INSERT)

@@ -9,6 +9,8 @@ import vip.mate.agent.domain.model.aggregate.LlmProviderAggregate;
 import vip.mate.agent.domain.model.valobj.LlmChatMessage;
 import vip.mate.agent.domain.model.valobj.LlmChatResult;
 import vip.mate.agent.domain.model.valobj.LlmCompletionResult;
+import vip.mate.agent.domain.service.LlmHealthRegistry;
+import vip.mate.agent.domain.service.LlmModelCapabilityClassifier;
 import vip.mate.agent.domain.service.LlmProviderCatalogDomainService;
 import vip.mate.agent.domain.service.MbtiPersonaCatalogService;
 import vip.mate.agent.infrastructure.adapter.port.DynamicAgentLlmAdapter;
@@ -57,12 +59,29 @@ class DynamicAgentLlmAdapterTest {
             ex.getResponseBody().write(body);
             ex.close();
         });
+        server.createContext("/fail/v1/chat/completions", ex -> {
+            byte[] body = "{\"error\":\"upstream down\"}".getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().add("Content-Type", "application/json");
+            ex.sendResponseHeaders(503, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
+        server.createContext("/embed/v1/embeddings", ex -> {
+            byte[] body = "{\"data\":[{\"embedding\":[0.1,0.2,0.3]}],\"usage\":{\"total_tokens\":4}}"
+                    .getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().add("Content-Type", "application/json");
+            ex.sendResponseHeaders(200, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
         server.start();
         try {
             ILlmProviderRepository repo = mock(ILlmProviderRepository.class);
             ConnectorCryptoService crypto = new ConnectorCryptoService("test-master-secret");
+            LlmHealthRegistry healthRegistry = new LlmHealthRegistry();
             DynamicAgentLlmAdapter adapter = new DynamicAgentLlmAdapter(
-                    repo, new LlmProviderCatalogDomainService(), new MbtiPersonaCatalogService(),
+                    repo, new LlmProviderCatalogDomainService(), new LlmModelCapabilityClassifier(),
+                    healthRegistry, new MbtiPersonaCatalogService(),
                     crypto, null, null, new ObjectMapper());
 
             // 1. Unconfigured fallback
@@ -103,6 +122,33 @@ class DynamicAgentLlmAdapterTest {
             assertTrue(chatRes.reasoning().contains("step1"));
             assertTrue(chatRes.reasoning().contains("inner"));
             assertEquals(14, chatRes.totalTokens());
+
+            // 5. Failover from unhealthy primary (503) to healthy secondary
+            LlmProviderAggregate badPrimary = LlmProviderAggregate.create(
+                    "4", "0", "primary-bad", "Bad Primary", LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT,
+                    "http://127.0.0.1:" + port + "/fail/v1", crypto.encrypt("sk-bad"),
+                    "[{\"id\":\"m-bad\",\"name\":\"Bad\",\"enabled\":true}]", "m-bad", "");
+            badPrimary.markActive("m-bad");
+            badPrimary.setPriority(10);
+            oai.setPriority(20);
+            when(repo.findByTenant(any(), any())).thenReturn(List.of(badPrimary, oai));
+            LlmChatResult failoverRes = adapter.chat(profile, "primary-bad/m-bad", "",
+                    List.of(new LlmChatMessage("user", "ping")));
+            assertTrue(failoverRes.live());
+            assertEquals("LIVE_OPENAI_OK", failoverRes.content());
+            assertEquals("local-oai", failoverRes.providerCode());
+            assertTrue(!healthRegistry.isAvailable("primary-bad", "m-bad"));
+
+            // 6. Draft embedding probe succeeds
+            LlmCompletionResult embedProbe = adapter.testDraftConnection(
+                    LlmProtocol.OPENAI_COMPAT, LlmPurpose.EMBEDDING,
+                    "http://127.0.0.1:" + port + "/embed/v1", "sk-emb", "text-embedding-3-small");
+            assertTrue(embedProbe.live());
+            assertTrue(embedProbe.content().contains("dim=3"));
+
+            // 7. Legacy 7-field JSON parses cleanly with capability enrichment
+            assertEquals(1, adapter.parseModels("[{\"id\":\"gpt-4o\",\"name\":\"GPT-4o\",\"enabled\":true,\"reasoning\":false,\"embedding\":false}]", LlmPurpose.CHAT).size());
+            assertTrue(adapter.parseModels("[{\"id\":\"gpt-4o\",\"name\":\"GPT-4o\",\"enabled\":true,\"reasoning\":false,\"embedding\":false}]", LlmPurpose.CHAT).get(0).vision());
         } finally {
             server.stop(0);
         }

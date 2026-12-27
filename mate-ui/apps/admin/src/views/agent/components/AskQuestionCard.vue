@@ -31,14 +31,14 @@ const emit = defineEmits<{
   border: 1px solid var(--mc-border, #e2e8f0);
   border-radius: 10px;
   padding: 12px 14px;
-  background: var(--mc-surface, #fff);
+  background: var(--mc-bg-elevated, #fff);
   margin: 8px 0;
 }
 .ask-q { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
 .ask-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .ask-option {
   border: 1px solid var(--mc-border, #cbd5e1);
-  background: var(--mc-surface-muted, #f8fafc);
+  background: var(--mc-bg-soft, #f8fafc);
   border-radius: 8px;
   padding: 6px 12px;
   font-size: 12px;

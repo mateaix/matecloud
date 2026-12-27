@@ -1,6 +1,7 @@
 package vip.mate.agent.infrastructure.adapter.port;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +18,10 @@ import vip.mate.agent.domain.model.aggregate.LlmProviderAggregate;
 import vip.mate.agent.domain.model.valobj.LlmChatMessage;
 import vip.mate.agent.domain.model.valobj.LlmChatResult;
 import vip.mate.agent.domain.model.valobj.LlmCompletionResult;
+import vip.mate.agent.domain.model.valobj.LlmFailureKind;
 import vip.mate.agent.domain.model.valobj.LlmModelItem;
+import vip.mate.agent.domain.service.LlmHealthRegistry;
+import vip.mate.agent.domain.service.LlmModelCapabilityClassifier;
 import vip.mate.agent.domain.service.LlmProviderCatalogDomainService;
 import vip.mate.agent.domain.service.MbtiPersonaCatalogService;
 import vip.mate.agent.infrastructure.support.AgentAuthContext;
@@ -34,15 +38,18 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
- * Real multi-protocol HTTP LLM adapter supporting OpenAI-compatible APIs
- * (OpenAI, DeepSeek, Qwen, Zhipu, MiniMax, Moonshot, Gemini, SiliconFlow,
- * OpenRouter, LiteLLM/New-API/vLLM), native Anthropic Messages API, and Ollama.
+ * Multi-protocol HTTP LLM adapter supporting OpenAI-compatible APIs,
+ * native Anthropic Messages API, and Ollama, with circuit-breaker health
+ * tracking and automatic safe failover across enabled providers.
  */
 @Slf4j
 @Primary
@@ -50,12 +57,16 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class DynamicAgentLlmAdapter implements AgentLlmPort {
 
+    private static final int MAX_FAILOVER_ATTEMPTS = 3;
+
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
     private final ILlmProviderRepository providerRepository;
     private final LlmProviderCatalogDomainService catalogService;
+    private final LlmModelCapabilityClassifier capabilityClassifier;
+    private final LlmHealthRegistry healthRegistry;
     private final MbtiPersonaCatalogService mbtiService;
     private final ConnectorCryptoService cryptoService;
     private final UsageAnalyticsCommandService usageService;
@@ -63,6 +74,19 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
     private final ObjectMapper objectMapper;
 
     public record ResolvedTarget(LlmProviderAggregate provider, String model) {}
+
+    public static class LlmHttpException extends BizException {
+        private final int httpStatus;
+
+        public LlmHttpException(int httpStatus, String message) {
+            super(AgentErrorCode.ACP_DELEGATION_FAILED.getCode(), message);
+            this.httpStatus = httpStatus;
+        }
+
+        public int getHttpStatus() {
+            return httpStatus;
+        }
+    }
 
     @Override
     public String generatePlan(AgentProfileAggregate profile, String goal) {
@@ -75,18 +99,26 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         String system = mergeSystemContext(enrichPrompt(profile), extraSystemContext);
         String user = "请为以下目标输出简洁可执行的 Markdown 计划（最多 4 步，标注风险等级 L0/L1/L2）：\n" + goal;
         String modelRef = firstNonBlank(overrideModelCode, profile.getModelCode());
-        try {
-            Optional<ResolvedTarget> target = resolveTarget(AgentAuthContext.currentTenantId(), modelRef);
-            if (target.isPresent()) {
-                LlmChatResult res = callLiveChat(target.get().provider(), target.get().model(), system,
+        List<ResolvedTarget> candidates = resolveCandidateChain(AgentAuthContext.currentTenantId(), modelRef);
+        int attempts = Math.min(candidates.size(), MAX_FAILOVER_ATTEMPTS);
+        for (int i = 0; i < attempts; i++) {
+            ResolvedTarget target = candidates.get(i);
+            try {
+                LlmChatResult res = callLiveChat(target.provider(), target.model(), system,
                         List.of(new LlmChatMessage("user", user)), 0.3, 1536);
+                healthRegistry.recordSuccess(target.provider().getProviderCode(), target.model());
                 recordChatUsageSafe(profile.getCode(), res);
                 if (res.content() != null && !res.content().isBlank()) {
                     return res.content();
                 }
+            } catch (Exception e) {
+                LlmFailureKind kind = recordFailure(target, e);
+                log.warn("[mate-agent-llm] live plan failed on {}/{} ({}): {}",
+                        target.provider().getProviderCode(), target.model(), kind, e.getMessage());
+                if (!healthRegistry.shouldFailover(kind)) {
+                    break;
+                }
             }
-        } catch (Exception e) {
-            log.warn("[mate-agent-llm] live plan call failed, falling back: {}", e.getMessage());
         }
         return fallbackPlan(profile);
     }
@@ -102,18 +134,26 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         String system = mergeSystemContext(enrichPrompt(profile), extraSystemContext);
         String user = "目标: " + goal + "\n已采集证据摘要:\n" + evidenceSummary + "\n请给出简洁中文结论与下一步建议。";
         String modelRef = firstNonBlank(overrideModelCode, profile.getModelCode());
-        try {
-            Optional<ResolvedTarget> target = resolveTarget(AgentAuthContext.currentTenantId(), modelRef);
-            if (target.isPresent()) {
-                LlmChatResult res = callLiveChat(target.get().provider(), target.get().model(), system,
+        List<ResolvedTarget> candidates = resolveCandidateChain(AgentAuthContext.currentTenantId(), modelRef);
+        int attempts = Math.min(candidates.size(), MAX_FAILOVER_ATTEMPTS);
+        for (int i = 0; i < attempts; i++) {
+            ResolvedTarget target = candidates.get(i);
+            try {
+                LlmChatResult res = callLiveChat(target.provider(), target.model(), system,
                         List.of(new LlmChatMessage("user", user)), 0.3, 2048);
+                healthRegistry.recordSuccess(target.provider().getProviderCode(), target.model());
                 recordChatUsageSafe(profile.getCode(), res);
                 if (res.content() != null && !res.content().isBlank()) {
                     return res.content();
                 }
+            } catch (Exception e) {
+                LlmFailureKind kind = recordFailure(target, e);
+                log.warn("[mate-agent-llm] live summarize failed on {}/{} ({}): {}",
+                        target.provider().getProviderCode(), target.model(), kind, e.getMessage());
+                if (!healthRegistry.shouldFailover(kind)) {
+                    break;
+                }
             }
-        } catch (Exception e) {
-            log.warn("[mate-agent-llm] live summarize call failed, falling back: {}", e.getMessage());
         }
         return fallbackSummary(profile, goal, evidenceSummary);
     }
@@ -124,23 +164,36 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         String system = mergeSystemContext(enrichPrompt(profile), extraSystemContext);
         String modelRef = firstNonBlank(overrideModelCode, profile.getModelCode());
         List<LlmChatMessage> safeMessages = messages == null ? List.of() : messages;
-        try {
-            Optional<ResolvedTarget> target = resolveTarget(AgentAuthContext.currentTenantId(), modelRef);
-            if (target.isPresent()) {
-                LlmChatResult res = callLiveChat(target.get().provider(), target.get().model(),
-                        system, safeMessages, 0.5, 4096);
-                recordChatUsageSafe(profile.getCode(), res);
-                return res;
-            }
+        List<ResolvedTarget> candidates = resolveCandidateChain(AgentAuthContext.currentTenantId(), modelRef);
+        if (candidates.isEmpty()) {
             return new LlmChatResult("builtin", "",
                     "当前尚未配置可用的真实大模型。\n\n请前往 **智能体平台 → 模型管理**（`/agent/models`）配置并启用任意供应商（如 DeepSeek、通义千问、OpenAI、Anthropic 或本地 Ollama）后重试。",
                     "", 0L, 0L, 0L, 0L, false);
-        } catch (Exception e) {
-            log.warn("[mate-agent-llm] live chat call failed: {}", e.getMessage());
-            return new LlmChatResult("builtin", modelRef == null ? "" : modelRef,
-                    "真实大模型调用失败，已降级返回。\n\n- 错误信息：`" + truncate(e.getMessage(), 280) + "`\n- 建议前往 **智能体平台 → 模型管理** 检查 API Key、Base URL 与网络连通性。",
-                    "", 0L, 0L, 0L, 0L, false);
         }
+        Exception lastError = null;
+        int attempts = Math.min(candidates.size(), MAX_FAILOVER_ATTEMPTS);
+        for (int i = 0; i < attempts; i++) {
+            ResolvedTarget target = candidates.get(i);
+            try {
+                LlmChatResult res = callLiveChat(target.provider(), target.model(),
+                        system, safeMessages, 0.5, 4096);
+                healthRegistry.recordSuccess(target.provider().getProviderCode(), target.model());
+                recordChatUsageSafe(profile.getCode(), res);
+                return res;
+            } catch (Exception e) {
+                lastError = e;
+                LlmFailureKind kind = recordFailure(target, e);
+                log.warn("[mate-agent-llm] live chat failed on {}/{} ({}), attempt {}/{}: {}",
+                        target.provider().getProviderCode(), target.model(), kind, i + 1, attempts, e.getMessage());
+                if (!healthRegistry.shouldFailover(kind)) {
+                    break;
+                }
+            }
+        }
+        String errMsg = lastError == null ? "Unknown error" : lastError.getMessage();
+        return new LlmChatResult("builtin", modelRef == null ? "" : modelRef,
+                "真实大模型调用失败，已降级返回。\n\n- 错误信息：`" + truncate(errMsg, 280) + "`\n- 建议前往 **智能体平台 → 模型管理** 检查 API Key、Base URL 与熔断状态。",
+                "", 0L, 0L, 0L, 0L, false);
     }
 
     public LlmChatResult callLiveChat(LlmProviderAggregate provider, String model,
@@ -167,14 +220,34 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
     }
 
     public Optional<ResolvedTarget> resolveTarget(String tenantId, String requestedModelCode) {
+        List<ResolvedTarget> chain = resolveCandidateChain(tenantId, requestedModelCode);
+        return chain.isEmpty() ? Optional.empty() : Optional.of(chain.get(0));
+    }
+
+    /**
+     * Build ordered deduplicated candidate chain:
+     * requested target first (if specified), then enabled failover-eligible providers
+     * sorted by (isActive desc, priority asc). Targets currently in circuit cooldown
+     * are skipped unless EVERY candidate is in cooldown, in which case the primary
+     * target is returned as a last-resort probe so recovery can succeed.
+     */
+    public List<ResolvedTarget> resolveCandidateChain(String tenantId, String requestedModelCode) {
         List<LlmProviderAggregate> enabled = providerRepository.findByTenant(tenantId, LlmPurpose.CHAT).stream()
                 .filter(LlmProviderAggregate::isEnabled)
                 .filter(p -> p.hasApiKey() || p.getProtocol() == LlmProtocol.OLLAMA
                         || catalogService.findPreset(p.getProviderCode()).map(pr -> !pr.apiKeyRequired()).orElse(true))
+                .sorted(Comparator.comparing(LlmProviderAggregate::isActiveDefault).reversed()
+                        .thenComparingInt(LlmProviderAggregate::effectivePriority)
+                        .thenComparing(p -> p.getProviderCode() == null ? "" : p.getProviderCode()))
                 .toList();
         if (enabled.isEmpty()) {
-            return Optional.empty();
+            return List.of();
         }
+
+        List<ResolvedTarget> ordered = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+
+        // 1. Explicit requested model takes highest priority
         if (requestedModelCode != null && !requestedModelCode.isBlank()) {
             String req = requestedModelCode.trim();
             if (req.contains("/")) {
@@ -183,23 +256,42 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
                 String mId = req.substring(slash + 1);
                 for (LlmProviderAggregate p : enabled) {
                     if (p.getProviderCode().equalsIgnoreCase(pCode) && !mId.isBlank()) {
-                        return Optional.of(new ResolvedTarget(p, mId));
+                        addCandidate(ordered, seen, p, mId);
+                        break;
                     }
                 }
-            }
-            for (LlmProviderAggregate p : enabled) {
-                for (LlmModelItem item : parseModels(p.getModelsJson())) {
-                    if (item.enabled() && req.equalsIgnoreCase(item.id())) {
-                        return Optional.of(new ResolvedTarget(p, item.id()));
+            } else {
+                for (LlmProviderAggregate p : enabled) {
+                    for (LlmModelItem item : parseModels(p.getModelsJson(), p.getPurpose())) {
+                        if (item.enabled() && req.equalsIgnoreCase(item.id())) {
+                            addCandidate(ordered, seen, p, item.id());
+                            break;
+                        }
                     }
                 }
             }
         }
-        LlmProviderAggregate active = enabled.stream()
-                .filter(LlmProviderAggregate::isActiveDefault)
-                .findFirst()
-                .orElse(enabled.get(0));
-        return Optional.of(new ResolvedTarget(active, resolveDefaultModel(active)));
+
+        // 2. Active default and failover-eligible providers
+        for (LlmProviderAggregate p : enabled) {
+            if (!ordered.isEmpty() && !p.isFailoverEnabled()) {
+                continue;
+            }
+            String def = resolveDefaultModel(p);
+            if (!def.isBlank()) {
+                addCandidate(ordered, seen, p, def);
+            }
+        }
+
+        if (ordered.isEmpty()) {
+            return List.of();
+        }
+
+        List<ResolvedTarget> healthy = ordered.stream()
+                .filter(t -> healthRegistry.isAvailable(t.provider().getProviderCode(), t.model()))
+                .toList();
+
+        return healthy.isEmpty() ? List.of(ordered.get(0)) : healthy;
     }
 
     public LlmCompletionResult callLive(LlmProviderAggregate provider, String model,
@@ -217,26 +309,67 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
             LlmCompletionResult result = provider.getProtocol() == LlmProtocol.ANTHROPIC
                     ? callAnthropic(provider.getProviderCode(), safeBase, apiKey, resolvedModel, systemPrompt, userPrompt, temperature, maxTokens, start)
                     : callOpenAiCompat(provider.getProviderCode(), provider.getProtocol(), safeBase, apiKey, resolvedModel, systemPrompt, userPrompt, temperature, maxTokens, start);
+            healthRegistry.recordSuccess(provider.getProviderCode(), resolvedModel);
             return result;
         } catch (BizException ex) {
+            int status = (ex instanceof LlmHttpException he) ? he.getHttpStatus() : 0;
+            healthRegistry.recordFailure(provider.getProviderCode(), resolvedModel, status, ex.getMessage());
             throw ex;
         } catch (Exception e) {
+            healthRegistry.recordFailure(provider.getProviderCode(), resolvedModel, 0, e.getMessage());
             throw new BizException(AgentErrorCode.ACP_DELEGATION_FAILED.getCode(),
                     "LLM request failed (" + provider.getProviderCode() + "/" + resolvedModel + "): " + e.getMessage());
         }
     }
 
+    /**
+     * Probe an unsaved draft provider configuration (supports both CHAT and EMBEDDING purposes).
+     */
+    public LlmCompletionResult testDraftConnection(LlmProtocol protocol, LlmPurpose purpose,
+                                                   String baseUrl, String rawApiKey, String model) {
+        LlmProtocol resolvedProtocol = protocol == null ? LlmProtocol.OPENAI_COMPAT : protocol;
+        LlmPurpose resolvedPurpose = purpose == null ? LlmPurpose.CHAT : purpose;
+        String safeBase = catalogService.validateBaseUrl(baseUrl, resolvedProtocol);
+        String apiKey = rawApiKey == null ? "" : rawApiKey.trim();
+        String resolvedModel = model == null ? "" : model.trim();
+        if (resolvedModel.isBlank()) {
+            throw new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(), "Model ID is required for connectivity probe");
+        }
+        long start = System.currentTimeMillis();
+        try {
+            if (resolvedPurpose == LlmPurpose.EMBEDDING) {
+                return callEmbeddingProbe("draft", resolvedProtocol, safeBase, apiKey, resolvedModel, start);
+            }
+            return resolvedProtocol == LlmProtocol.ANTHROPIC
+                    ? callAnthropic("draft", safeBase, apiKey, resolvedModel, "You are a health probe.", "Reply with OK only.", 0.0, 16, start)
+                    : callOpenAiCompat("draft", resolvedProtocol, safeBase, apiKey, resolvedModel, "You are a health probe.", "Reply with OK only.", 0.0, 16, start);
+        } catch (BizException ex) {
+            throw ex;
+        } catch (Exception e) {
+            throw new BizException(AgentErrorCode.ACP_DELEGATION_FAILED.getCode(),
+                    "Draft probe failed (" + resolvedModel + "): " + e.getMessage());
+        }
+    }
+
     public List<LlmModelItem> fetchRemoteModels(LlmProviderAggregate provider) {
-        String safeBase = catalogService.validateBaseUrl(provider.getBaseUrl(), provider.getProtocol());
         String apiKey = provider.hasApiKey() ? cryptoService.decrypt(provider.getEncryptedApiKey()) : "";
-        String url = catalogService.normalizeModelsUrl(safeBase, provider.getProtocol());
+        return fetchRemoteModelsFromDraft(provider.getProtocol(), provider.getPurpose(), provider.getBaseUrl(), apiKey);
+    }
+
+    public List<LlmModelItem> fetchRemoteModelsFromDraft(LlmProtocol protocol, LlmPurpose purpose,
+                                                         String baseUrl, String rawApiKey) {
+        LlmProtocol resolvedProtocol = protocol == null ? LlmProtocol.OPENAI_COMPAT : protocol;
+        LlmPurpose resolvedPurpose = purpose == null ? LlmPurpose.CHAT : purpose;
+        String safeBase = catalogService.validateBaseUrl(baseUrl, resolvedProtocol);
+        String apiKey = rawApiKey == null ? "" : rawApiKey.trim();
+        String url = catalogService.normalizeModelsUrl(safeBase, resolvedProtocol);
         try {
             HttpRequest.Builder reqBuilder = HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .timeout(Duration.ofSeconds(15))
                     .GET();
             if (!apiKey.isBlank()) {
-                if (provider.getProtocol() == LlmProtocol.ANTHROPIC) {
+                if (resolvedProtocol == LlmProtocol.ANTHROPIC) {
                     reqBuilder.header("x-api-key", apiKey)
                             .header("anthropic-version", "2023-06-01");
                 } else {
@@ -245,17 +378,16 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
             }
             HttpResponse<String> resp = HTTP.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-                throw new BizException(AgentErrorCode.ACP_DELEGATION_FAILED.getCode(),
+                throw new LlmHttpException(resp.statusCode(),
                         "Model sync HTTP " + resp.statusCode() + ": " + truncate(resp.body(), 240));
             }
             JsonNode root = objectMapper.readTree(resp.body());
             List<LlmModelItem> out = new ArrayList<>();
-            if (provider.getProtocol() == LlmProtocol.OLLAMA && root.has("models")) {
+            if (resolvedProtocol == LlmProtocol.OLLAMA && root.has("models")) {
                 for (JsonNode n : root.get("models")) {
                     String name = n.path("name").asText("");
                     if (!name.isBlank()) {
-                        boolean embed = name.toLowerCase().contains("embed") || name.toLowerCase().contains("bge");
-                        out.add(new LlmModelItem(name, name, true, null, null, false, embed));
+                        out.add(capabilityClassifier.classify(name, name, resolvedPurpose, null, null));
                     }
                 }
             } else if (root.has("data")) {
@@ -263,9 +395,9 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
                     String id = n.path("id").asText("");
                     if (!id.isBlank()) {
                         String display = n.path("display_name").asText(id);
-                        boolean embed = id.toLowerCase().contains("embed") || id.toLowerCase().contains("bge");
-                        out.add(new LlmModelItem(id, display, true, null, null,
-                                id.toLowerCase().contains("reasoner") || id.toLowerCase().contains("r1"), embed));
+                        Integer ctx = n.hasNonNull("context_length") ? n.path("context_length").asInt()
+                                : (n.hasNonNull("context_window") ? n.path("context_window").asInt() : null);
+                        out.add(capabilityClassifier.classify(id, display, resolvedPurpose, ctx, null));
                     }
                 }
             }
@@ -279,9 +411,23 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
     }
 
     public List<LlmModelItem> parseModels(String json) {
+        return parseModels(json, LlmPurpose.CHAT);
+    }
+
+    public List<LlmModelItem> parseModels(String json, LlmPurpose purpose) {
         if (json == null || json.isBlank()) return List.of();
         try {
-            return objectMapper.readValue(json, new TypeReference<>() {});
+            List<LlmModelItem> raw = objectMapper.readerFor(new TypeReference<List<LlmModelItem>>() {})
+                    .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                    .readValue(json);
+            if (raw == null || raw.isEmpty()) return List.of();
+            List<LlmModelItem> enriched = new ArrayList<>(raw.size());
+            for (LlmModelItem item : raw) {
+                if (item != null && item.id() != null && !item.id().isBlank()) {
+                    enriched.add(capabilityClassifier.enrich(item, purpose));
+                }
+            }
+            return enriched;
         } catch (Exception e) {
             return List.of();
         }
@@ -291,11 +437,61 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         if (provider.getDefaultModel() != null && !provider.getDefaultModel().isBlank()) {
             return provider.getDefaultModel().trim();
         }
-        return parseModels(provider.getModelsJson()).stream()
+        return parseModels(provider.getModelsJson(), provider.getPurpose()).stream()
                 .filter(LlmModelItem::enabled)
                 .map(LlmModelItem::id)
                 .findFirst()
                 .orElse("");
+    }
+
+    private void addCandidate(List<ResolvedTarget> ordered, Set<String> seen, LlmProviderAggregate provider, String modelId) {
+        String key = provider.getProviderCode().toLowerCase() + "::" + modelId.toLowerCase();
+        if (seen.add(key)) {
+            ordered.add(new ResolvedTarget(provider, modelId));
+        }
+    }
+
+    private LlmFailureKind recordFailure(ResolvedTarget target, Exception e) {
+        int status = (e instanceof LlmHttpException he) ? he.getHttpStatus() : 0;
+        return healthRegistry.recordFailure(target.provider().getProviderCode(), target.model(), status, e.getMessage());
+    }
+
+    private LlmCompletionResult callEmbeddingProbe(String providerCode, LlmProtocol protocol,
+                                                   String baseUrl, String apiKey, String model,
+                                                   long startMs) throws Exception {
+        String url = catalogService.normalizeEmbeddingsUrl(baseUrl, protocol);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("model", model);
+        if (protocol == LlmProtocol.OLLAMA) {
+            payload.put("prompt", "health-check");
+        } else {
+            payload.put("input", "health-check");
+        }
+        HttpRequest.Builder req = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(30))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload), StandardCharsets.UTF_8));
+        if (!apiKey.isBlank()) {
+            req.header("Authorization", "Bearer " + apiKey);
+        }
+        HttpResponse<String> resp = HTTP.send(req.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        long latency = System.currentTimeMillis() - startMs;
+        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+            throw new LlmHttpException(resp.statusCode(),
+                    "Embedding HTTP " + resp.statusCode() + " from " + url + ": " + truncate(resp.body(), 240));
+        }
+        JsonNode root = objectMapper.readTree(resp.body());
+        int dims = 0;
+        if (root.has("embedding") && root.get("embedding").isArray()) {
+            dims = root.get("embedding").size();
+        } else if (root.has("data") && root.get("data").isArray() && !root.get("data").isEmpty()) {
+            JsonNode vec = root.get("data").get(0).path("embedding");
+            if (vec.isArray()) dims = vec.size();
+        }
+        long tokens = root.path("usage").path("total_tokens").asLong(0);
+        return new LlmCompletionResult(providerCode, model,
+                dims > 0 ? "Vector dim=" + dims : "OK", tokens, 0L, tokens, latency, true);
     }
 
     private LlmCompletionResult callOpenAiCompat(String providerCode, LlmProtocol protocol,
@@ -346,7 +542,7 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         HttpResponse<String> resp = HTTP.send(req.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         long latency = System.currentTimeMillis() - startMs;
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            throw new BizException(AgentErrorCode.ACP_DELEGATION_FAILED.getCode(),
+            throw new LlmHttpException(resp.statusCode(),
                     "HTTP " + resp.statusCode() + " from " + url + ": " + truncate(resp.body(), 280));
         }
         JsonNode root = objectMapper.readTree(resp.body());
@@ -392,7 +588,6 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         if (systemPrompt != null && !systemPrompt.isBlank()) {
             payload.put("system", systemPrompt);
         }
-        // Merge consecutive same-role messages to satisfy Anthropic Messages alternating constraint.
         List<Map<String, String>> messages = new ArrayList<>();
         for (LlmChatMessage m : rawMessages) {
             if (m == null || m.content() == null || m.content().isBlank()) continue;
@@ -422,7 +617,7 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         HttpResponse<String> resp = HTTP.send(req.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         long latency = System.currentTimeMillis() - startMs;
         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            throw new BizException(AgentErrorCode.ACP_DELEGATION_FAILED.getCode(),
+            throw new LlmHttpException(resp.statusCode(),
                     "Anthropic HTTP " + resp.statusCode() + ": " + truncate(resp.body(), 280));
         }
         JsonNode root = objectMapper.readTree(resp.body());
@@ -485,21 +680,6 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
             return mbtiService.enrichSystemPrompt(base, profile.getMbtiType());
         }
         return base;
-    }
-
-    private void recordUsageSafe(String agentCode, LlmCompletionResult res) {
-        if (res.totalTokens() <= 0) return;
-        try {
-            if (usageService != null) {
-                usageService.record(new RecordUsageCommand(null, agentCode, res.model(),
-                        res.promptTokens(), res.completionTokens(), null));
-            }
-            if (quotaService != null) {
-                quotaService.consumeTokens(AgentAuthContext.currentTenantId(), (int) Math.min(res.totalTokens(), Integer.MAX_VALUE));
-            }
-        } catch (Exception e) {
-            log.debug("[mate-agent-llm] usage accounting skipped: {}", e.getMessage());
-        }
     }
 
     private String fallbackPlan(AgentProfileAggregate profile) {

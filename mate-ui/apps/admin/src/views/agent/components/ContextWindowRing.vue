@@ -2,7 +2,7 @@
   <el-tooltip :content="`上下文占用 ${used.toLocaleString()} / ${budget.toLocaleString()} tokens (${percent}%)`" placement="top">
     <div class="ctx-ring">
       <svg width="24" height="24" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="9" fill="none" stroke="#e2e8f0" stroke-width="2.6" />
+        <circle cx="12" cy="12" r="9" fill="none" stroke="var(--mc-border, #e2e8f0)" stroke-width="2.6" />
         <circle
           cx="12"
           cy="12"

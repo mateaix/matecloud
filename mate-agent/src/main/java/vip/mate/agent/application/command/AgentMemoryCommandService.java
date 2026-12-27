@@ -1,11 +1,14 @@
 package vip.mate.agent.application.command;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vip.mate.agent.domain.adapter.repository.IAgentMemoryRepository;
 import vip.mate.agent.domain.model.aggregate.AgentMemoryAggregate;
 import vip.mate.agent.domain.model.valobj.MemoryRecallHit;
+import vip.mate.agent.domain.model.valobj.MemoryStatsView;
+import vip.mate.agent.domain.service.MemoryMaintenanceDomainService;
 import vip.mate.agent.domain.service.MemoryRetrievalDomainService;
 import vip.mate.agent.infrastructure.support.AgentAuthContext;
 import vip.mate.agent.types.enums.MemoryTier;
@@ -25,12 +28,23 @@ public class AgentMemoryCommandService {
     private final IAgentMemoryRepository memoryRepository;
     private final MemoryRetrievalDomainService retrievalService;
 
+    @Autowired(required = false)
+    private MemoryMaintenanceDomainService maintenanceService;
+
     public record CreateMemoryCommand(String agentCode, String workspaceId, MemoryTier tier,
                                       String title, String content, String tags, Integer importance) {}
+    public record UpdateMemoryCommand(MemoryTier tier, String title, String content, String tags, Integer importance) {}
+    public record DedupResult(int scanned, int removed) {}
     public record PortableMemoryBundle(String agentCode, int count, List<CreateMemoryCommand> items) {}
 
     public List<AgentMemoryAggregate> list(String agentCode, MemoryTier tier) {
         return memoryRepository.findVisible(AgentAuthContext.currentTenantId(), agentCode, tier);
+    }
+
+    public MemoryStatsView stats(String agentCode) {
+        List<AgentMemoryAggregate> items = memoryRepository.findVisible(
+                AgentAuthContext.currentTenantId(), agentCode, null);
+        return maintenance().computeStats(items);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -40,6 +54,14 @@ public class AgentMemoryCommandService {
                 cmd.agentCode(), cmd.workspaceId(), cmd.tier(),
                 cmd.title(), cmd.content(), cmd.tags(), cmd.importance());
         memoryRepository.save(agg);
+        return agg;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentMemoryAggregate update(String id, UpdateMemoryCommand cmd) {
+        AgentMemoryAggregate agg = mustOwn(id);
+        agg.update(cmd.tier(), cmd.title(), cmd.content(), cmd.tags(), cmd.importance());
+        memoryRepository.update(agg);
         return agg;
     }
 
@@ -55,6 +77,22 @@ public class AgentMemoryCommandService {
             });
         }
         return hits;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public DedupResult deduplicate(String agentCode) {
+        List<AgentMemoryAggregate> items = memoryRepository.findVisible(
+                AgentAuthContext.currentTenantId(), agentCode, null);
+        List<AgentMemoryAggregate> removable = maintenance().findDuplicateMemoriesToRemove(items);
+        String tenantId = AgentAuthContext.currentTenantId();
+        int removed = 0;
+        for (AgentMemoryAggregate dup : removable) {
+            if (dup.getTenantId() != null && dup.getTenantId().equals(tenantId)) {
+                memoryRepository.deleteById(dup.getId());
+                removed++;
+            }
+        }
+        return new DedupResult(items.size(), removed);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -100,6 +138,10 @@ public class AgentMemoryCommandService {
             imported++;
         }
         return imported;
+    }
+
+    private MemoryMaintenanceDomainService maintenance() {
+        return maintenanceService != null ? maintenanceService : new MemoryMaintenanceDomainService();
     }
 
     private AgentMemoryAggregate mustOwn(String id) {

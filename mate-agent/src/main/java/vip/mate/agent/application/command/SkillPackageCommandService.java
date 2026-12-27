@@ -26,6 +26,10 @@ public class SkillPackageCommandService {
                                      String description, String promptTemplate,
                                      String toolBindingsJson, ResourceShareScope shareScope) {}
 
+    public record UpdateSkillCommand(String name, String version, String category,
+                                     String description, String promptTemplate,
+                                     String toolBindingsJson, ResourceShareScope shareScope) {}
+
     public List<SkillPackageAggregate> listSkills(String category, ResourceShareScope scope) {
         return skillRepository.findVisible(AgentAuthContext.currentTenantId(), category, scope);
     }
@@ -45,16 +49,25 @@ public class SkillPackageCommandService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    public SkillPackageAggregate updateSkill(String id, UpdateSkillCommand cmd) {
+        SkillPackageAggregate agg = mustOwnMutable(id);
+        agg.update(cmd.name(), cmd.version(), cmd.category(), cmd.description(),
+                cmd.promptTemplate(), cmd.toolBindingsJson(), cmd.shareScope());
+        skillRepository.update(agg);
+        return agg;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public SkillPackageAggregate toggleEnabled(String id, boolean enabled) {
+        SkillPackageAggregate agg = mustOwnMutable(id);
+        agg.toggleEnabled(enabled);
+        skillRepository.update(agg);
+        return agg;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
     public void deleteSkill(String id) {
-        SkillPackageAggregate agg = skillRepository.findById(id)
-                .orElseThrow(() -> new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(), "Skill not found"));
-        if (agg.isBuiltIn()) {
-            throw new BizException(AgentErrorCode.CANNOT_DELETE_BUILTIN.getCode(), "Cannot delete built-in skill");
-        }
-        String tenantId = AgentAuthContext.currentTenantId();
-        if (agg.getTenantId() != null && !"0".equals(agg.getTenantId()) && !agg.getTenantId().equals(tenantId)) {
-            throw new BizException(AgentErrorCode.TASK_OWNER_MISMATCH);
-        }
+        mustOwnMutable(id);
         skillRepository.deleteById(id);
     }
 
@@ -89,5 +102,18 @@ public class SkillPackageCommandService {
 
     public List<AgentSkillBindingEntity> listAgentSkills(String agentCode) {
         return bindingRepository.findByAgent(AgentAuthContext.currentTenantId(), agentCode);
+    }
+
+    private SkillPackageAggregate mustOwnMutable(String id) {
+        SkillPackageAggregate agg = skillRepository.findById(id)
+                .orElseThrow(() -> new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(), "Skill not found"));
+        if (agg.isBuiltIn()) {
+            throw new BizException(AgentErrorCode.CANNOT_DELETE_BUILTIN.getCode(), "Cannot modify built-in skill");
+        }
+        String tenantId = AgentAuthContext.currentTenantId();
+        if (agg.getTenantId() != null && !"0".equals(agg.getTenantId()) && !agg.getTenantId().equals(tenantId)) {
+            throw new BizException(AgentErrorCode.TASK_OWNER_MISMATCH);
+        }
+        return agg;
     }
 }

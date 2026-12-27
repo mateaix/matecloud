@@ -20,9 +20,12 @@ import vip.mate.agent.domain.adapter.repository.IAgentProfileRepository;
 import vip.mate.agent.domain.adapter.repository.IAgentStepRepository;
 import vip.mate.agent.domain.adapter.repository.IAgentTaskRepository;
 import vip.mate.agent.domain.adapter.repository.IApprovalGateRepository;
+import vip.mate.agent.domain.model.aggregate.AgentMemoryAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentTaskAggregate;
 import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
+import vip.mate.agent.domain.model.aggregate.SkillPackageAggregate;
+import vip.mate.agent.domain.model.entity.AgentSkillBindingEntity;
 import vip.mate.agent.domain.model.entity.AgentStepEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
 import vip.mate.agent.domain.model.valobj.AgentStreamEvent;
@@ -51,9 +54,12 @@ import vip.mate.starter.distribute.util.SnowflakeUtil;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Orchestrates agent task creation, plan approval, governed tool calls,
@@ -86,8 +92,13 @@ public class AgentTaskCommandService {
     private AgentMemoryCommandService memoryService;
 
     @Autowired(required = false)
+    private SkillPackageCommandService skillService;
+
+    @Autowired(required = false)
     @Lazy
     private ControlPlaneCommandService controlPlaneService;
+
+    private static final Pattern HASH_TAG = Pattern.compile("#([\\p{L}0-9_-]{1,24})");
 
     public record CreateTaskCommand(
             String agentCode,
@@ -267,6 +278,123 @@ public class AgentTaskCommandService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate forkTask(String taskId, String upToStepId) {
+        return forkTaskInternal(taskId, upToStepId, true);
+    }
+
+    private AgentTaskAggregate forkTaskInternal(String taskId, String upToStepId, boolean inclusive) {
+        AgentTaskAggregate source = mustOwn(taskId);
+        String newId = SnowflakeUtil.newSnowflakeId();
+        String baseTitle = source.getTitle() == null ? "Session" : source.getTitle();
+        String branchTitle = baseTitle.startsWith("[分支]") ? baseTitle : "[分支] " + baseTitle;
+        if (branchTitle.length() > 80) {
+            branchTitle = branchTitle.substring(0, 80);
+        }
+        AgentTaskAggregate branch = AgentTaskAggregate.builder()
+                .id(newId)
+                .tenantId(source.getTenantId())
+                .ownerId(source.getOwnerId())
+                .ownerName(source.getOwnerName())
+                .agentId(source.getAgentId())
+                .agentCode(source.getAgentCode())
+                .agentKind(source.getAgentKind())
+                .title(branchTitle)
+                .goal(source.getGoal())
+                .threadId(newId)
+                .mode(source.getMode() == null ? TaskMode.CHAT : source.getMode())
+                .hitlPolicy(source.getHitlPolicy())
+                .status(TaskStatus.SUCCEEDED)
+                .planMarkdown(source.getPlanMarkdown())
+                .maxSteps(source.getMaxSteps() == null ? 80 : source.getMaxSteps())
+                .currentStep(0)
+                .maxRetries(source.getMaxRetries() == null ? 3 : source.getMaxRetries())
+                .retryCount(0)
+                .tokenBudget(source.getTokenBudget() == null ? 128000 : source.getTokenBudget())
+                .tokensUsed(0)
+                .summary(source.getSummary())
+                .startedAt(java.time.LocalDateTime.now())
+                .finishedAt(java.time.LocalDateTime.now())
+                .build();
+        taskRepository.save(branch);
+
+        List<AgentStepEntity> sourceSteps = stepRepository.findByTaskId(taskId);
+        int seq = 0;
+        int tokens = 0;
+        for (AgentStepEntity s : sourceSteps) {
+            if (upToStepId != null && !upToStepId.isBlank() && upToStepId.equals(s.getId())) {
+                if (!inclusive) break;
+            }
+            seq++;
+            tokens += Math.max(0, s.getTokenCost() == null ? 0 : s.getTokenCost());
+            AgentStepEntity copy = AgentStepEntity.builder()
+                    .id(SnowflakeUtil.newSnowflakeId())
+                    .taskId(newId)
+                    .stepNo(seq)
+                    .speakerAgentId(s.getSpeakerAgentId())
+                    .speakerName(s.getSpeakerName())
+                    .kind(s.getKind())
+                    .toolName(s.getToolName())
+                    .riskLevel(s.getRiskLevel())
+                    .inputJson(s.getInputJson())
+                    .contentSummary(s.getContentSummary())
+                    .artifactJson(s.getArtifactJson())
+                    .status(s.getStatus())
+                    .latencyMs(s.getLatencyMs())
+                    .tokenCost(s.getTokenCost())
+                    .build();
+            stepRepository.save(copy);
+            if (upToStepId != null && !upToStepId.isBlank() && upToStepId.equals(s.getId())) {
+                break;
+            }
+        }
+        branch.setCurrentStep(seq);
+        branch.setTokensUsed(Math.min(tokens, branch.getTokenBudget()));
+        taskRepository.update(branch);
+        return branch;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate editAndResend(String taskId, String stepId, String newMessage, TurnContextOptions options) {
+        if (newMessage == null || newMessage.isBlank()) {
+            throw new BizException(AgentErrorCode.EMPTY_MESSAGE);
+        }
+        if (stepId == null || stepId.isBlank()) {
+            return postMessage(taskId, newMessage, options);
+        }
+        AgentTaskAggregate branch = forkTaskInternal(taskId, stepId, false);
+        return postMessage(branch.getId(), newMessage, options);
+    }
+
+    public String exportMarkdown(String taskId) {
+        AgentTaskAggregate task = mustOwn(taskId);
+        List<AgentStepEntity> steps = stepRepository.findByTaskId(taskId);
+        StringBuilder md = new StringBuilder();
+        md.append("# ").append(task.getTitle()).append("\n\n");
+        md.append("- 专家/团队: `").append(task.getAgentCode()).append("`\n");
+        md.append("- 模式: `").append(task.getMode()).append("`\n");
+        md.append("- 状态: `").append(task.getStatus()).append("`\n");
+        md.append("- 步数: ").append(task.getCurrentStep()).append(" / ").append(task.getMaxSteps()).append("\n");
+        md.append("- Token 消耗: ").append(task.getTokensUsed()).append("\n\n---\n\n");
+        for (AgentStepEntity s : steps) {
+            if (s.getKind() == StepKind.MESSAGE) {
+                String speaker = s.getSpeakerName() == null ? s.getSpeakerAgentId() : s.getSpeakerName();
+                String content = s.getContentSummary() == null ? "" : s.getContentSummary();
+                md.append("### ").append(speaker).append("\n\n").append(content).append("\n\n");
+            } else if (s.getKind() == StepKind.THOUGHT) {
+                md.append("> **思考过程** (`").append(s.getToolName() == null ? "llm" : s.getToolName()).append("`)\n> ")
+                        .append((s.getContentSummary() == null ? "" : s.getContentSummary()).replace("\n", "\n> "))
+                        .append("\n\n");
+            } else if (s.getKind() == StepKind.PLAN) {
+                md.append("### 执行计划\n\n").append(s.getContentSummary() == null ? "" : s.getContentSummary()).append("\n\n");
+            } else if (s.getKind() == StepKind.TOOL_RESULT) {
+                md.append("- `[").append(s.getToolName()).append("]` ")
+                        .append(s.getContentSummary() == null ? "" : s.getContentSummary()).append("\n");
+            }
+        }
+        return md.toString().trim() + "\n";
+    }
+
+    @Transactional(rollbackFor = Exception.class)
     public AgentTaskAggregate regenerateLastTurn(String taskId, TurnContextOptions options) {
         AgentTaskAggregate task = mustOwn(taskId);
         AgentProfileAggregate profile = profileRepository.findById(task.getAgentId())
@@ -390,20 +518,98 @@ public class AgentTaskCommandService {
 
     private boolean handleSlashCommand(AgentTaskAggregate task, AgentProfileAggregate profile,
                                        String text, TurnContextOptions opts) {
+        if (text.equalsIgnoreCase("/help")) {
+            String reply = """
+                    ### 可用快捷斜杠指令
+                    - `/help` — 显示指令帮助清单
+                    - `/plan <目标>` — 生成可执行计划并进入人工审批
+                    - `/remember <内容> #标签` — 存入长期记忆（自动提取 `#标签`）
+                    - `/memory` — 查看当前专家可见/置顶记忆
+                    - `/skills` — 查看当前专家已绑定及可用技能包
+                    - `/skill <skillCode> <问题>` — 临时挂载指定技能执行真实对话
+                    - `/ops <自然语言指令>` — 调用控制面自然语言操作
+                    - `/status` — 触发平台只读巡检工具采集健康证据
+                    """.trim();
+            return completeWithSlashReply(task, profile, "slash_help", reply);
+        }
+        if (text.equalsIgnoreCase("/memory") || text.equalsIgnoreCase("/memories")) {
+            if (memoryService == null) {
+                return completeWithSlashReply(task, profile, "slash_memory", "记忆服务未启用。");
+            }
+            List<AgentMemoryAggregate> list = memoryService.list(profile.getCode(), null);
+            if (list.isEmpty()) {
+                return completeWithSlashReply(task, profile, "slash_memory",
+                        "当前专家 `" + profile.getCode() + "` 暂无长期记忆，可用 `/remember <内容>` 快速沉淀。");
+            }
+            StringBuilder sb = new StringBuilder("### 当前专家长期记忆（最多展示 8 条）\n");
+            int limit = Math.min(8, list.size());
+            for (int i = 0; i < limit; i++) {
+                AgentMemoryAggregate m = list.get(i);
+                sb.append("- ").append(m.isPinned() ? "📌 " : "")
+                        .append("`").append(m.getTier()).append("` **").append(m.getTitle()).append("**")
+                        .append("（重要度 ").append(m.getImportance()).append("/10）\n");
+            }
+            return completeWithSlashReply(task, profile, "slash_memory", sb.toString().trim());
+        }
+        if (text.equalsIgnoreCase("/skills")) {
+            if (skillService == null) {
+                return completeWithSlashReply(task, profile, "slash_skills", "技能服务未启用。");
+            }
+            List<AgentSkillBindingEntity> bound = skillService.listAgentSkills(profile.getCode());
+            Set<String> boundCodes = new LinkedHashSet<>();
+            for (AgentSkillBindingEntity b : bound) boundCodes.add(b.getSkillCode());
+            List<SkillPackageAggregate> all = skillService.listSkills(null, null);
+            StringBuilder sb = new StringBuilder("### 技能包清单\n");
+            if (all.isEmpty()) {
+                sb.append("暂无可用技能包。");
+            } else {
+                for (SkillPackageAggregate s : all) {
+                    sb.append("- ").append(boundCodes.contains(s.getCode()) ? "✅ **[已绑定]** " : "▫️ ")
+                            .append("**").append(s.getName()).append("** (`").append(s.getCode()).append("`)");
+                    if (s.getDescription() != null && !s.getDescription().isBlank()) {
+                        sb.append(" — ").append(s.getDescription());
+                    }
+                    sb.append("\n");
+                }
+            }
+            return completeWithSlashReply(task, profile, "slash_skills", sb.toString().trim());
+        }
+        if (text.startsWith("/skill ")) {
+            String rest = text.substring("/skill ".length()).trim();
+            int sp = rest.indexOf(' ');
+            if (sp > 0) {
+                String skillCode = rest.substring(0, sp).trim();
+                String prompt = rest.substring(sp + 1).trim();
+                if (!skillCode.isBlank() && !prompt.isBlank()) {
+                    List<String> mergedSkills = new ArrayList<>();
+                    if (opts.skillCodes() != null) mergedSkills.addAll(opts.skillCodes());
+                    if (!mergedSkills.contains(skillCode)) mergedSkills.add(skillCode);
+                    TurnContextOptions mergedOpts = new TurnContextOptions(
+                            opts.modelCode(), mergedSkills, opts.enableKnowledge(), opts.knowledgeCategory(),
+                            opts.enableMemory(), opts.connectorIds(), opts.attachmentIds(), opts.attachmentContext(),
+                            opts.projectCode(), opts.enableTools());
+                    AssembledContext ctx = assembleAndRecordContext(task, profile, prompt, mergedOpts);
+                    executeChatTurn(task, profile, prompt, mergedOpts, ctx);
+                    return true;
+                }
+            }
+        }
         if (text.startsWith("/remember ")) {
             String note = text.substring("/remember ".length()).trim();
             if (!note.isBlank() && memoryService != null) {
+                Matcher matcher = HASH_TAG.matcher(note);
+                Set<String> tags = new LinkedHashSet<>();
+                tags.add("chat");
+                while (matcher.find()) {
+                    tags.add(matcher.group(1));
+                }
                 String title = note.length() > 36 ? note.substring(0, 36) : note;
                 var mem = memoryService.create(new CreateMemoryCommand(
-                        profile.getCode(), null, MemoryTier.SEMANTIC, title, note, "chat", 7));
-                String reply = "已存入长期记忆（`SEMANTIC`）：**" + mem.getTitle() + "**\n\n后续对话将自动按相关度召回此记忆。";
-                appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
-                        null, reply, null, "SUCCEEDED", 10L, 20);
-                task.succeed(reply);
-                taskRepository.update(task);
-                publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
-                        Map.of("status", task.getStatus().name(), "summary", reply));
-                return true;
+                        profile.getCode(), null, MemoryTier.SEMANTIC, title, note,
+                        String.join(",", tags), 7));
+                String reply = "已存入长期记忆（`SEMANTIC`）：**" + mem.getTitle() + "**\n标签：`"
+                        + mem.getTags() + "`\n\n后续对话将自动按相关度召回此记忆。";
+                return completeWithSlashReply(task, profile, "slash_remember", reply);
             }
         }
         if ((text.startsWith("/ops ") || text.startsWith("/control ")) && controlPlaneService != null) {
@@ -438,12 +644,32 @@ public class AgentTaskCommandService {
         return false;
     }
 
+    private boolean completeWithSlashReply(AgentTaskAggregate task, AgentProfileAggregate profile,
+                                           String toolName, String reply) {
+        appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, toolName, null,
+                null, reply, null, "SUCCEEDED", 10L, 20);
+        task.succeed(reply);
+        taskRepository.update(task);
+        publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
+                Map.of("status", task.getStatus().name(), "summary", reply));
+        return true;
+    }
+
     private AssembledContext assembleAndRecordContext(AgentTaskAggregate task, AgentProfileAggregate profile,
                                                       String text, TurnContextOptions opts) {
         if (contextAssembler == null) {
             return AssembledContext.empty();
         }
         AssembledContext ctx = contextAssembler.assemble(profile.getCode(), task.getId(), text, opts);
+        if (!ctx.activeSkillCodes().isEmpty()) {
+            String summary = "已挂载 " + ctx.activeSkillCodes().size() + " 个技能：" + String.join("、", ctx.activeSkillCodes());
+            String artifact = toJson(ctx.activeSkillCodes());
+            appendStep(task, profile.getId(), profile.getName(), StepKind.TOOL_RESULT,
+                    "skill_inject", ToolRiskLevel.L0, toJson(Map.of("skills", ctx.activeSkillCodes())),
+                    summary, artifact, "SUCCEEDED", 4L, 10);
+            publishTaskEvent(task, "tool.result", profile.getId(), profile.getName(),
+                    Map.of("toolName", "skill_inject", "contentSummary", summary, "offloaded", true));
+        }
         if (!ctx.knowledgeHits().isEmpty()) {
             String titles = ctx.knowledgeHits().stream().map(h -> "《" + h.title() + "》").reduce((a, b) -> a + "、" + b).orElse("");
             String summary = "命中 " + ctx.knowledgeHits().size() + " 篇知识库文档：" + titles;

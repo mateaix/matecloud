@@ -15,9 +15,15 @@ import org.springframework.web.bind.annotation.RestController;
 import vip.mate.agent.application.command.LlmModelCommandService;
 import vip.mate.agent.application.command.LlmModelCommandService.ActiveModelPoolView;
 import vip.mate.agent.application.command.LlmModelCommandService.ChatTestCommand;
+import vip.mate.agent.application.command.LlmModelCommandService.DraftProviderCommand;
+import vip.mate.agent.application.command.LlmModelCommandService.DraftTestResult;
 import vip.mate.agent.application.command.LlmModelCommandService.LlmProviderView;
+import vip.mate.agent.application.command.LlmModelCommandService.ProviderReferenceView;
 import vip.mate.agent.application.command.LlmModelCommandService.SaveProviderCommand;
+import vip.mate.agent.application.command.LlmModelCommandService.SetActiveModelCommand;
 import vip.mate.agent.domain.model.valobj.LlmCompletionResult;
+import vip.mate.agent.domain.model.valobj.LlmHealthEntry;
+import vip.mate.agent.domain.model.valobj.LlmModelItem;
 import vip.mate.agent.domain.model.valobj.LlmProviderPreset;
 import vip.mate.agent.types.enums.LlmPurpose;
 import vip.mate.base.result.Result;
@@ -49,10 +55,34 @@ public class AgentModelController {
         return Result.ok(service.getActivePool());
     }
 
+    @PutMapping("/active")
+    @SaCheckPermission("agent:model:edit")
+    public Result<ActiveModelPoolView> setActiveModel(@RequestBody SetActiveModelCommand cmd) {
+        return Result.ok(service.setActiveModel(cmd));
+    }
+
     @PostMapping("/providers")
     @SaCheckPermission("agent:model:edit")
     public Result<LlmProviderView> create(@RequestBody SaveProviderCommand cmd) {
         return Result.ok(service.createProvider(cmd));
+    }
+
+    @PostMapping("/providers/test-draft")
+    @SaCheckPermission("agent:model:edit")
+    public Result<DraftTestResult> testDraft(@RequestBody DraftProviderCommand cmd) {
+        return Result.ok(service.testDraft(cmd));
+    }
+
+    @PostMapping("/providers/fetch-models")
+    @SaCheckPermission("agent:model:edit")
+    public Result<List<LlmModelItem>> fetchDraftModels(@RequestBody DraftProviderCommand cmd) {
+        return Result.ok(service.fetchDraftModels(cmd));
+    }
+
+    @GetMapping("/providers/{id}/references")
+    @SaCheckPermission(value = {"agent:model:list", "agent:model:edit"}, mode = SaMode.OR)
+    public Result<ProviderReferenceView> references(@PathVariable String id) {
+        return Result.ok(service.getProviderReferences(id));
     }
 
     @PutMapping("/providers/{id}")
@@ -89,9 +119,23 @@ public class AgentModelController {
 
     @DeleteMapping("/providers/{id}")
     @SaCheckPermission("agent:model:edit")
-    public Result<Void> delete(@PathVariable String id) {
-        service.deleteProvider(id);
+    public Result<Void> delete(@PathVariable String id,
+                               @RequestParam(defaultValue = "false") boolean clearReferences) {
+        service.deleteProvider(id, clearReferences);
         return Result.ok();
+    }
+
+    @GetMapping("/health")
+    @SaCheckPermission(value = {"agent:model:list", "agent:chat:view"}, mode = SaMode.OR)
+    public Result<List<LlmHealthEntry>> health() {
+        return Result.ok(service.getHealthSnapshot());
+    }
+
+    @PostMapping("/health/reset")
+    @SaCheckPermission("agent:model:edit")
+    public Result<List<LlmHealthEntry>> resetHealth(@RequestParam(required = false) String providerCode,
+                                                    @RequestParam(required = false) String modelId) {
+        return Result.ok(service.resetHealth(providerCode, modelId));
     }
 
     @PostMapping("/chat-test")

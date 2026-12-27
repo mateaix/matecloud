@@ -223,36 +223,71 @@
           </el-form-item>
         </el-form>
       </el-tab-pane>
-      <!-- Tab 5: Portable Memory -->
+      <!-- Tab 5: Portable Memory Workbench -->
       <el-tab-pane label="长期记忆" name="memory">
+        <div v-if="memStats" class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">记忆总数</div>
+            <div class="kpi-val">{{ memStats.total }}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">已置顶</div>
+            <div class="kpi-val">{{ memStats.pinnedCount }}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">累计召回次数</div>
+            <div class="kpi-val">{{ memStats.totalRecalls }}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">重复候选</div>
+            <div class="kpi-val">{{ memStats.duplicateCandidateCount }}</div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <AiAgentSelector
+            v-model="memAgentFilter"
+            :agents="profiles"
+            variant="bar"
+            allow-all
+            :max-visible="5"
+            @update:model-value="loadMemories"
+          />
+          <el-select v-model="memTierFilter" clearable placeholder="全部层级" style="width: 130px" @change="loadMemories">
+            <el-option label="规程" value="PROCEDURAL" />
+            <el-option label="语义" value="SEMANTIC" />
+            <el-option label="事件" value="EPISODIC" />
+          </el-select>
+        </div>
+
         <div class="toolbar">
           <el-input v-model="memQuery" placeholder="召回测试（支持中英文）" style="width: 260px" @keydown.enter="handleRecall" />
           <el-button type="primary" @click="handleRecall">召回测试</el-button>
-          <el-button @click="memDrawerVisible = true">新增记忆</el-button>
+          <el-button @click="openMemCreate">新增记忆</el-button>
+          <el-button type="warning" plain @click="handleDedupMem">智能去重</el-button>
+          <el-button @click="memImportOpen = true">导入 JSON</el-button>
           <el-button @click="handleExportMem">导出 JSON</el-button>
         </div>
-        <div v-if="memHits.length" class="hit-grid">
-          <div v-for="h in memHits" :key="h.memoryId" class="hit-card">
-            <div class="hit-head">
-              <strong>{{ h.pinned ? '[PIN] ' : '' }}{{ h.title }}</strong>
-              <span class="hit-score">{{ h.tier }} · {{ h.score }}</span>
-            </div>
-            <div class="hit-snippet">{{ h.content }}</div>
-          </div>
+
+        <AiMemoryStrip
+          v-if="memHits.length"
+          :hits="memHits"
+          :show-inspect="false"
+          summary="记忆召回测试命中"
+          style="margin-bottom: 12px"
+        />
+
+        <div v-if="memories.length" class="hit-grid">
+          <AiMemoryCard
+            v-for="m in memories"
+            :key="m.id"
+            :memory="m"
+            @pin="togglePinCard"
+            @edit="openMemEdit"
+            @delete="removeMemCard"
+          />
         </div>
-        <el-table :data="memories" stripe>
-          <el-table-column prop="title" label="标题" min-width="200" />
-          <el-table-column prop="agentCode" label="专家" width="120" />
-          <el-table-column prop="tier" label="层级" width="120" />
-          <el-table-column prop="importance" label="重要度" width="80" />
-          <el-table-column prop="recallCount" label="召回次数" width="90" />
-          <el-table-column label="操作" width="160" fixed="right">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="togglePin(row)">{{ row.pinned === 1 ? '取消置顶' : '置顶' }}</el-button>
-              <el-button v-if="row.tenantId !== '0'" link type="danger" @click="removeMem(row.id)">删除</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+        <div v-else class="empty-tip">当前筛选下暂无长期记忆。</div>
       </el-tab-pane>
 
       <!-- Tab 6: Managed Pools, Themes & Inbound ACP -->
@@ -353,9 +388,17 @@
       </el-tab-pane>
     </el-tabs>
 
-    <MateDrawer v-model="memDrawerVisible" title="新增长期记忆" size="460px">
+    <MateDrawer v-model="memDrawerVisible" :title="editingMemId ? '编辑长期记忆' : '新增长期记忆'" size="460px">
       <el-form :model="memForm" label-position="top">
-        <el-form-item label="专家编码"><el-input v-model="memForm.agentCode" placeholder="ops-sre 或 *" /></el-form-item>
+        <el-form-item v-if="!editingMemId" label="专家编码">
+          <AiAgentSelector
+            v-model="memForm.agentCode"
+            :agents="profiles"
+            variant="select"
+            allow-create
+            placeholder="选择专家或输入 * 表示全局"
+          />
+        </el-form-item>
         <el-form-item label="记忆层级">
           <el-select v-model="memForm.tier" style="width: 100%">
             <el-option label="PROCEDURAL（经验/规程）" value="PROCEDURAL" />
@@ -365,11 +408,32 @@
         </el-form-item>
         <el-form-item label="标题"><el-input v-model="memForm.title" /></el-form-item>
         <el-form-item label="内容"><el-input v-model="memForm.content" type="textarea" :rows="4" /></el-form-item>
+        <el-form-item label="标签（逗号分隔）"><el-input v-model="memForm.tags" placeholder="ops,gateway,timeout" /></el-form-item>
         <el-form-item label="重要度 (1-10)"><el-input-number v-model="memForm.importance" :min="1" :max="10" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="memDrawerVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleCreateMem">保存</el-button>
+        <el-button type="primary" @click="handleSaveMem">保存</el-button>
+      </template>
+    </MateDrawer>
+
+    <MateDrawer v-model="memImportOpen" title="批量导入可迁移记忆 JSON" size="500px">
+      <el-form label-position="top">
+        <el-form-item label="目标专家编码（留空保持 JSON 原值）">
+          <el-input v-model="memImportAgent" placeholder="可选，如 ops-sre" />
+        </el-form-item>
+        <el-form-item label="JSON 数组或导出 Bundle">
+          <el-input
+            v-model="memImportJson"
+            type="textarea"
+            :rows="10"
+            placeholder='[{"tier":"SEMANTIC","title":"标题","content":"内容","tags":"ops","importance":7}]'
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="memImportOpen = false">取消</el-button>
+        <el-button type="primary" @click="handleImportMem">导入</el-button>
       </template>
     </MateDrawer>
 
@@ -399,11 +463,22 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { MateBadge, MateDrawer, MateMessage, MatePageCard, type BadgeType } from '@matecloud/ui'
+import {
+  AiAgentSelector,
+  AiMemoryCard,
+  AiMemoryStrip,
+  MateBadge,
+  MateDrawer,
+  MateMessage,
+  MatePageCard,
+  type AiMemoryCardItem,
+  type BadgeType,
+} from '@matecloud/ui'
 import {
   agentApi,
   type AcpInboundSessionView,
   type AgentMemoryView,
+  type AgentProfileView,
   type BridgeDispatchResult,
   type BridgePeerView,
   type ConsoleThemeView,
@@ -417,6 +492,7 @@ import {
   type KnowledgeSearchHit,
   type ManagedAgentPoolView,
   type MemoryRecallHit,
+  type MemoryStatsView,
   type MemoryTier,
   type RemoteDeviceView,
   type SecurityAuditView,
@@ -443,10 +519,18 @@ const pools = ref<ManagedAgentPoolView[]>([])
 const themes = ref<ConsoleThemeView[]>([])
 const acpSessions = ref<AcpInboundSessionView[]>([])
 const memories = ref<AgentMemoryView[]>([])
+const memStats = ref<MemoryStatsView | null>(null)
+const memAgentFilter = ref('')
+const memTierFilter = ref<MemoryTier | undefined>(undefined)
+const editingMemId = ref<string | null>(null)
+const memImportOpen = ref(false)
+const memImportAgent = ref('')
+const memImportJson = ref('')
+const profiles = ref<AgentProfileView[]>([])
 const memHits = ref<MemoryRecallHit[]>([])
 const memQuery = ref('')
 const memDrawerVisible = ref(false)
-const memForm = reactive({ agentCode: 'ops-sre', tier: 'PROCEDURAL' as MemoryTier, title: '', content: '', importance: 7 })
+const memForm = reactive({ agentCode: 'ops-sre', tier: 'PROCEDURAL' as MemoryTier, title: '', content: '', tags: '', importance: 7 })
 
 const incidents = ref<SreIncidentView[]>([])
 const simBusy = ref(false)
@@ -635,35 +719,109 @@ async function saveQuota() {
 }
 
 async function loadMemories() {
-  const res = await agentApi.listMemories()
-  memories.value = res.data || []
+  const code = memAgentFilter.value || undefined
+  const [listRes, statsRes] = await Promise.all([
+    agentApi.listMemories({ agentCode: code, tier: memTierFilter.value }),
+    agentApi.getMemoryStats(code).catch(() => ({ data: null as MemoryStatsView | null })),
+  ])
+  memories.value = listRes.data || []
+  memStats.value = statsRes.data || null
 }
 
 async function handleRecall() {
-  const res = await agentApi.recallMemories({ query: memQuery.value.trim(), topK: 5 })
+  const res = await agentApi.recallMemories({
+    agentCode: memAgentFilter.value || undefined,
+    query: memQuery.value.trim(),
+    topK: 5,
+  })
   memHits.value = res.data || []
 }
 
-async function handleCreateMem() {
-  await agentApi.createMemory(memForm)
-  MateMessage.success('记忆已保存')
+function openMemCreate() {
+  editingMemId.value = null
+  Object.assign(memForm, { agentCode: memAgentFilter.value || 'ops-sre', tier: 'PROCEDURAL', title: '', content: '', tags: '', importance: 7 })
+  memDrawerVisible.value = true
+}
+
+function openMemEdit(m: AiMemoryCardItem) {
+  editingMemId.value = m.id
+  Object.assign(memForm, {
+    agentCode: m.agentCode,
+    tier: (m.tier || 'SEMANTIC') as MemoryTier,
+    title: m.title,
+    content: m.content,
+    tags: m.tags || '',
+    importance: m.importance || 7,
+  })
+  memDrawerVisible.value = true
+}
+
+async function handleSaveMem() {
+  if (!memForm.title.trim() || !memForm.content.trim()) {
+    MateMessage.warning('请填写标题和内容')
+    return
+  }
+  if (editingMemId.value) {
+    await agentApi.updateMemory(editingMemId.value, {
+      tier: memForm.tier,
+      title: memForm.title,
+      content: memForm.content,
+      tags: memForm.tags,
+      importance: memForm.importance,
+    })
+    MateMessage.success('记忆已更新')
+  } else {
+    await agentApi.createMemory(memForm)
+    MateMessage.success('记忆已保存')
+  }
   memDrawerVisible.value = false
-  Object.assign(memForm, { agentCode: 'ops-sre', tier: 'PROCEDURAL', title: '', content: '', importance: 7 })
   await loadMemories()
 }
 
-async function togglePin(row: AgentMemoryView) {
-  await agentApi.pinMemory(row.id, row.pinned !== 1)
+async function togglePinCard(m: AiMemoryCardItem) {
+  await agentApi.pinMemory(m.id, m.pinned !== 1)
   await loadMemories()
 }
 
-async function removeMem(id: string) {
-  await agentApi.deleteMemory(id)
+async function removeMemCard(m: AiMemoryCardItem) {
+  await agentApi.deleteMemory(m.id)
+  MateMessage.success('已删除记忆')
   await loadMemories()
+}
+
+async function handleDedupMem() {
+  const res = await agentApi.dedupMemories(memAgentFilter.value || undefined)
+  MateMessage.success(`扫描 ${res.data.scanned} 条，已清理重复 ${res.data.removed} 条`)
+  await loadMemories()
+}
+
+async function handleImportMem() {
+  try {
+    const parsed = JSON.parse(memImportJson.value)
+    const items = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.items) ? parsed.items : [])
+    if (!items.length) {
+      MateMessage.warning('未识别到可导入的记忆条目')
+      return
+    }
+    const res = await agentApi.importMemories(items, memImportAgent.value.trim() || undefined)
+    MateMessage.success(`成功导入 ${res.data} 条记忆`)
+    memImportOpen.value = false
+    memImportJson.value = ''
+    await loadMemories()
+  } catch {
+    MateMessage.error('JSON 格式无效，请检查后重试')
+  }
 }
 
 async function handleExportMem() {
-  const res = await agentApi.exportMemories()
+  const res = await agentApi.exportMemories(memAgentFilter.value || undefined)
+  const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `matecloud-memories-${memAgentFilter.value || 'all'}.json`
+  a.click()
+  URL.revokeObjectURL(url)
   MateMessage.success(`已导出 ${res.data.count} 条可迁移记忆`)
 }
 
@@ -717,7 +875,12 @@ async function runImSimulate() {
   MateMessage.success(`已路由至专家：${res.data.routedAgentCode}`)
 }
 
-onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadPeers(), loadDevices(), loadDocs(), loadQuotaAndAudit(), loadMemories(), loadRuntime(), loadSecurity()]))
+async function loadProfiles() {
+  const res = await agentApi.listProfiles().catch(() => ({ data: [] as AgentProfileView[] }))
+  profiles.value = res.data || []
+}
+
+onMounted(() => Promise.all([loadProfiles(), loadIncidents(), loadNodes(), loadPeers(), loadDevices(), loadDocs(), loadQuotaAndAudit(), loadMemories(), loadRuntime(), loadSecurity()]))
 </script>
 
 <style scoped>
@@ -727,16 +890,16 @@ onMounted(() => Promise.all([loadIncidents(), loadNodes(), loadPeers(), loadDevi
 .muted-cell { font-size: 12px; color: var(--mc-text-muted, #94a3b8); }
 .hit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .hit-card {
-  border: 1px solid var(--mc-divider-subtle, #e2e8f0); border-radius: 8px; padding: 10px 12px;
-  background: var(--mc-surface-muted, #f8fafc);
+  border: 1px solid var(--mc-border, #eaecf0); border-radius: 8px; padding: 10px 12px;
+  background: var(--mc-bg-soft, #f9fafb);
 }
 .hit-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
-.hit-score { font-size: 11px; color: #2563eb; font-weight: 600; }
-.hit-snippet { font-size: 12px; color: var(--mc-text-secondary, #475569); line-height: 1.5; }
+.hit-score { font-size: 11px; color: var(--mc-primary, #155aef); font-weight: 600; }
+.hit-snippet { font-size: 12px; color: var(--mc-text-secondary, #354052); line-height: 1.5; }
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .kpi-card {
-  border: 1px solid var(--mc-divider-subtle, #e2e8f0); border-radius: 10px; padding: 14px;
-  background: var(--mc-surface-muted, #f8fafc);
+  border: 1px solid var(--mc-border, #eaecf0); border-radius: 10px; padding: 14px;
+  background: var(--mc-bg-soft, #f9fafb);
 }
 .kpi-label { font-size: 12px; color: var(--mc-text-muted, #64748b); margin-bottom: 6px; }
 .kpi-val { font-size: 16px; font-weight: 700; margin-bottom: 6px; }

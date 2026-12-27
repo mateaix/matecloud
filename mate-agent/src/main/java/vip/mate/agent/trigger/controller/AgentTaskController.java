@@ -125,6 +125,29 @@ public class AgentTaskController {
         return Result.ok(queryService.detail(id));
     }
 
+    @PostMapping("/{id}/fork")
+    @SaCheckPermission("agent:chat:view")
+    public Result<AgentTaskDetailView> fork(@PathVariable String id,
+                                            @RequestParam(required = false) String upToStepId) {
+        var branch = commandService.forkTask(id, upToStepId);
+        return Result.ok(queryService.detail(branch.getId()));
+    }
+
+    @PostMapping("/{id}/steps/{stepId}/edit")
+    @SaCheckPermission("agent:chat:view")
+    public Result<AgentTaskDetailView> editStep(@PathVariable String id,
+                                                @PathVariable String stepId,
+                                                @RequestBody PostMessageRequest req) {
+        var result = commandService.editAndResend(id, stepId, req.message(), req.toOptions());
+        return Result.ok(queryService.detail(result.getId()));
+    }
+
+    @GetMapping("/{id}/export")
+    @SaCheckPermission("agent:chat:view")
+    public Result<String> exportMarkdown(@PathVariable String id) {
+        return Result.ok(commandService.exportMarkdown(id));
+    }
+
     @PatchMapping("/{id}/title")
     @SaCheckPermission("agent:chat:view")
     public Result<AgentTaskView> rename(@PathVariable String id, @RequestBody RenameTaskRequest req) {

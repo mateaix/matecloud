@@ -58,7 +58,7 @@ const succeededCount = computed(
   gap: 8px; padding: 0 10px 10px;
 }
 .ds-card {
-  background: var(--mc-surface, #fff); border: 1px solid var(--mc-divider-subtle, #e2e8f0);
+  background: var(--mc-bg-elevated, #fff); border: 1px solid var(--mc-border, #e2e8f0);
   border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px;
 }
 .dc-top { display: flex; align-items: center; gap: 6px; font-size: 12px; }
