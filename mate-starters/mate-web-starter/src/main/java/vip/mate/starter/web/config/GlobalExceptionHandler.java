@@ -29,6 +29,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import vip.mate.base.exception.BizException;
 import vip.mate.base.response.ResponseCode;
@@ -101,6 +102,13 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public Result<Void> handleNoResourceFound(NoResourceFoundException e) {
         log.warn("Resource not found: {}", e.getResourcePath());
+        return Result.fail(ResponseCode.NOT_FOUND);
+    }
+
+    @ExceptionHandler(NoHandlerFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public Result<Void> handleNoHandlerFound(NoHandlerFoundException e) {
+        log.warn("Handler not found: {} {}", e.getHttpMethod(), e.getRequestURL());
         return Result.fail(ResponseCode.NOT_FOUND);
     }
 
