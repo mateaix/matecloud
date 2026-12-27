@@ -63,6 +63,17 @@
           </span>
         </div>
         <div class="sc-head-right">
+          <button
+            type="button"
+            class="llm-head-pill"
+            :class="{ unconfigured: !hasActiveLlm }"
+            title="点击前往模型管理配置真实大模型"
+            @click="router.push('/agent/models')"
+          >
+            <span class="llm-dot" />
+            <Cpu :size="12" />
+            <span>{{ activeModelLabel }}</span>
+          </button>
           <div v-if="teamMembers.length" class="team-strip" title="团队成员">
             <span v-for="m in teamMembers" :key="m" class="tm-pill">@{{ m }}</span>
           </div>
@@ -227,11 +238,12 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { Bot, PanelRight, Plus, Send, Users } from 'lucide-vue-next'
+import { useRoute, useRouter } from 'vue-router'
+import { Bot, Cpu, PanelRight, Plus, Send, Users } from 'lucide-vue-next'
 import { MateMessage, renderMarkdown } from '@matecloud/ui'
 import {
   agentApi,
+  type ActiveModelPoolView,
   type AgentProfileView,
   type AgentStepView,
   type AgentTaskDetailView,
@@ -252,8 +264,10 @@ import TeamDelegationStrip from './components/TeamDelegationStrip.vue'
 defineOptions({ name: 'AgentChatView' })
 
 const route = useRoute()
+const router = useRouter()
 const profiles = ref<AgentProfileView[]>([])
 const tasks = ref<AgentTaskView[]>([])
+const modelPool = ref<ActiveModelPoolView | null>(null)
 const selectedProfile = ref<AgentProfileView | null>(null)
 const activeTask = ref<AgentTaskDetailView | null>(null)
 const inspectedStep = ref<AgentStepView | null>(null)
@@ -278,6 +292,17 @@ const pendingApprovals = computed(() =>
 const teamMembers = computed(() =>
   selectedProfile.value?.kind === 'TEAM' ? selectedProfile.value.memberCodes : [],
 )
+const hasActiveLlm = computed(() =>
+  Boolean(selectedProfile.value?.modelCode || modelPool.value?.activeChatModel),
+)
+const activeModelLabel = computed(() => {
+  if (selectedProfile.value?.modelCode) return selectedProfile.value.modelCode
+  if (modelPool.value?.activeChatModel) {
+    const prov = modelPool.value.activeChatProviderCode
+    return prov ? `${prov}/${modelPool.value.activeChatModel}` : modelPool.value.activeChatModel
+  }
+  return '未配置模型'
+})
 const SLASH_COMMANDS = [
   { token: '/plan', insert: '/plan 制定分步排障与验证计划：' },
   { token: '/status', insert: '巡检当前平台健康状态与错误日志' },
@@ -449,12 +474,14 @@ function startNewSession() {
 }
 
 async function loadBootstrap() {
-  const [pRes, tRes] = await Promise.all([
+  const [pRes, tRes, mpRes] = await Promise.all([
     agentApi.listProfiles({ enabledOnly: true }),
     agentApi.listTasks({ limit: 30 }),
+    agentApi.getActiveModelPool().catch(() => ({ data: null as ActiveModelPoolView | null })),
   ])
   profiles.value = pRes.data || []
   tasks.value = tRes.data || []
+  modelPool.value = mpRes.data || null
   const queryTaskId = typeof route.query.taskId === 'string' ? route.query.taskId : ''
   if (queryTaskId) {
     await openTask(queryTaskId)
@@ -678,6 +705,19 @@ onMounted(loadBootstrap)
 }
 .ws-head-pill:hover { border-color: #2563eb; color: #2563eb; }
 .ws-head-pill.handoff { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+.llm-head-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid rgb(16 185 129 / 0.35); background: rgb(16 185 129 / 0.08);
+  color: #047857; border-radius: 999px; padding: 3px 9px;
+  font-size: 11px; font-family: ui-monospace, monospace; cursor: pointer;
+  max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.llm-head-pill:hover { border-color: #059669; background: rgb(16 185 129 / 0.14); }
+.llm-head-pill .llm-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; flex-shrink: 0; }
+.llm-head-pill.unconfigured {
+  border-color: rgb(245 158 11 / 0.45); background: rgb(245 158 11 / 0.1); color: #b45309;
+}
+.llm-head-pill.unconfigured .llm-dot { background: #f59e0b; }
 
 .sc-stream { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
 .sc-welcome { margin: auto; text-align: center; max-width: 520px; padding: 32px 16px; color: var(--mc-text-secondary, #475569); }

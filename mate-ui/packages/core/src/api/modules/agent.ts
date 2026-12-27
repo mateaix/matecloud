@@ -926,6 +926,140 @@ export const agentApi = {
   getSecurityPosture() {
     return client.get<any, Result<SecurityPostureCheck[]>>('/agent/security/posture')
   },
+
+  listModelPresets() {
+    return client.get<any, Result<LlmProviderPreset[]>>('/agent/models/presets')
+  },
+  listModelProviders(purpose?: LlmPurpose) {
+    return client.get<any, Result<LlmProviderView[]>>('/agent/models/providers', {
+      params: purpose ? { purpose } : undefined,
+    })
+  },
+  getActiveModelPool() {
+    return client.get<any, Result<ActiveModelPoolView>>('/agent/models/active')
+  },
+  createModelProvider(body: LlmProviderSave) {
+    return client.post<any, Result<LlmProviderView>>('/agent/models/providers', body)
+  },
+  updateModelProvider(id: string, body: LlmProviderSave) {
+    return client.put<any, Result<LlmProviderView>>(`/agent/models/providers/${encodeURIComponent(id)}`, body)
+  },
+  toggleModelProvider(id: string, enabled: boolean) {
+    return client.put<any, Result<LlmProviderView>>(`/agent/models/providers/${encodeURIComponent(id)}/enabled`, null, {
+      params: { enabled },
+    })
+  },
+  activateModelProvider(id: string, model?: string) {
+    return client.put<any, Result<LlmProviderView>>(`/agent/models/providers/${encodeURIComponent(id)}/activate`, null, {
+      params: model ? { model } : undefined,
+    })
+  },
+  testModelProvider(id: string, model?: string) {
+    return client.post<any, Result<LlmProviderView>>(`/agent/models/providers/${encodeURIComponent(id)}/test`, null, {
+      params: model ? { model } : undefined,
+    })
+  },
+  syncProviderModels(id: string) {
+    return client.post<any, Result<LlmProviderView>>(`/agent/models/providers/${encodeURIComponent(id)}/sync-models`)
+  },
+  deleteModelProvider(id: string) {
+    return client.delete<any, Result<void>>(`/agent/models/providers/${encodeURIComponent(id)}`)
+  },
+  modelChatTest(body: { providerId: string; model?: string; systemPrompt?: string; userPrompt: string }) {
+    return client.post<any, Result<LlmCompletionResult>>('/agent/models/chat-test', body)
+  },
+}
+
+export type LlmProtocol = 'OPENAI_COMPAT' | 'ANTHROPIC' | 'OLLAMA'
+export type LlmPurpose = 'CHAT' | 'EMBEDDING'
+
+export interface LlmModelItem {
+  id: string
+  name: string
+  enabled: boolean
+  contextWindow?: number
+  maxTokens?: number
+  reasoning?: boolean
+  embedding?: boolean
+}
+
+export interface LlmProviderPreset {
+  code: string
+  name: string
+  nameZh: string
+  vendorGroup: string
+  protocol: LlmProtocol
+  purpose: LlmPurpose
+  defaultBaseUrl: string
+  apiKeyRequired: boolean
+  apiKeyPrefix: string
+  description: string
+  models: LlmModelItem[]
+}
+
+export interface LlmProviderSave {
+  providerCode: string
+  displayName: string
+  protocol: LlmProtocol
+  purpose: LlmPurpose
+  baseUrl: string
+  apiKey?: string
+  models: LlmModelItem[]
+  defaultModel?: string
+  note?: string
+}
+
+export interface LlmProviderView {
+  id: string
+  providerCode: string
+  displayName: string
+  protocol: LlmProtocol
+  purpose: LlmPurpose
+  baseUrl: string
+  apiKeySet: boolean
+  apiKeyMasked: string
+  models: LlmModelItem[]
+  defaultModel?: string
+  isActive: boolean
+  enabled: boolean
+  lastTestStatus?: string
+  lastTestMessage?: string
+  lastTestLatencyMs?: number
+  note?: string
+}
+
+export interface ResolvedModelOption {
+  ref: string
+  providerId: string
+  providerCode: string
+  providerName: string
+  protocol: LlmProtocol
+  modelId: string
+  modelName: string
+  reasoning: boolean
+}
+
+export interface ActiveModelPoolView {
+  activeChatProviderId?: string
+  activeChatProviderCode?: string
+  activeChatProviderName?: string
+  activeChatModel?: string
+  activeEmbeddingProviderCode?: string
+  activeEmbeddingModel?: string
+  configuredCount: number
+  enabledCount: number
+  chatModels: ResolvedModelOption[]
+}
+
+export interface LlmCompletionResult {
+  providerCode: string
+  model: string
+  content: string
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+  latencyMs: number
+  live: boolean
 }
 
 export type AuditSeverity = 'INFO' | 'WARN' | 'HIGH' | 'CRITICAL'

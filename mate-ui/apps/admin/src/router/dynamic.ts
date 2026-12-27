@@ -60,18 +60,12 @@ const VIEW_MAP: Record<string, () => Promise<any>> = {
   '/tools/storage': () => import('@/views/tools/Storage.vue'),
   '/tools/tasks/jobs': () => import('@/views/tools/tasks/JobList.vue'),
   '/tools/tasks/logs': () => import('@/views/tools/tasks/JobLogs.vue'),
-  // AI assistant suite (mate-ai)
-  '/ai/chat':    () => import('@/views/ai/ChatView.vue'),
-  '/ai/agents':  () => import('@/views/ai/AgentsView.vue'),
-  '/ai/library': () => import('@/views/ai/LibraryView.vue'),
-  '/ai/mcp':     () => import('@/views/ai/McpView.vue'),
-  '/ai/models':  () => import('@/views/ai/ModelsView.vue'),
-  '/ai/tools':   () => import('@/views/ai/ToolsView.vue'),
   // Agent Studio (mate-agent standalone microservice)
   '/agent/chat':       () => import('@/views/agent/AgentChatView.vue'),
   '/agent/experts':    () => import('@/views/agent/AgentExpertsView.vue'),
   '/agent/tasks':      () => import('@/views/agent/AgentRunsView.vue'),
   '/agent/governance': () => import('@/views/agent/AgentGovernanceView.vue'),
+  '/agent/models':     () => import('@/views/agent/AgentModelsView.vue'),
 }
 
 const PlaceholderView = () => import('@/views/common/PlaceholderView.vue')

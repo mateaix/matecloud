@@ -27,7 +27,7 @@ error() { echo -e "${RED}[ERROR]${NC} $*" >&2; }
 step()  { echo -e "\n${CYAN}${BOLD}==> $*${NC}"; }
 
 # mate-admin 已并入 mate-system (RFC-049)
-ALL_SERVICES="mate-gateway mate-auth mate-system mate-notice mate-ai"
+ALL_SERVICES="mate-gateway mate-auth mate-system mate-notice mate-agent"
 
 # 服务名 → Maven 模块路径
 get_module() {
@@ -36,7 +36,7 @@ get_module() {
     mate-auth)    echo "mate-auth" ;;
     mate-system)  echo "mate-biz/mate-system" ;;
     mate-notice)  echo "mate-biz/mate-notice" ;;
-    mate-ai)      echo "mate-biz/mate-ai" ;;
+    mate-agent)   echo "mate-agent" ;;
     *) echo "" ;;
   esac
 }

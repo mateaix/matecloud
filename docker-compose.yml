@@ -229,13 +229,13 @@ services:
     networks:
       - mate-net
 
-  mate-ai:
+  mate-agent:
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        MODULE_PATH: mate-biz/mate-ai
-    container_name: mate-ai
+        MODULE_PATH: mate-agent
+    container_name: mate-agent
     restart: unless-stopped
     depends_on:
       - nacos
@@ -245,25 +245,18 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       NACOS_HOST: nacos
       NACOS_PORT: 8848
-      # 已开启 Nacos 用户鉴权:各服务用账号密码登录(取自 .env 的 NACOS_USERNAME/PASSWORD)。
       NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
       NACOS_PASSWORD: ${NACOS_PASSWORD:-nacos}
-      # NACOS_NAMESPACE 未设置 → 默认 public 命名空间(init-nacos.sh 将配置推送到 public)
-      # Infra hosts = compose service names (the mate-infra-dev.yml placeholders
-      # default to 127.0.0.1, which inside a container is the container itself).
       MYSQL_HOST: mysql
       REDIS_HOST: redis
       RABBITMQ_HOST: rabbitmq
       MINIO_ENDPOINT: http://minio:9000
-      # ---- mate-ai 专属:Spring AI 模型凭据 + API Key 加密主密钥 ----
-      # 在宿主机 .env 设置;留空时 mate-ai-dev.yml 里 ${ANTHROPIC_API_KEY:} 占位会得到空串,
-      # 启动后调用 LLM 会报 401。MATE_AI_ENCRYPTION_KEY 留空会回退到 dev fallback(打警告)。
+      MATE_GATEWAY_INTERNAL_SECRET: ${MATE_GATEWAY_INTERNAL_SECRET:-dev-only-gateway-internal-secret-change-in-prod-min-32}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
-      MATE_AI_ENCRYPTION_KEY: ${MATE_AI_ENCRYPTION_KEY:-}
     ports:
-      - "9060:9060"
+      - "9070:9070"
     networks:
       - mate-net
 

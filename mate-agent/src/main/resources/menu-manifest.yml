@@ -67,3 +67,20 @@ menus:
         type: C
         icon: ShieldCheck
         sort: 4
+      - code: agent_models
+        parentCode: agent_root
+        name: 模型管理
+        nameEn: Models
+        path: /agent/models
+        component: agent/AgentModelsView
+        perms: agent:model:list
+        type: C
+        icon: Cpu
+        sort: 5
+        children:
+          - code: agent_model_edit
+            parentCode: agent_models
+            name: 管理模型供应商
+            perms: agent:model:edit
+            type: F
+            sort: 1

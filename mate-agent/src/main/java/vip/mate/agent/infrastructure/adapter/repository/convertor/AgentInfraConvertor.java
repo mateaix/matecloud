@@ -19,6 +19,7 @@ import vip.mate.agent.domain.model.aggregate.ControlPlaneOpAggregate;
 import vip.mate.agent.domain.model.aggregate.DeployReleaseAggregate;
 import vip.mate.agent.domain.model.aggregate.EdgeRunnerNodeAggregate;
 import vip.mate.agent.domain.model.aggregate.ImInboundMessageAggregate;
+import vip.mate.agent.domain.model.aggregate.LlmProviderAggregate;
 import vip.mate.agent.domain.model.aggregate.ManagedAgentPoolAggregate;
 import vip.mate.agent.domain.model.aggregate.RemoteDeviceAggregate;
 import vip.mate.agent.domain.model.aggregate.ScheduledAgentTaskAggregate;
@@ -56,6 +57,7 @@ import vip.mate.agent.infrastructure.dao.po.DeployReleasePO;
 import vip.mate.agent.infrastructure.dao.po.EdgeRunnerNodePO;
 import vip.mate.agent.infrastructure.dao.po.ImInboundMessagePO;
 import vip.mate.agent.infrastructure.dao.po.KnowledgeDocPO;
+import vip.mate.agent.infrastructure.dao.po.LlmProviderPO;
 import vip.mate.agent.infrastructure.dao.po.ManagedAgentPoolPO;
 import vip.mate.agent.infrastructure.dao.po.ProjectMemberPO;
 import vip.mate.agent.infrastructure.dao.po.RemoteDevicePO;
@@ -91,6 +93,8 @@ import vip.mate.agent.types.enums.HitlPolicy;
 import vip.mate.agent.types.enums.ImInboundChannel;
 import vip.mate.agent.types.enums.ImInboundStatus;
 import vip.mate.agent.types.enums.IncidentStatus;
+import vip.mate.agent.types.enums.LlmProtocol;
+import vip.mate.agent.types.enums.LlmPurpose;
 import vip.mate.agent.types.enums.MemoryTier;
 import vip.mate.agent.types.enums.PluginStatus;
 import vip.mate.agent.types.enums.PoolStatus;
@@ -277,6 +281,11 @@ public interface AgentInfraConvertor {
 
     SecurityAuditAggregate toSecurityAuditDomain(SecurityAuditPO po);
 
+    @Mapping(target = "deleted", ignore = true)
+    LlmProviderPO toLlmProviderPO(LlmProviderAggregate aggregate);
+
+    LlmProviderAggregate toLlmProviderDomain(LlmProviderPO po);
+
     default String fromAgentKind(AgentKind v) { return v == null ? null : v.name(); }
     default AgentKind toAgentKind(String v) { return v == null ? null : AgentKind.valueOf(v); }
 
@@ -396,4 +405,10 @@ public interface AgentInfraConvertor {
 
     default String fromAuditSeverity(AuditSeverity v) { return v == null ? null : v.name(); }
     default AuditSeverity toAuditSeverity(String v) { return v == null ? null : AuditSeverity.valueOf(v); }
+
+    default String fromLlmProtocol(LlmProtocol v) { return v == null ? null : v.name(); }
+    default LlmProtocol toLlmProtocol(String v) { return v == null ? null : LlmProtocol.valueOf(v); }
+
+    default String fromLlmPurpose(LlmPurpose v) { return v == null ? null : v.name(); }
+    default LlmPurpose toLlmPurpose(String v) { return v == null ? null : LlmPurpose.valueOf(v); }
 }

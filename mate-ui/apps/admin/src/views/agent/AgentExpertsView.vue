@@ -216,6 +216,24 @@
             <el-option label="AUTO（L0/L1 自动，L2 必审）" value="AUTO" />
           </el-select>
         </el-form-item>
+        <el-form-item label="绑定模型">
+          <el-select
+            v-model="form.modelCode"
+            clearable
+            filterable
+            allow-create
+            default-first-option
+            placeholder="留空则跟随「模型管理」中激活的默认模型"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="opt in modelPool?.chatModels || []"
+              :key="opt.ref"
+              :label="`${opt.providerName} · ${opt.modelName}${opt.reasoning ? ' (推理)' : ''}`"
+              :value="opt.ref"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="MBTI 人格模板">
           <el-select v-model="form.mbtiType" clearable placeholder="可选（16 型人格）" style="width: 100%">
             <el-option v-for="t in mbtiList" :key="t.code" :label="`${t.code} · ${t.name}（${t.tagline}）`" :value="t.code" />
@@ -241,6 +259,7 @@ import { MateBadge, MateCatalogCard, MateDrawer, MateMessage, MateMessageBox, Ma
 import {
   agentApi,
   type AcpBackendInfo,
+  type ActiveModelPoolView,
   type AgentKind,
   type AgentPluginView,
   type AgentProfileSave,
@@ -265,6 +284,7 @@ const skills = ref<SkillPackageView[]>([])
 const connectorCatalog = ref<ConnectorCatalogEntry[]>([])
 const connectorInstances = ref<ConnectorInstanceView[]>([])
 const acpBackends = ref<AcpBackendInfo[]>([])
+const modelPool = ref<ActiveModelPoolView | null>(null)
 const drawerVisible = ref(false)
 const saving = ref(false)
 const editingId = ref<string | null>(null)
@@ -280,6 +300,7 @@ const form = reactive<AgentProfileSave>({
   systemPrompt: '',
   memberCodes: [],
   toolAllowlist: [],
+  modelCode: undefined,
   mbtiType: undefined,
 })
 
@@ -288,7 +309,7 @@ const teams = computed(() => profiles.value.filter((p) => p.kind === 'TEAM'))
 const displayedProfiles = computed(() => (activeTab.value === 'teams' ? teams.value : experts.value))
 
 async function load() {
-  const [pRes, tRes, bRes, sRes, ccRes, ciRes, mRes, mbRes, plRes] = await Promise.all([
+  const [pRes, tRes, bRes, sRes, ccRes, ciRes, mRes, mbRes, plRes, mpRes] = await Promise.all([
     agentApi.listProfiles(),
     agentApi.listTools(),
     agentApi.listAcpBackends().catch(() => ({ data: [] as AcpBackendInfo[] })),
@@ -298,6 +319,7 @@ async function load() {
     agentApi.listMarketplace().catch(() => ({ data: [] as AgentProfileView[] })),
     agentApi.listMbtiCatalog().catch(() => ({ data: [] as MbtiPersonaTemplate[] })),
     agentApi.listPlugins().catch(() => ({ data: [] as AgentPluginView[] })),
+    agentApi.getActiveModelPool().catch(() => ({ data: null as ActiveModelPoolView | null })),
   ])
   profiles.value = pRes.data || []
   tools.value = tRes.data || []
@@ -308,6 +330,7 @@ async function load() {
   marketplace.value = mRes.data || []
   mbtiList.value = mbRes.data || []
   plugins.value = plRes.data || []
+  modelPool.value = mpRes.data || null
 }
 
 async function togglePlugin(pl: AgentPluginView) {
@@ -340,6 +363,8 @@ function openCreate(kind: AgentKind) {
     systemPrompt: '',
     memberCodes: [],
     toolAllowlist: [],
+    modelCode: undefined,
+    mbtiType: undefined,
   })
   drawerVisible.value = true
 }
@@ -357,6 +382,7 @@ function openEdit(p: AgentProfileView) {
     systemPrompt: p.systemPrompt || '',
     memberCodes: [...p.memberCodes],
     toolAllowlist: [...p.toolAllowlist],
+    modelCode: p.modelCode || undefined,
     mbtiType: p.mbtiType,
   })
   drawerVisible.value = true

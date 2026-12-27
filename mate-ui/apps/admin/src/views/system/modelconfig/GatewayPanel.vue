@@ -16,7 +16,7 @@
     <!-- flow -->
     <div class="flow">
       <template v-if="gateway.enabled">
-        <span class="fnode" style="background: var(--el-color-primary)">mate-ai</span>
+        <span class="fnode" style="background: var(--el-color-primary)">mate-agent</span>
         <span class="farrow">→</span>
         <span class="fnode" style="background: #7A5AF8">{{ t('modelConfig.flowGateway') }}</span>
         <span class="farrow">→</span>
@@ -25,7 +25,7 @@
         <span class="fnode" style="background: var(--el-color-success)">{{ t('modelConfig.flowVendors') }}</span>
       </template>
       <template v-else>
-        <span class="fnode" style="background: var(--el-color-primary)">mate-ai · Spring AI</span>
+        <span class="fnode" style="background: var(--el-color-primary)">mate-agent · Multi-Protocol LLM</span>
         <span class="farrow">→</span>
         <span class="fnode" style="background: var(--el-color-success)">{{ t('modelConfig.flowDirect') }}</span>
         <span class="farrow muted">→</span>

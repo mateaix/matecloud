@@ -91,9 +91,6 @@ push_dev() {
   echo ""
   info "== 推送 dev 配置 (public 命名空间) =="
   push_config "mate-infra-dev.yml" "${TEMPLATES_DIR}/mate-infra-dev.yml"
-  # 按服务可选 override(文件存在才推),命名规则: <app-name>-<profile>.yml
-  [[ -f "${TEMPLATES_DIR}/mate-ai-dev.yml" ]] && \
-    push_config "mate-ai-dev.yml" "${TEMPLATES_DIR}/mate-ai-dev.yml"
 }
 
 # ── 推送 prod 环境配置 ────────────────────────────────────────
@@ -101,8 +98,6 @@ push_prod() {
   echo ""
   info "== 推送 prod 配置 (public 命名空间) =="
   push_config "mate-infra-prod.yml" "${TEMPLATES_DIR}/mate-infra-prod.yml"
-  [[ -f "${TEMPLATES_DIR}/mate-ai-prod.yml" ]] && \
-    push_config "mate-ai-prod.yml" "${TEMPLATES_DIR}/mate-ai-prod.yml"
 }
 
 # ── 主流程 ────────────────────────────────────────────────────

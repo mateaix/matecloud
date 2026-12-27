@@ -75,13 +75,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'tools/storage', name: 'Storage', component: () => import('@/views/tools/Storage.vue'), meta: { title: 'menu.storage', cache: 'StorageView' } },
       { path: 'tools/tasks/jobs', name: 'JobList', component: () => import('@/views/tools/tasks/JobList.vue'), meta: { title: 'menu.jobList', cache: 'JobListView' } },
       { path: 'tools/tasks/logs', name: 'JobLogs', component: () => import('@/views/tools/tasks/JobLogs.vue'), meta: { title: 'menu.jobLogs', cache: 'JobLogsView' } },
-      // AI assistant suite (mate-ai)
-      { path: 'ai/chat',    name: 'AiChat',    component: () => import('@/views/ai/ChatView.vue'),    meta: { title: 'menu.aiChat',    cache: 'AiChatView' } },
-      { path: 'ai/agents',  name: 'AiAgents',  component: () => import('@/views/ai/AgentsView.vue'),  meta: { title: 'menu.aiAgents',  cache: 'AiAgentsView' } },
-      { path: 'ai/library', name: 'AiLibrary', component: () => import('@/views/ai/LibraryView.vue'), meta: { title: 'menu.aiLibrary', cache: 'AiLibraryView' } },
-      { path: 'ai/mcp',     name: 'AiMcp',     component: () => import('@/views/ai/McpView.vue'),     meta: { title: 'menu.aiMcp',     cache: 'AiMcpView' } },
-      { path: 'ai/models',  name: 'AiModels',  component: () => import('@/views/ai/ModelsView.vue'),  meta: { title: 'menu.aiModels',  cache: 'AiModelsView' } },
-      { path: 'ai/tools',   name: 'AiTools',   component: () => import('@/views/ai/ToolsView.vue'),   meta: { title: 'menu.aiTools',   cache: 'AiToolsView' } },
+      // Agent Studio (mate-agent)
+      { path: 'agent/models', name: 'AgentModels', component: () => import('@/views/agent/AgentModelsView.vue'), meta: { title: '模型管理', cache: 'AgentModelsView' } },
       {
         path: 'profile',
         name: 'Profile',

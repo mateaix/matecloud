@@ -12,6 +12,7 @@ import vip.mate.agent.domain.service.CronScheduleDomainService;
 import vip.mate.agent.domain.service.DlpRedactionDomainService;
 import vip.mate.agent.domain.service.ImRoutingDomainService;
 import vip.mate.agent.domain.service.KnowledgeSearchDomainService;
+import vip.mate.agent.domain.service.LlmProviderCatalogDomainService;
 import vip.mate.agent.domain.service.MbtiPersonaCatalogService;
 import vip.mate.agent.domain.service.MemoryRetrievalDomainService;
 import vip.mate.agent.domain.service.PayloadOffloadDomainService;
@@ -130,5 +131,10 @@ public class AgentDomainServiceConfig {
     @Bean
     public DlpRedactionDomainService dlpRedactionDomainService() {
         return new DlpRedactionDomainService();
+    }
+
+    @Bean
+    public LlmProviderCatalogDomainService llmProviderCatalogDomainService() {
+        return new LlmProviderCatalogDomainService();
     }
 }

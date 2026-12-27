@@ -39,8 +39,8 @@ die()   { error "$*"; exit 1; }
 # ── 服务定义 ──────────────────────────────────────────────────
 INFRA_SERVICES="mysql redis rabbitmq nacos minio"
 # mate-admin 已并入 mate-system (RFC-049),不再单独部署。
-APP_SERVICES="mate-gateway mate-auth mate-system mate-notice mate-ai"
-ALL_APP_SVCS="mate-gateway mate-auth mate-system mate-notice mate-ai"
+APP_SERVICES="mate-gateway mate-auth mate-system mate-notice mate-agent"
+ALL_APP_SVCS="mate-gateway mate-auth mate-system mate-notice mate-agent"
 
 # 服务名 → Maven 模块路径（替代关联数组）
 get_module() {
@@ -49,7 +49,7 @@ get_module() {
     mate-auth)    echo "mate-auth" ;;
     mate-system)  echo "mate-biz/mate-system" ;;
     mate-notice)  echo "mate-biz/mate-notice" ;;
-    mate-ai)      echo "mate-biz/mate-ai" ;;
+    mate-agent)   echo "mate-agent" ;;
     *) echo "" ;;
   esac
 }
@@ -191,7 +191,7 @@ cmd_health() {
   check_http "mate-auth   " "http://localhost:9020/actuator/health"
   check_http "mate-system " "http://localhost:9030/actuator/health"
   check_http "mate-notice " "http://localhost:9050/actuator/health"
-  check_http "mate-ai     " "http://localhost:9060/actuator/health"
+  check_http "mate-agent  " "http://localhost:9070/actuator/health"
   echo ""
   check_http "nacos       " "http://localhost:8848/nacos/v1/console/health/liveness"
   check_http "rabbitmq    " "http://localhost:15672/api/healthchecks/node"
@@ -221,7 +221,7 @@ MateCloud 部署脚本
   start               完整启动 = infra + 应用服务
   stop                停止所有容器
   restart [svc]       重启服务 (不填则重启全部应用)
-  build   [svc|all]   构建 Docker 镜像 (svc: mate-gateway mate-auth mate-system mate-notice mate-ai)
+  build   [svc|all]   构建 Docker 镜像 (svc: mate-gateway mate-auth mate-system mate-notice mate-agent)
   push-config [env]   推送 Nacos 配置 (env: dev|prod，默认 dev)
   logs    [svc]       查看日志 (不填则查看全部)
   status              查看容器状态和端口列表

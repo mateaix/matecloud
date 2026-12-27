@@ -182,7 +182,7 @@ public class BuiltInOpsToolAdapter implements PlatformToolPort {
                 services = List.of();
             }
         } else {
-            services = List.of("mate-gateway", "mate-auth", "mate-system", "mate-notice", "mate-ai", "mate-agent");
+            services = List.of("mate-gateway", "mate-auth", "mate-system", "mate-notice", "mate-agent");
         }
         String keyword = String.valueOf(args.getOrDefault("keyword", "")).trim();
         if (!keyword.isEmpty()) {

@@ -195,13 +195,17 @@ export type {
   DlpRedactionResult,
   SecurityAuditView,
   SecurityPostureCheck,
+  LlmProtocol,
+  LlmPurpose,
+  LlmModelItem,
+  LlmProviderPreset,
+  LlmProviderSave,
+  LlmProviderView,
+  ResolvedModelOption,
+  ActiveModelPoolView,
+  LlmCompletionResult,
 } from './api/modules/agent'
 export type { TenantInfo, TenantPackageInfo, TenantCommand } from './api/modules/tenant'
-export { aiApi } from './api/modules/ai'
-export type {
-  ConversationView, MessageView, ConversationDetail, ConversationCreate,
-  AgentView, McpServerView, ProviderView, ProviderRequest,
-} from './api/modules/ai'
 // Stores
 export { useAuthStore } from './stores/auth'
 export { useAppStore } from './stores/app'

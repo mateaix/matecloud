@@ -47,11 +47,6 @@ spring:
               predicates:
                 - Path=/api/v1/notices/**
 
-            - id: mate-ai
-              uri: lb://mate-ai
-              predicates:
-                - Path=/api/v1/ai/**
-
             - id: mate-agent
               uri: lb://mate-agent
               predicates:

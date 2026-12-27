@@ -19,8 +19,6 @@
     <modules>
         <module>mate-system</module>
         <module>mate-notice</module>
-        <module>mate-ai</module>
-
     </modules>
 
 </project>
