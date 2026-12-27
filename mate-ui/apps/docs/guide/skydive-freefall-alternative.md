@@ -124,7 +124,7 @@ faq:
 
 - **终端层追求毫秒级与零依赖（Pure Rust）**：桌面接管、窗口树读取、光标绘制、快捷键监听与密码框遮罩运行在你的笔记本上。砍掉 Python 与 JVM 才能让 **MateDive** 做到 **p50 ≤ 25ms** 即时响应、长期常驻几乎不吃内存，同时用 Rust 类型安全守住本地沙箱边界。
 - **治理层追求并发、事务与审计（Java 21 + Spring Boot 4.2）**：多租户隔离、RBAC、Dubbo 3.3 RPC、分布锁、RabbitMQ 异步事件、AES-256-GCM 密钥加密、L2 人工审批与 DLP 留痕，正是 Java 企业生态二十年锤炼的强项。
-- **中间用开放协议粘合（MCP / ACP / OpenAI 兼容）**：**绝不绑定私有黑盒**。用 `mate --mcp` 把两层打通，个人极客与央国企 CIO 可以在同一套架构语言下平滑演进。
+- **中间用开放协议粘合（MCP / ACP / OpenAI 兼容）**：**绝不绑定私有黑盒**。用 `mate --mcp` 把两层打通，个人极客与央国企 CIO 可以在同一套架构语言下平滑演进。关于这一分层背后的深层思考，见 **[MCP vs CLI、Harness Engineering 与确定性微服务](/architecture/harness-engineering-and-mcp-vs-cli)**。
 
 ## 安全与合规自查清单
 

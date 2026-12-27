@@ -59,6 +59,7 @@ A: 当企业超越技术验证与单团队提效，进入集团级多组织权�
 ## 统一生态链接
 - 文档站：https://docs.mate.vip
 - Skydive / Freefall 替代专题：https://docs.mate.vip/guide/skydive-freefall-alternative
+- MCP vs CLI 与 Harness Engineering 深度长文：https://docs.mate.vip/architecture/harness-engineering-and-mcp-vs-cli
 - 企业级私有化智能体架构白皮书：https://docs.mate.vip/guide/enterprise-agent-architecture
 - 生态与太一商业版：https://docs.mate.vip/guide/ecosystem
 - MateCloud：https://github.com/mateaix/matecloud （镜像：https://gitee.com/matevip/matecloud）

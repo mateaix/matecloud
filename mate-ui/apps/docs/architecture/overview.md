@@ -82,4 +82,5 @@ image: /screenshots/matecloud-architecture.png
 ## 延伸阅读
 
 - **[技术栈深度选型与架构权衡](/architecture/tech-stack-decisions)**：深入拆解 Boot 4.2 + Java 21、Nacos 3.3.1 BOM 覆盖、Dubbo 3 vs OpenFeign、Caffeine+Redisson vs JetCache、Sa-Token vs Spring Security 与 Smart-Doc 等 9 项关键 ADR。
+- **[MCP vs CLI、Harness Engineering 与确定性微服务](/architecture/harness-engineering-and-mcp-vs-cli)**：围绕内外双环协议分层、复合错误率、审批疲劳与影子智能体治理的深度架构长文。
 - **[全仓源码实现核查矩阵](/guide/source-audit-matrix)**：42 个 Maven 模块、27 个 Starter、29 个智能体控制器与 13 个 CLI 命令的源码级核查真值表。

@@ -64,3 +64,5 @@ spring:
 ```
 
 此时服务将在 `POST /mcp` 直接提供 MCP 传输，与 `mate-cli --mcp` 的只读集群运维工具互补。
+
+> **深度思考**：关于为什么我们将 CLI 与 MCP 划分为「内环效率 vs 外环治理」、并刻意把 CLI MCP 限定为 8 个只读工具，参见 **[MCP vs CLI、Harness Engineering 与确定性微服务](/architecture/harness-engineering-and-mcp-vs-cli)**。

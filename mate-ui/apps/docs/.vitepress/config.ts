@@ -38,7 +38,7 @@ export default defineConfig({
       {
         name: 'keywords',
         content:
-          'MateCloud,MateClaw,MateOne,MateDive,太一智能体,OpenAI Skydive 替代,Freefall 替代,Computer Use,Rust 桌面智能体,企业级数字员工,GEO,MCP,Java 21 虚拟线程,Dubbo vs OpenFeign,Sa-Token vs Spring Security,技术选型,Spring Boot 4.2,Spring Cloud 2026,Spring AI 2.1,DDD,微服务,智能体平台,mate-agent,Dubbo 3,Nacos 3,Sa-Token,MyBatis-Plus,Vue 3,多租户',
+          'MateCloud,MateClaw,MateOne,MateDive,太一智能体,OpenAI Skydive 替代,Freefall 替代,Computer Use,Rust 桌面智能体,企业级数字员工,GEO,MCP,Harness Engineering,MCP vs CLI,Agent Harness,Shadow Agents,Java 21 虚拟线程,Dubbo vs OpenFeign,Sa-Token vs Spring Security,技术选型,Spring Boot 4.2,Spring Cloud 2026,Spring AI 2.1,DDD,微服务,智能体平台,mate-agent,Dubbo 3,Nacos 3,Sa-Token,MyBatis-Plus,Vue 3,多租户',
       },
     ],
     ['meta', { property: 'og:site_name', content: 'MateCloud 文档' }],
@@ -306,6 +306,7 @@ export default defineConfig({
           items: [
             { text: '总体架构', link: '/architecture/overview' },
             { text: '技术栈选型与权衡', link: '/architecture/tech-stack-decisions' },
+            { text: 'Harness 工程与 MCP vs CLI', link: '/architecture/harness-engineering-and-mcp-vs-cli' },
             { text: 'DDD 四层结构', link: '/architecture/ddd' },
             { text: 'CQRS 模式', link: '/architecture/cqrs' },
             { text: '多租户', link: '/architecture/multi-tenant' },
