@@ -1,7 +1,7 @@
 ---
 title: 前端总览（mate-ui）
-description: MateCloud 前端 monorepo（Vue 3.5.32、Vite 8.0.8、Element Plus 2.13.7、TypeScript 6.0.2、Pinia 3.0.4），包含 admin 管理端、docs 文档站与 Rust / Tauri 2 桌面端演进规划。
-keywords: mate-ui,Vue 3.5,Vite 8,Element Plus,TypeScript 6,pnpm monorepo,VitePress,Tauri 2
+description: MateCloud 前端 monorepo（Vue 3.5.48、Vite 8.4.6、Element Plus 2.13.7、TypeScript 6.0.2、Pinia 3.0.4、ECharts 6.1.0、vue-i18n 11.7.0、Axios 1.23.0），包含 admin 管理端、VitePress 2 文档站与 Rust / Tauri 2 桌面端演进规划。
+keywords: mate-ui,Vue 3.5,Vite 8,Element Plus,TypeScript 6,ECharts 6,pnpm monorepo,VitePress 2,Tauri 2
 tags:
   - 工程实践
   - Rust 桌面端
@@ -10,18 +10,26 @@ tags:
 
 # 前端总览
 
-> **一句话定义**：`mate-ui` 是 MateCloud 的 **pnpm workspace + Turbo** 前端 monorepo，管理端基于 `Vue 3.5.32 + Vite 8.0.8 + Element Plus 2.13.7 + TypeScript 6.0.2`，文档站基于 **VitePress**，桌面端规划采用 **Rust + Tauri 2**。
+> **一句话定义**：`mate-ui` 是 MateCloud 的 **pnpm workspace + Turbo 2.11** 前端 monorepo，管理端基于 `Vue 3.5.48 + Vite 8.4.6 + Element Plus 2.13.7 + TypeScript 6.0.2`，文档站基于 **VitePress 2.0.0-alpha.21**，桌面端规划采用 **Rust + Tauri 2**。
 
-## 核心技术栈（对齐 `apps/admin/package.json`）
+## 核心技术栈（对齐 `package.json`）
 
 | 技术 | 版本 | 用途 |
 | --- | --- | --- |
-| Vue | `^3.5.32` | Composition API + `<script setup>` |
+| Vue | `^3.5.48` | Composition API + `<script setup>` |
 | TypeScript | `^6.0.2` | 端到端类型安全 |
-| Vite | `^8.0.8` | 极速构建与开发代理 |
+| Vite | `^8.4.6` | 极速构建与开发代理（`apps/mobile` 为 `^6.4.6`） |
 | Element Plus | `^2.13.7` | 企业级 UI 组件库 |
 | Pinia / Vue Router | `^3.0.4` / `4.6.4` | 状态管理与动态菜单路由 |
-| pnpm + Turbo | workspace | 多包依赖管理与增量构建编排 |
+| vue-i18n / Axios | `^11.7.0` / `^1.23.0` | 国际化与 HTTP 请求客户端 |
+| ECharts | `^6.1.0` | 仪表盘与趋势图表（按需懒加载分包） |
+| KaTeX / markdown-it | `^0.18.11` / `^14.4.0` | 智能体对话 Markdown + 数学公式安全渲染 |
+| VitePress | `2.0.0-alpha.21` | SEO / GEO 文档站（内置 `vite 8.4.6`） |
+| pnpm + Turbo | `^2.11.17` | 多包依赖管理与增量构建编排 |
+
+::: tip 依赖安全治理（Dependabot 164 / 165 已修复）
+`mate-ui/pnpm-workspace.yaml` 统一通过 `overrides` 收敛传递依赖安全版本（如 `cross-spawn 7.1.2`、`proxy-addr 2.0.8`、`vite 6.4.6 / 8.4.6`、`ws 8.23.4`、`postcss 8.5.35`、`js-yaml 4.3.3` 等），同时保留 `minimatch@3.1.5` 兼容 `eslint@8`，避免强升破坏工具链。
+:::
 
 ## 项目结构
 

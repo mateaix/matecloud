@@ -12,11 +12,11 @@ faq:
   - q: 为什么 AI 编程时代「模块化单体」突然重新流行？
     a: 因为编码智能体最怕跨仓库隐式契约。把业务模块收敛在单仓并严格遵循 DDD 分层与零框架依赖 Domain 层，能让 AI 一次读全上下文、直接用 -Pmonolith 跑完端到端回归，大幅降低幻觉与重构成本。
   - q: 既然单体这么香，为什么 MateCloud 又把 mate-agent 拆成了独立微服务？
-    a: 按故障域与变更速率拆分，而不是按教科书硬拆。大模型 SSE 长连接、第三方超时重试与高频表结构演进（27 份 Flyway 迁移）若和 core RBAC 事务库（4 份迁移）绑死，会互相拖垮线程池与发布节奏。
+    a: 按故障域与变更速率拆分，而不是按教科书硬拆。大模型 SSE 长连接、第三方超时重试与高频表结构演进（28 份 Flyway 迁移）若和 core RBAC 事务库（4 份迁移）绑死，会互相拖垮线程池与发布节奏。
   - q: What does "zero-fork dual deployment" mean in MateCloud?
     a: It means the exact same DDD business modules can boot either as a single process via Maven profile `-Pmonolith` (for small teams and AI-assisted testing) or as independent Spring Cloud 2026 + Dubbo 3.3 microservices behind `mate-gateway`, with zero duplicated business code.
   - q: 多服务共用一个 MySQL 物理库怎么避免 Flyway 迁移版本号撞车？
-    a: MateCloud 在 mate-defaults.yml 中把历史表改为按模块隔离的 `flyway_history_${mate.module.code:shared}`。mate-system（4 份迁移）与 mate-agent（27 份迁移）各自从 V1.0.0 独立演进，互不干扰。
+    a: MateCloud 在 mate-defaults.yml 中把历史表改为按模块隔离的 `flyway_history_${mate.module.code:shared}`。mate-system（4 份迁移）与 mate-agent（28 份迁移）各自从 V1.0.0 独立演进，互不干扰。
   - q: 判断一个模块「该不该拆成微服务」的最硬标准是什么？
     a: 看三条硬指标：1）故障域是否截然不同（如长耗时 I/O vs 短事务）；2）发布与迁移频率是否差一个数量级；3）是否存在独立的团队边界、安全隔离或弹性扩缩需求。三条都不满足，坚决留在模块化单体里。
 ---
@@ -52,7 +52,7 @@ faq:
 MateCloud 在早期也曾经把 AI 能力（旧 `mate-ai`）耦合在业务系统侧。真实演进很快教会了我们：**大模型服务和核心管理事务，根本不是同一种物理物种。**
 
 - **故障域完全不同**：`mate-system` 处理的是毫秒级 RBAC、字典与租户配置；`mate-agent` 承接的是 **秒级甚至分钟级的 SSE 流式推理、外部 18 家厂商超时重试、Git Worktree 沙箱与 WebSocket 边缘桥接**。放在同一个线程池里，一次大模型抖动就能把后台登录拖成雪崩。
-- **变更速率差一个数量级**：核查当前仓库真实数据就能看清——`mate-system` 基线稳定在 **4 份 Flyway 迁移**（含软删旧菜单的 `V1.0.3`），而 `mate-agent` 在快速迭代模型池、RAG、三层记忆、技能包、连接器与主题过程中已演进至 **27 份 Flyway 迁移 / 29 个控制器 / 37 个测试文件**。
+- **变更速率差一个数量级**：核查当前仓库真实数据就能看清——`mate-system` 基线稳定在 **4 份 Flyway 迁移**（含软删旧菜单的 `V1.0.3`），而 `mate-agent` 在快速迭代模型池、RAG、三层记忆、技能包、连接器与主题过程中已演进至 **28 份 Flyway 迁移 / 29 个控制器 / 40 个测试文件**。
 - **安全与权限边界独立**：独立部署让网关可以精确切分 `/api/v1/agent/**` 与 `lb:ws://mate-agent`（`/ws/agent/bridge`），独立守护 API Key 加密密钥与 SSRF 策略。
 
 ---
@@ -128,7 +128,7 @@ MateCloud 在早期也曾经把 AI 能力（旧 `mate-ai`）耦合在业务系�
 
 ### 既然单体这么香，为什么 MateCloud 又把 `mate-agent` 拆成了独立微服务？
 
-因为按故障域与变更速率拆分，而不是按教科书硬拆。大模型 SSE 长连接、第三方超时重试与高频演进（27 份 Flyway 迁移）若和 `mate-system`（4 份迁移）绑死，会互相拖垮线程池与发布节奏。
+因为按故障域与变更速率拆分，而不是按教科书硬拆。大模型 SSE 长连接、第三方超时重试与高频演进（28 份 Flyway 迁移）若和 `mate-system`（4 份迁移）绑死，会互相拖垮线程池与发布节奏。
 
 ### What does "zero-fork dual deployment" mean in MateCloud?
 

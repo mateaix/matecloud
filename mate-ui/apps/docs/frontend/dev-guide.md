@@ -62,6 +62,12 @@ import { useTable, useForm, useDict } from '@matecloud/hooks'
 
 在 `src/i18n/zh-CN.ts` 和 `src/i18n/en-US.ts` 中添加对应的翻译 key。
 
+## 设计 Token 与暗黑模式约定
+
+- 统一使用 `apps/admin/src/styles/tokens.css` 中的语义变量（`--mc-bg-elevated`、`--mc-bg-soft`、`--mc-border`、`--mc-success-soft`、`--mc-warning-soft`、`--mc-danger-soft`），不要硬编码色值或引用未定义变量。
+- 在 `<style scoped>` 中适配暗黑模式时，请使用 `:global(html.dark)`。
+- 新增智能体相关界面优先复用 `@matecloud/ui` 中已封装的 18 个 `Ai*` 组件（详见 [组件库](/frontend/components)）。
+
 ## TypeScript
 
 - 所有组件使用 `<script setup lang="ts">`

@@ -1,6 +1,6 @@
 ---
 title: 全仓源码实现核查矩阵（Source-to-Doc Audit）
-description: MateCloud 42 个 Maven 模块、27 个 Starter、mate-agent（29 控制器 / 27 Flyway 迁移 / 37 测试文件）、mate-cli（13 子命令 + 8 只读 MCP 工具）逐项对照源码的真实实现深度核查报告。
+description: MateCloud 42 个 Maven 模块、27 个 Starter、mate-agent（29 控制器 / 28 Flyway 迁移 / 40 测试文件 / 22 模型预设）、mate-cli（13 子命令 + 8 只读 MCP 工具）逐项对照源码的真实实现深度核查报告。
 keywords: MateCloud 源码核查,Spring Boot 4.2 实战,Starter 实现清单,DDD 架构门禁,mate-agent 源码,mate-cli MCP,技术债透明化
 tags:
   - 源码核查
@@ -46,8 +46,9 @@ faq:
 | **Spring AI** | `2.1.1` | 适配 Spring Boot 4.x 的 `spring-ai-bom` |
 | **MapStruct / Lombok** | `1.6.3` / `1.18.36` | 含 `lombok-mapstruct-binding 0.2.0` |
 | **EasyExcel / Smart-Doc** | `4.0.3` / `3.0.9` | 零 Swagger 注解静态 API 文档生成 |
-| **MinIO / AWS S3 SDK** | `8.5.14` / `2.46.17` | 统一对象存储双客户端 |
-| **前端（`apps/admin`）** | `Vue 3.5.32` / `Vite 8.0.8` | `Element Plus 2.13.7` · `TypeScript 6.0.2` · `Pinia 3.0.4` |
+| **MinIO / AWS S3 SDK** | `8.6.0` / `2.46.17` | 统一对象存储双客户端（`MinioFileStorage` 底层走 AWS S3 SDK） |
+| **安全与基础库基线** | `BouncyCastle 1.87` / `Guava 33.8.0-jre` / `Commons Lang3 3.22.0` | Dependabot 告警全量修复（164/165 已闭环，仅剩 `apps/mobile` 上游 `uni-app` 锁定项） |
+| **前端（`apps/admin`）** | `Vue 3.5.48` / `Vite 8.4.6` | `Element Plus 2.13.7` · `TypeScript 6.0.2` · `Pinia 3.0.4` · `ECharts 6.1.0` · `vue-i18n 11.7.0` · `Axios 1.23.0` |
 
 ## 二、核心服务、网关、单体与 CLI 核查
 
@@ -57,11 +58,11 @@ faq:
 | `mate-auth` | `:9020` | 独立认证服务 | 账号密码/短信/滑块验证、Token 签发与权限缓存构建 | ✅ |
 | `mate-system` | `:9030` | 4 份 Flyway 迁移 · 11 测试文件 | DDD 四层示范、RBAC、租户/字典/参数、`V1.0.3` 已软删旧 `/ai/*` 菜单 | ✅ |
 | `mate-notice` | `:9050` | 独立通知服务 | 短信/邮件/站内信适配器 | ✅ |
-| `mate-agent` | `:9070` | **29 控制器 · 9 出站适配器 · 27 迁移 · 37 测试** | 独立智能体中枢，18 厂商加密模型池、`domain/` 零框架依赖 | ✅ |
+| `mate-agent` | `:9070` | **29 控制器 · 9 出站适配器 · 28 迁移 · 40 测试** | 独立智能体中枢，22 预设加密模型池（18 对话 + 4 向量）、健康熔断故障转移、`domain/` 零框架依赖 | ✅ |
 | `mate-monolith` | `-Pmonolith` | 聚合启动入口 | 复用全部业务模块，零代码分叉切换单体开发模式 | ✅ |
 | `mate-cli` | Picocli 单 JAR | **13 子命令 + 8 只读 MCP 工具** | 含 `shell` REPL（单 JVM）与 `--mcp` stdio（`stdout → stderr` 隔离） | ✅ |
 
-> **测试覆盖分布（共 78 个 `*Test.java` 文件）**：`mate-agent` 37 个、`mate-starters*` 25 个、`mate-system` 11 个、`mate-gateway/auth/notice` 5 个。
+> **测试覆盖分布（共 81 个 `*Test.java` 文件）**：`mate-agent` 40 个、`mate-starters*` 25 个、`mate-system` 11 个、`mate-gateway/auth/notice` 5 个。
 
 ## 三、标准 Starter 核查（`mate-starters/`，共 18 个）
 
@@ -114,7 +115,8 @@ faq:
 2. `cli/overview.md`：补全第 13 个真实子命令 **`shell`**（交互式 REPL）。
 3. `cli/mcp.md`：纠偏为 **`McpServerMode.java` 真实的 8 个只读运维工具**，区分 Spring AI `/mcp` 业务工具直连模式。
 4. `starters/file.md`：从旧示例 `FileService` 修正为真实的 **`FileTemplate` + `@FileProvider` + `S3StorageClient` + `mate-file-oss`**。
-5. `deploy/database.md`：`mate-system` 迁移文件数 `3` → **`4`**（含 `V1.0.3__remove_legacy_ai_menus.sql`），并补充 `mate-agent`（`27` 份迁移）。
+5. `deploy/database.md`：`mate-system` 迁移文件数 `3` → **`4`**（含 `V1.0.3__remove_legacy_ai_menus.sql`），并补充 `mate-agent`（`28` 份迁移，含 `V1.0.28__agent_llm_provider_enhancements.sql`）。
+6. 依赖安全与工作台同步：完成 GitHub Dependabot **164 / 165** 告警升级（Maven 4 项 + `mate-ui` 直接依赖与 `pnpm-workspace.yaml` `overrides`），并同步更新 `mate-agent` 22 预设模型池/健康熔断/会话 Fork/技能与记忆工作台及 18 个 `Ai*` 前端组件清单。
 
 ## 七、可复现本地自检命令
 

@@ -51,16 +51,16 @@ matecloud/
 │
 ├── mate-gateway/                 # API 网关（WebFlux, :9010, 5 条核心路由含 ws://）
 ├── mate-auth/                    # 认证服务（:9020）
-├── mate-agent/                   # 独立智能体平台（:9070, 29 控制器 / 27 Flyway 迁移 / 37 测试文件）
+├── mate-agent/                   # 独立智能体平台（:9070, 29 控制器 / 28 Flyway 迁移 / 40 测试文件）
 ├── mate-biz/
 │   ├── mate-system/              # 系统管理（:9030, DDD 示范 + 4 份 Flyway 迁移）
 │   └── mate-notice/              # 通知服务（:9050）
 ├── mate-monolith/                # 单体聚合入口（-Pmonolith 激活）
 ├── mate-cli/                     # CLI 工具 + 只读 MCP Server（Picocli, 13 子命令 + --mcp）
-└── mate-ui/                      # pnpm monorepo 前端（Vue 3.5.32 + Vite 8.0.8 + Element Plus 2.13.7 + TS 6）
+└── mate-ui/                      # pnpm monorepo 前端（Vue 3.5.48 + Vite 8.4.6 + Element Plus 2.13.7 + TS 6）
     ├── apps/admin/               # 管理后台 SPA（dev :3000 / 容器 :8888）
-    ├── apps/docs/                # VitePress 文档站（dev :5175）
-    └── packages/                 # 共享包（core, hooks, ui, utils）
+    ├── apps/docs/                # VitePress 2 文档站（dev :5175）
+    └── packages/                 # 共享包（core, hooks, ui, utils — 含 18 个 Ai* 组件）
 ```
 
 ## 核心目录职责

@@ -14,7 +14,7 @@ description: MateCloud 统一文件存储 SPI（FileTemplate / @FileProvider）�
 | `FileStorage` / `AbstractFileStorage` | 对象存储统一 SPI 接口与模板基类 |
 | `@FileProvider` | 标注存储实现厂商标识，自动注册到 `FileStorageRegistry` |
 | `FileTemplate` / `FileStorageResolver` | 业务侧统一门面与多存储动态解析 |
-| `MinioFileStorage` | MinIO 8.5.14 默认实现 |
+| `MinioFileStorage` | MinIO / S3 兼容默认实现（底层基于 AWS S3 SDK 2.46.17，POM 托管 MinIO 8.6.0） |
 | `S3StorageClient` | AWS S3 SDK 2.46.17 通用 S3 兼容客户端 |
 | `OssFileStorage`（`mate-file-oss`） | 阿里云 OSS 扩展实现（`OssAutoConfiguration`） |
 

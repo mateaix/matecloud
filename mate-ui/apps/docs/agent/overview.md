@@ -11,17 +11,17 @@ image: /screenshots/agent-chat.png
 
 # 智能体平台总览
 
-> **一句话定义**：`mate-agent`（默认端口 **`:9070`**）是 MateCloud 内置的**独立智能体微服务**，采用领域零框架依赖的 DDD 四层架构，提供 18 大厂商模型池、多专家 Team-as-Agent 协作、知识库 RAG、三层记忆、L0/L1/L2 HITL 审批门禁与 DLP 安全审计。
+> **一句话定义**：`mate-agent`（默认端口 **`:9070`**）是 MateCloud 内置的**独立智能体微服务**，采用领域零框架依赖的 DDD 四层架构，提供 **22 个模型预设（18 大对话厂商 + 4 个向量/重排预设）**、健康熔断与自动故障转移、多专家 Team-as-Agent 协作、知识库 RAG、三层记忆、L0/L1/L2 HITL 审批门禁与 DLP 安全审计。
 
 ## 五大核心模块
 
 | 模块 | 前端路由 | 核心权限 | 主要能力 |
 | --- | --- | --- | --- |
-| **对话与协作** | `/agent/chat` | `agent:chat:view` | 真实多轮对话、实时模型切换、RAG/记忆/技能/连接器/附件接线、多专家并行协作、右侧 Dock 五页签 |
-| **模型管理** | `/agent/models` | `agent:model:list` / `agent:model:edit` | 18 大主流厂商预设与品牌图标、OpenAI 兼容 / Anthropic / Ollama 三协议、AES-256-GCM 加密密钥、Playground |
-| **专家与团队** | `/agent/experts` | `agent:expert:list` / `agent:expert:edit` | 独立专家、Team-as-Agent 团队主持人、MBTI 16 型人格、专家市场克隆、技能包、连接器、插件与 ACP 运行时 |
+| **对话与协作** | `/agent/chat` | `agent:chat:view` | 真实多轮对话、会话 Fork / 原地编辑重发 / Markdown 导出、RAG/记忆/技能/连接器/附件接线、斜杠命令与抽屉、多专家并行协作、右侧 Dock 五页签 |
+| **模型管理** | `/agent/models` | `agent:model:list` / `agent:model:edit` | 22 个预设（18 大对话厂商 + 4 个向量/重排）、能力自动识别与活跃模型池、健康熔断与故障转移、草稿测活与拉取、AES-256-GCM 加密与引用安全删除、Playground |
+| **专家与团队** | `/agent/experts` | `agent:expert:list` / `agent:expert:edit` | 独立专家、Team-as-Agent 团队主持人、MBTI 16 型人格、专家市场克隆、技能包全生命周期工作台、连接器、插件与 ACP 运行时 |
 | **任务与审批** | `/agent/tasks` | `agent:task:list` / `agent:task:approve` / `agent:task:cancel` | 自主任务状态机追踪、HITL 人工审批门禁、回滚预案确认、飞书/企微/钉钉卡片签名回调 |
-| **知识与治理** | `/agent/governance` | `agent:governance:view` | 知识库文档与 RAG、三层记忆、定时巡检任务、远程设备、主题管理、Token 用量账本与 DLP 安全审计 |
+| **知识与治理** | `/agent/governance` | `agent:governance:view` | 知识库文档与 RAG、三层记忆（统计总览 / 原地编辑 / 智能去重）、定时巡检任务、远程设备、主题管理、Token 用量账本与 DLP 安全审计 |
 
 ## 架构分层（Domain 零框架依赖）
 
@@ -50,7 +50,7 @@ infrastructure/   多协议 HttpClient 大模型适配器、MyBatis-Plus 仓储�
 
   <rect class="arch-box" x="655" y="42" width="170" height="62" rx="8"/>
   <text class="arch-t1" x="740" y="68" text-anchor="middle">真实大模型供应商</text>
-  <text class="arch-t2" x="740" y="88" text-anchor="middle">18 预设 + 自定义网关</text>
+  <text class="arch-t2" x="740" y="88" text-anchor="middle">22 预设 + 健康熔断切流</text>
 
   <rect class="arch-box" x="230" y="130" width="385" height="58" rx="8"/>
   <text class="arch-t1" x="422" y="154" text-anchor="middle">HITL 风险治理与沙箱执行层</text>

@@ -1,6 +1,6 @@
 ---
 title: 数据库迁移（Flyway）
-description: MateCloud 按服务独立版本线 flyway_history_<module> 管理数据库迁移，涵盖 mate-system（4 份）与 mate-agent（27 份）初始化与演进规范。
+description: MateCloud 按服务独立版本线 flyway_history_<module> 管理数据库迁移，涵盖 mate-system（4 份）与 mate-agent（28 份）初始化与演进规范。
 tags:
   - 工程实践
   - 微服务架构
@@ -68,9 +68,9 @@ src/main/resources/db/migration/V{version}__{description}.sql
 | `V1.0.2__example_add_column.sql` | Flyway 迁移**示例与规范**范本（复制它来写新迁移） |
 | `V1.0.3__remove_legacy_ai_menus.sql` | 软删除早期遗留的 `/ai/*` 旧菜单，收口至独立 `mate-agent` 菜单树 |
 
-### `mate-agent`（`flyway_history_agent`，27 个文件）
+### `mate-agent`（`flyway_history_agent`，28 个文件）
 
-从 `V1.0.0` 持续演进至 `V1.0.27`（含任务/专家/审批/知识库/三层记忆/技能包/连接器/远程设备/18 厂商加密模型供应商 `mate_agent_llm_provider` 与主题归一化 `V1.0.27__normalize_midnight_theme.sql`），完整支撑独立智能体平台。
+从 `V1.0.0` 持续演进至 `V1.0.28`（含任务/专家/审批/知识库/三层记忆/技能包/连接器/远程设备/加密模型供应商 `mate_agent_llm_provider`、主题归一化 `V1.0.27__normalize_midnight_theme.sql` 及供应商故障转移增强 `V1.0.28__agent_llm_provider_enhancements.sql`，新增 `priority` / `failover_enabled` / `stream_usage`），完整支撑独立智能体平台。
 
 > 业务表的菜单如何出现在后台，见 [菜单配置](/guide/menu-config)。
 

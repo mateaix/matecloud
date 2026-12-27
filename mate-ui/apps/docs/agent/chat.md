@@ -1,6 +1,6 @@
 ---
 title: 对话与协作
-description: MateCloud 对话与协作工作台（/agent/chat）使用指南：真实多轮大模型对话、实时模型切换、知识库 RAG、分层记忆、技能包、连接器、附件上传与多专家并行协作。
+description: MateCloud 对话与协作工作台（/agent/chat）使用指南：真实多轮大模型对话、会话 Fork、原地编辑重发、Markdown 导出、斜杠命令与技能/记忆抽屉、知识库 RAG 与多专家并行协作。
 keywords: MateCloud 对话与协作,多专家并行协作,Team-as-Agent,RAG 引用,三层记忆,AI 工程工作台
 tags:
   - AI 智能体
@@ -23,9 +23,16 @@ image: /screenshots/agent-chat.png
 
 | 区域 | 核心能力 |
 | --- | --- |
-| **左侧导航栏** | `全部 / 专家 / 团队 / 项目` 范围切换、会话标题/编码实时搜索、悬浮重命名与删除会话 |
-| **中央对话流** | 顶栏实时模型切换器（带厂商品牌图标，可一键跳转 `/agent/models`）、场景欢迎卡片、深度思考折叠卡（`ThinkingBubble`）、知识库引用条（`KnowledgeCitationsStrip`）、HITL 审批卡片、消息底部复制/重试/存入记忆操作 |
-| **右侧 Dock 面板** | 五个页签：`产物`、`文件 & Diff`、`终端`、`接管`、`轨迹`（集中查看知识引用、记忆召回与全步骤耗时/Token 消耗） |
+| **左侧导航栏（`AgentSessionSidebar`）** | `全部 / 专家 / 团队 / 项目` 范围切换、会话标题/编码实时搜索、悬浮重命名与删除会话 |
+| **中央对话流（`AgentMessageBubble`）** | 顶栏实时模型切换器（`AiModelPicker` + 厂商品牌图标，可一键跳转 `/agent/models`）、场景欢迎卡片、深度思考折叠卡（`ThinkingBubble`）、知识库引用条（`KnowledgeCitationsStrip`）、HITL 审批卡片、技能注入轨迹（`skill_inject`）、消息底部操作栏（`AiMessageActions`：复制 / 重试 / 原地编辑重发 / 存入记忆） |
+| **右侧 Dock 与交互抽屉** | `AgentDockPanel` 五个页签（`产物`、`文件 & Diff`、`终端`、`接管`、`轨迹`），并配 **技能抽屉（`ChatSkillDrawer`）** 与 **记忆抽屉（`ChatMemoryDrawer`）**，随时启停技能或检视/沉淀记忆 |
+
+### 会话效率能力
+
+- **会话分支 Fork**：点击任意会话可分叉出独立副本（`POST /{id}/fork`），用于对比不同提示词或模型方案而不污染原上下文；
+- **历史消息原地编辑重发**：支持直接修改某条历史步骤并触发重算（`POST /{id}/steps/{stepId}/edit`）；
+- **导出 Markdown**：一键将完整对话与产物导出为标准 Markdown 文档（`GET /{id}/export`）。
+- **模块化工作台结构**：输入区由 `AgentComposer` 独立承载，配合 `AiSlashMentionMenu`（斜杠命令与 `@` 提及弹层）、`AiMemoryStrip` 与 `AiGeneratingIndicator` 实现低耦合复用。
 
 ## 真实上下文接线（Composer）
 
@@ -43,8 +50,12 @@ image: /screenshots/agent-chat.png
 
 | 指令 | 作用 |
 | --- | --- |
+| `/help` | 展示当前工作台支持的全部斜杠指令说明 |
 | `/plan <目标>` | 在对话中生成结构化 Markdown 执行计划并挂起等待「批准执行」 |
-| `/remember <内容>` | 直接将一条长期记忆（`SEMANTIC`）写入当前专家 |
+| `/remember <内容> [#标签]` | 直接写入一条长期记忆（`SEMANTIC`），自动提取 `#tag` 标签 |
+| `/memory` | 快速打开右侧记忆抽屉（`ChatMemoryDrawer`）检视与维护当前专家记忆 |
+| `/skills` | 快速打开右侧技能抽屉（`ChatSkillDrawer`）浏览或启停可用技能 |
+| `/skill <code> <prompt>` | 显式注入指定技能包并执行本轮请求（轨迹记录 `skill_inject` 步骤） |
 | `/ops <指令>` | 直连对话式控制面执行查询或受控变更（例如 `/ops 查看所有专家`） |
 | `/status` | 触发平台健康状态与错误日志巡检 |
 | `@<专家编码>` | 在团队会话中定向点名某位成员参与本轮分析 |
@@ -69,6 +80,9 @@ image: /screenshots/agent-chat.png
 | `POST` | `/api/v1/agent/tasks` | 创建对话或任务（支持携带上下文接线参数） |
 | `POST` | `/api/v1/agent/tasks/{id}/messages` | 多轮追问（已完成会话自动重开） |
 | `POST` | `/api/v1/agent/tasks/{id}/regenerate` | 支持换模型重新生成上一轮 |
+| `POST` | `/api/v1/agent/tasks/{id}/fork` | 从当前会话分叉创建新会话 |
+| `POST` | `/api/v1/agent/tasks/{id}/steps/{stepId}/edit` | 原地编辑历史消息步骤并重发 |
+| `GET` | `/api/v1/agent/tasks/{id}/export` | 导出会话为 Markdown 文档 |
 | `PATCH` | `/api/v1/agent/tasks/{id}/title` | 重命名会话标题 |
 | `DELETE` | `/api/v1/agent/tasks/{id}` | 删除会话 |
 | `GET` | `/api/v1/agent/tasks/{id}/stream` | SSE 实时事件流 |

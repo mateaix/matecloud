@@ -16,8 +16,8 @@
 
 ## 智能体平台 (mate-agent)
 - [智能体平台总览](/agent/overview): 独立微服务架构、五大模块矩阵与 L0/L1/L2 风险治理
-- [对话与协作](/agent/chat): 多轮真实大模型对话、实时模型切换、RAG/记忆/技能/连接器/附件接线与多专家并发协作
-- [模型管理与大模型接入](/agent/models): 18 大主流厂商预设、三类协议支持、AES-256-GCM 加密与 Playground
+- [对话与协作](/agent/chat): 多轮真实大模型对话、会话 Fork/原地编辑重发/Markdown 导出、斜杠命令与技能/记忆抽屉、RAG/记忆/技能/连接器/附件接线与多专家并发协作
+- [模型管理与大模型接入](/agent/models): 22 个预设模板（18 大对话厂商 + 4 个向量/重排）、能力自动识别、健康熔断与自动故障转移、草稿测活、AES-256-GCM 加密与 Playground
 - [专家、团队与扩展生态](/agent/experts): 专家与 Team-as-Agent、MBTI 16 型人格、技能包、连接器、插件与 ACP 运行时
 - [任务审批、知识库与安全治理](/agent/governance): HITL 审批门禁、回滚预案、知识库 RAG、分层记忆、用量成本与 DLP 审计
 
@@ -27,14 +27,14 @@
 - [MCP vs CLI、Harness Engineering 与确定性微服务](/architecture/harness-engineering-and-mcp-vs-cli): 2026 AI 工程三大争论深度解析（内外双环、复合错误率、审批疲劳与影子智能体治理）
 - [AI 时代的单体与微服务之争](/architecture/modular-monolith-vs-microservices-in-ai-era): 为什么「Modular Monolith + 零分叉拆分」正在胜出（-Pmonolith + mate-agent 故障域拆分）
 - [大模型时代，为什么我们依然需要 Java 智能体？](/architecture/why-java-agents-in-llm-era): 引用 Rod Johnson、Mark Pollack 观点，拆解 Python/Rust/Java 三语言黄金分工
-- [全仓源码实现核查矩阵](/guide/source-audit-matrix): 42 个 Maven 模块、27 个 Starter、29 个 mate-agent 控制器与 13 个 CLI 子命令逐项源码核查
+- [全仓源码实现核查矩阵](/guide/source-audit-matrix): 42 个 Maven 模块、27 个 Starter、29 个 mate-agent 控制器 / 28 份 Flyway 迁移 / 40 测试文件与 13 个 CLI 子命令逐项源码核查
 - [文档标签索引](/guide/tags): 按 12 个核心技术标签检索全站文档
 - [DDD 四层结构](/architecture/ddd): trigger / application / domain / infrastructure 规范
 - [CQRS 模式](/architecture/cqrs): Command 与 Query 读写分离
 - [多租户](/architecture/multi-tenant): 行级隔离、Schema 隔离与独立数据源
 - [Starter 指南](/starters/overview): 即插即用 Starter 能力矩阵（27 个模块）
 - [CLI 工具](/cli/overview): mate-cli 脚手架、服务管控、Nacos 与 MCP Server
-- [前端开发](/frontend/overview): pnpm monorepo + Vue 3 + Vite + Element Plus + TypeScript（桌面端 Rust/Tauri 2 演进）
+- [前端开发](/frontend/overview): pnpm monorepo + Vue 3.5.48 + Vite 8.4.6 + Element Plus 2.13.7 + TypeScript 6 + 18 个 Ai* 智能体组件（桌面端 Rust/Tauri 2 演进）
 - [AI Starter 集成](/ai/overview): Spring AI 2.1、@Tool 自动发现与 MCP 协议
 - [部署运维](/deploy/docker): Docker Compose、生产部署与 Flyway 数据库迁移
 

@@ -66,3 +66,51 @@
 | label | `string` | 标签 |
 | value | `string \| number` | 数值 |
 | tone | `'info' \| 'success' \| 'warning' \| 'danger'` | 颜色语义 |
+
+## 核心通用业务组件矩阵（`Mate*`）
+
+除上述基础容器与表格外，`@matecloud/ui` 还统一导出了以下高频业务组件：
+
+| 组件 / 工具 | 说明与关键避坑约定 |
+| --- | --- |
+| `MateBadge` | 统一语义状态徽章。**注意**：内部对 `status` 显式设置 `status: null` 默认值，规避 Vue 3 对含 `boolean` 联合类型可选 prop 的 `false` 强制转换 |
+| `MateCatalogCard` | 厂商/模块目录卡片，底部操作栏支持自适应换行（`min-height: 44px; flex-wrap: wrap`），内置 `#body` 与 `#footer-left` / `#footer-right` 插槽 |
+| `MateListView` / `MateSearchBar` / `MatePagination` | 标准列表页检索栏、视图容器与分页组件 |
+| `MateDialog` / `MateDrawer` / `MateInlineConfirm` | 统一弹窗、抽屉与行内二次确认 |
+| `MateImportExport` / `MateBatchBar` | Excel 批量导入导出与批量操作悬浮条 |
+| `MateMediaViewer` / `MateDocViewer` / `MateUploadZone` | 多媒体预览、文档预览与拖拽上传区 |
+| `MateMessage` / `MateMessageBox` | 可替代 `ElMessage` / `ElMessageBox` 的统一提示与确认框 |
+| `renderMarkdown` | 共享渲染内核（`markdown-it 14.4.0 + KaTeX 0.18.11 + highlight.js`，默认 `html: false` 防 XSS，支持 `fast` 流式模式与 `\[..\]` / `\(..\)` 公式归一） |
+
+## AI 智能体组件套件（18 个 `Ai*` 组件）
+
+`@matecloud/ui` 导出了 18 个面向智能体工作台的可复用组件（含 6 个基础组件与 12 个新增工作台组件）：
+
+### 新增工作台组件（12 个）
+
+| 组件 | 核心职责 | 典型消费场景 |
+| --- | --- | --- |
+| `AiModelCapabilityTags` | 展示推理 / 视觉 / 工具调用 / 向量 / 重排能力标签 | 模型管理、模型选择器 |
+| `AiModelPicker` | 带厂商品牌图标与能力标签的模型下拉选择器 | 对话顶栏、Playground、专家绑定 |
+| `AiModelListEditor` | 动态增删编辑供应商模型清单与能力属性 | 模型供应商配置抽屉 |
+| `AiActiveModelPool` | 活跃对话模型池总览与星标一键切换默认模型 | `/agent/models` |
+| `AiAgentSelector` | 支持搜索与团队/专家区分的智能体选择器 | 对话工作台、调度入口 |
+| `AiRiskBadge` | 统一 L0 / L1 / L2 风险等级语义徽章 | 工具目录、审批卡片 |
+| `AiSlashMentionMenu` | `/` 斜杠指令与 `@` 专家提及键盘导航菜单 | `AgentComposer` |
+| `AiMemoryStrip` | 本轮召回记忆摘要条与来源跳转 | `AgentMessageBubble` |
+| `AiMemoryCard` | 记忆条目展示、置顶、编辑与删除卡片 | 治理页记忆工作台、记忆抽屉 |
+| `AiSkillCard` | 技能包信息、启停开关、绑定与编辑卡片 | 专家页技能工作台、技能抽屉 |
+| `AiGeneratingIndicator` | 流式生成中的动态状态指示器 | 对话消息流 |
+| `AiMessageActions` | 复制、重试、原地编辑重发、存入记忆操作条 | `AgentMessageBubble` |
+
+### 基础 AI 组件（6 个）
+
+`AiAgentBadge`、`AiStatusDot`、`AiChatMessage`、`AiSessionItem`、`AiProviderCard`、`AiToolCallChip`。
+
+## 语义 Token 与暗黑模式规范
+
+样式开发必须统一引用 `apps/admin/src/styles/tokens.css` 中定义的真实变量，**禁止引用未定义变量（如 `--mc-surface` / `--mc-surface-muted`）**：
+
+- **背景与边框**：`--mc-bg-elevated`、`--mc-bg-soft`、`--mc-border`、`--mc-logo-plate`
+- **品牌与状态色**：`--mc-primary`、`--mc-primary-light-5`、`--mc-success-soft` / `--mc-success-strong`、`--mc-warning-soft` / `--mc-warning-strong`、`--mc-danger-soft` / `--mc-danger-strong`
+- **scoped 暗黑适配**：Vue `<style scoped>` 中统一使用 `:global(html.dark) ...` 选择器覆盖暗黑模式样式。

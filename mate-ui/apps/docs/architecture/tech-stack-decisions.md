@@ -75,7 +75,7 @@ faq:
 这是一次非常关键的 **双轨解耦决策**：
 
 - **静态工程集成（`mate-ai-starter`）**：利用 Spring AI 2.1.1 的 `@Tool` 生态，用 **`static @Bean AiToolRegistry`**（避免 `BeanPostProcessor` 过早实例化告警）把业务方法一键变成可调用工具，适合轻嵌入。
-- **动态多租户模型池（`mate-agent`）**：企业平台需要在**运行时**动态新增/切换 18 大厂商、加密存储 API Key（`AES-256-GCM`）、兼容 `OPENAI_COMPAT` / `ANTHROPIC` 原生 thinking / `OLLAMA` 内网 HTTP 并严格拦截 SSRF 云元数据——这些场景由独立的 `DynamicAgentLlmAdapter` 承担，**不让单一启动时环境变量模型限制业务灵活性**。
+- **动态多租户模型池（`mate-agent`）**：企业平台需要在**运行时**动态新增/切换 22 个预设（18 大对话厂商 + 4 个向量/重排预设）、自动识别能力维度、通过 `LlmHealthRegistry` 执行供应商/模型级健康熔断与指数冷却故障转移、加密存储 API Key（`AES-256-GCM`）、兼容 `OPENAI_COMPAT` / `ANTHROPIC` 原生 thinking / `OLLAMA` 内网 HTTP 并严格拦截 SSRF 云元数据——这些场景由独立的 `DynamicAgentLlmAdapter` 承担，**不让单一启动时环境变量模型限制业务灵活性**。
 
 ## 7. Smart-Doc 3.0.9 vs Swagger / OpenAPI 注解
 
@@ -89,8 +89,8 @@ faq:
 
 ## 9. Flyway 独立版本线 + Vue 3.5 / Rust Tauri 2 桌面演进
 
-- **Flyway 独立历史表**：默认覆盖为 `flyway_history_${mate.module.code:shared}`（定义在 `mate-defaults.yml`）。即使 `mate-system` 与 `mate-agent` 共用一个物理 MySQL 库，也各自从 `V1.0.0` 独立演进（现分别为 `V1.0.3` 与 `V1.0.27`），彻底根治多人协同版本号撞车。
-- **前端与桌面端**：管理台基于 `Vue 3.5.32 + Vite 8.0.8 + Element Plus 2.13.7 + TypeScript 6.0.2` pnpm monorepo；桌面端规划放弃臃肿的 Electron，转向 **Rust + Tauri 2**（复用原生 WebView 与 `mate-ui` 组件库，与同生态 **MateOne / MateDive** 一脉相承）。
+- **Flyway 独立历史表**：默认覆盖为 `flyway_history_${mate.module.code:shared}`（定义在 `mate-defaults.yml`）。即使 `mate-system` 与 `mate-agent` 共用一个物理 MySQL 库，也各自从 `V1.0.0` 独立演进（现分别为 `V1.0.3` 与 `V1.0.28`），彻底根治多人协同版本号撞车。
+- **前端与桌面端**：管理台基于 `Vue 3.5.48 + Vite 8.4.6 + Element Plus 2.13.7 + TypeScript 6.0.2` pnpm monorepo（含 `ECharts 6.1.0`、`vue-i18n 11.7.0`、`Axios 1.23.0` 与 18 个 `Ai*` 智能体组件）；桌面端规划放弃臃肿的 Electron，转向 **Rust + Tauri 2**（复用原生 WebView 与 `mate-ui` 组件库，与同生态 **MateOne / MateDive** 一脉相承）。
 
 ## 常见问题（FAQ）
 
