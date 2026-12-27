@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import vip.mate.agent.domain.adapter.repository.ILlmProviderRepository;
 import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
 import vip.mate.agent.domain.model.aggregate.LlmProviderAggregate;
+import vip.mate.agent.domain.model.valobj.LlmChatMessage;
+import vip.mate.agent.domain.model.valobj.LlmChatResult;
 import vip.mate.agent.domain.model.valobj.LlmCompletionResult;
 import vip.mate.agent.domain.service.LlmProviderCatalogDomainService;
 import vip.mate.agent.domain.service.MbtiPersonaCatalogService;
@@ -47,6 +49,14 @@ class DynamicAgentLlmAdapterTest {
             ex.getResponseBody().write(body);
             ex.close();
         });
+        server.createContext("/reasoner/v1/chat/completions", ex -> {
+            byte[] body = "{\"choices\":[{\"message\":{\"reasoning_content\":\"step1\",\"content\":\"<think>inner</think>FINAL_ANSWER\"}}],\"usage\":{\"prompt_tokens\":8,\"completion_tokens\":6,\"total_tokens\":14}}"
+                    .getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().add("Content-Type", "application/json");
+            ex.sendResponseHeaders(200, body.length);
+            ex.getResponseBody().write(body);
+            ex.close();
+        });
         server.start();
         try {
             ILlmProviderRepository repo = mock(ILlmProviderRepository.class);
@@ -79,6 +89,20 @@ class DynamicAgentLlmAdapterTest {
             LlmCompletionResult claudeRes = adapter.callLive(claude, "claude-sonnet-4", "sys", "hi", 0.1, 32);
             assertEquals("LIVE_CLAUDE_OK", claudeRes.content());
             assertEquals(14, claudeRes.totalTokens());
+
+            // 4. Multi-turn chat extracts reasoning_content & <think>...</think>
+            LlmProviderAggregate reasoner = LlmProviderAggregate.create(
+                    "3", "0", "r1", "Reasoner", LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT,
+                    "http://127.0.0.1:" + port + "/reasoner/v1", crypto.encrypt("sk-r1"),
+                    "[{\"id\":\"deepseek-r1\",\"name\":\"R1\",\"enabled\":true}]", "deepseek-r1", "");
+            when(repo.findByTenant(any(), any())).thenReturn(List.of(reasoner));
+            LlmChatResult chatRes = adapter.chat(profile, "r1/deepseek-r1", "extra",
+                    List.of(new LlmChatMessage("user", "hello"), new LlmChatMessage("assistant", "hi"), new LlmChatMessage("user", "why?")));
+            assertTrue(chatRes.live());
+            assertEquals("FINAL_ANSWER", chatRes.content());
+            assertTrue(chatRes.reasoning().contains("step1"));
+            assertTrue(chatRes.reasoning().contains("inner"));
+            assertEquals(14, chatRes.totalTokens());
         } finally {
             server.stop(0);
         }

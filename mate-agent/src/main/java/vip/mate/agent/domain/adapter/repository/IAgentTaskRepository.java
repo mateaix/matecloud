@@ -11,4 +11,5 @@ public interface IAgentTaskRepository {
     List<AgentTaskAggregate> findRecent(String tenantId, String ownerId, TaskStatus status, int limit);
     void save(AgentTaskAggregate task);
     void update(AgentTaskAggregate task);
+    default void deleteById(String id) {}
 }

@@ -14,6 +14,8 @@ import vip.mate.agent.domain.adapter.port.AgentLlmPort;
 import vip.mate.agent.domain.adapter.repository.ILlmProviderRepository;
 import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
 import vip.mate.agent.domain.model.aggregate.LlmProviderAggregate;
+import vip.mate.agent.domain.model.valobj.LlmChatMessage;
+import vip.mate.agent.domain.model.valobj.LlmChatResult;
 import vip.mate.agent.domain.model.valobj.LlmCompletionResult;
 import vip.mate.agent.domain.model.valobj.LlmModelItem;
 import vip.mate.agent.domain.service.LlmProviderCatalogDomainService;
@@ -64,13 +66,21 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
 
     @Override
     public String generatePlan(AgentProfileAggregate profile, String goal) {
-        String system = enrichPrompt(profile);
+        return generatePlan(profile, null, null, goal);
+    }
+
+    @Override
+    public String generatePlan(AgentProfileAggregate profile, String overrideModelCode,
+                               String extraSystemContext, String goal) {
+        String system = mergeSystemContext(enrichPrompt(profile), extraSystemContext);
         String user = "请为以下目标输出简洁可执行的 Markdown 计划（最多 4 步，标注风险等级 L0/L1/L2）：\n" + goal;
+        String modelRef = firstNonBlank(overrideModelCode, profile.getModelCode());
         try {
-            Optional<ResolvedTarget> target = resolveTarget(AgentAuthContext.currentTenantId(), profile.getModelCode());
+            Optional<ResolvedTarget> target = resolveTarget(AgentAuthContext.currentTenantId(), modelRef);
             if (target.isPresent()) {
-                LlmCompletionResult res = callLive(target.get().provider(), target.get().model(), system, user, 0.3, 1024);
-                recordUsageSafe(profile.getCode(), res);
+                LlmChatResult res = callLiveChat(target.get().provider(), target.get().model(), system,
+                        List.of(new LlmChatMessage("user", user)), 0.3, 1536);
+                recordChatUsageSafe(profile.getCode(), res);
                 if (res.content() != null && !res.content().isBlank()) {
                     return res.content();
                 }
@@ -83,13 +93,21 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
 
     @Override
     public String summarizeEvidence(AgentProfileAggregate profile, String goal, String evidenceSummary) {
-        String system = enrichPrompt(profile);
+        return summarizeEvidence(profile, null, null, goal, evidenceSummary);
+    }
+
+    @Override
+    public String summarizeEvidence(AgentProfileAggregate profile, String overrideModelCode,
+                                    String extraSystemContext, String goal, String evidenceSummary) {
+        String system = mergeSystemContext(enrichPrompt(profile), extraSystemContext);
         String user = "目标: " + goal + "\n已采集证据摘要:\n" + evidenceSummary + "\n请给出简洁中文结论与下一步建议。";
+        String modelRef = firstNonBlank(overrideModelCode, profile.getModelCode());
         try {
-            Optional<ResolvedTarget> target = resolveTarget(AgentAuthContext.currentTenantId(), profile.getModelCode());
+            Optional<ResolvedTarget> target = resolveTarget(AgentAuthContext.currentTenantId(), modelRef);
             if (target.isPresent()) {
-                LlmCompletionResult res = callLive(target.get().provider(), target.get().model(), system, user, 0.3, 1024);
-                recordUsageSafe(profile.getCode(), res);
+                LlmChatResult res = callLiveChat(target.get().provider(), target.get().model(), system,
+                        List.of(new LlmChatMessage("user", user)), 0.3, 2048);
+                recordChatUsageSafe(profile.getCode(), res);
                 if (res.content() != null && !res.content().isBlank()) {
                     return res.content();
                 }
@@ -98,6 +116,54 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
             log.warn("[mate-agent-llm] live summarize call failed, falling back: {}", e.getMessage());
         }
         return fallbackSummary(profile, goal, evidenceSummary);
+    }
+
+    @Override
+    public LlmChatResult chat(AgentProfileAggregate profile, String overrideModelCode,
+                              String extraSystemContext, List<LlmChatMessage> messages) {
+        String system = mergeSystemContext(enrichPrompt(profile), extraSystemContext);
+        String modelRef = firstNonBlank(overrideModelCode, profile.getModelCode());
+        List<LlmChatMessage> safeMessages = messages == null ? List.of() : messages;
+        try {
+            Optional<ResolvedTarget> target = resolveTarget(AgentAuthContext.currentTenantId(), modelRef);
+            if (target.isPresent()) {
+                LlmChatResult res = callLiveChat(target.get().provider(), target.get().model(),
+                        system, safeMessages, 0.5, 4096);
+                recordChatUsageSafe(profile.getCode(), res);
+                return res;
+            }
+            return new LlmChatResult("builtin", "",
+                    "当前尚未配置可用的真实大模型。\n\n请前往 **智能体平台 → 模型管理**（`/agent/models`）配置并启用任意供应商（如 DeepSeek、通义千问、OpenAI、Anthropic 或本地 Ollama）后重试。",
+                    "", 0L, 0L, 0L, 0L, false);
+        } catch (Exception e) {
+            log.warn("[mate-agent-llm] live chat call failed: {}", e.getMessage());
+            return new LlmChatResult("builtin", modelRef == null ? "" : modelRef,
+                    "真实大模型调用失败，已降级返回。\n\n- 错误信息：`" + truncate(e.getMessage(), 280) + "`\n- 建议前往 **智能体平台 → 模型管理** 检查 API Key、Base URL 与网络连通性。",
+                    "", 0L, 0L, 0L, 0L, false);
+        }
+    }
+
+    public LlmChatResult callLiveChat(LlmProviderAggregate provider, String model,
+                                      String systemPrompt, List<LlmChatMessage> messages,
+                                      double temperature, int maxTokens) {
+        String safeBase = catalogService.validateBaseUrl(provider.getBaseUrl(), provider.getProtocol());
+        String apiKey = provider.hasApiKey() ? cryptoService.decrypt(provider.getEncryptedApiKey()) : "";
+        String resolvedModel = (model == null || model.isBlank()) ? resolveDefaultModel(provider) : model.trim();
+        if (resolvedModel.isBlank()) {
+            throw new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(),
+                    "No model configured for provider: " + provider.getProviderCode());
+        }
+        long start = System.currentTimeMillis();
+        try {
+            return provider.getProtocol() == LlmProtocol.ANTHROPIC
+                    ? callAnthropicMessages(provider.getProviderCode(), safeBase, apiKey, resolvedModel, systemPrompt, messages, temperature, maxTokens, start)
+                    : callOpenAiCompatMessages(provider.getProviderCode(), provider.getProtocol(), safeBase, apiKey, resolvedModel, systemPrompt, messages, temperature, maxTokens, start);
+        } catch (BizException ex) {
+            throw ex;
+        } catch (Exception e) {
+            throw new BizException(AgentErrorCode.ACP_DELEGATION_FAILED.getCode(),
+                    "LLM request failed (" + provider.getProviderCode() + "/" + resolvedModel + "): " + e.getMessage());
+        }
     }
 
     public Optional<ResolvedTarget> resolveTarget(String tenantId, String requestedModelCode) {
@@ -236,12 +302,29 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
                                                  String baseUrl, String apiKey, String model,
                                                  String systemPrompt, String userPrompt,
                                                  double temperature, int maxTokens, long startMs) throws Exception {
+        LlmChatResult res = callOpenAiCompatMessages(providerCode, protocol, baseUrl, apiKey, model,
+                systemPrompt, List.of(new LlmChatMessage("user", userPrompt)), temperature, maxTokens, startMs);
+        return new LlmCompletionResult(res.providerCode(), res.model(), res.content(),
+                res.promptTokens(), res.completionTokens(), res.totalTokens(), res.latencyMs(), res.live());
+    }
+
+    private LlmChatResult callOpenAiCompatMessages(String providerCode, LlmProtocol protocol,
+                                                   String baseUrl, String apiKey, String model,
+                                                   String systemPrompt, List<LlmChatMessage> rawMessages,
+                                                   double temperature, int maxTokens, long startMs) throws Exception {
         String url = catalogService.normalizeChatCompletionsUrl(baseUrl, protocol);
         List<Map<String, String>> messages = new ArrayList<>();
         if (systemPrompt != null && !systemPrompt.isBlank()) {
             messages.add(Map.of("role", "system", "content", systemPrompt));
         }
-        messages.add(Map.of("role", "user", "content", userPrompt));
+        for (LlmChatMessage m : rawMessages) {
+            if (m == null || m.content() == null || m.content().isBlank()) continue;
+            String role = normalizeOpenAiRole(m.role());
+            messages.add(Map.of("role", role, "content", m.content()));
+        }
+        if (messages.stream().noneMatch(m -> "user".equals(m.get("role")))) {
+            messages.add(Map.of("role", "user", "content", "你好"));
+        }
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("model", model);
@@ -269,18 +352,38 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         JsonNode root = objectMapper.readTree(resp.body());
         JsonNode msg = root.path("choices").path(0).path("message");
         String content = msg.path("content").asText("");
-        if (content.isBlank()) {
-            content = msg.path("reasoning_content").asText("");
+        String reasoning = msg.path("reasoning_content").asText("");
+        if (content.contains("<think>") && content.contains("</think>")) {
+            int s = content.indexOf("<think>");
+            int e = content.indexOf("</think>", s + 7);
+            if (e > s) {
+                String extracted = content.substring(s + 7, e).trim();
+                reasoning = reasoning.isBlank() ? extracted : reasoning + "\n" + extracted;
+                content = (content.substring(0, s) + content.substring(e + 8)).trim();
+            }
+        }
+        if (content.isBlank() && !reasoning.isBlank()) {
+            content = reasoning;
+            reasoning = "";
         }
         long promptTok = root.path("usage").path("prompt_tokens").asLong(0);
         long compTok = root.path("usage").path("completion_tokens").asLong(0);
         long totalTok = root.path("usage").path("total_tokens").asLong(promptTok + compTok);
-        return new LlmCompletionResult(providerCode, model, content, promptTok, compTok, totalTok, latency, true);
+        return new LlmChatResult(providerCode, model, content, reasoning, promptTok, compTok, totalTok, latency, true);
     }
 
     private LlmCompletionResult callAnthropic(String providerCode, String baseUrl, String apiKey,
                                               String model, String systemPrompt, String userPrompt,
                                               double temperature, int maxTokens, long startMs) throws Exception {
+        LlmChatResult res = callAnthropicMessages(providerCode, baseUrl, apiKey, model,
+                systemPrompt, List.of(new LlmChatMessage("user", userPrompt)), temperature, maxTokens, startMs);
+        return new LlmCompletionResult(res.providerCode(), res.model(), res.content(),
+                res.promptTokens(), res.completionTokens(), res.totalTokens(), res.latencyMs(), res.live());
+    }
+
+    private LlmChatResult callAnthropicMessages(String providerCode, String baseUrl, String apiKey,
+                                                String model, String systemPrompt, List<LlmChatMessage> rawMessages,
+                                                double temperature, int maxTokens, long startMs) throws Exception {
         String url = catalogService.normalizeChatCompletionsUrl(baseUrl, LlmProtocol.ANTHROPIC);
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("model", model);
@@ -289,7 +392,22 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         if (systemPrompt != null && !systemPrompt.isBlank()) {
             payload.put("system", systemPrompt);
         }
-        payload.put("messages", List.of(Map.of("role", "user", "content", userPrompt)));
+        // Merge consecutive same-role messages to satisfy Anthropic Messages alternating constraint.
+        List<Map<String, String>> messages = new ArrayList<>();
+        for (LlmChatMessage m : rawMessages) {
+            if (m == null || m.content() == null || m.content().isBlank()) continue;
+            String role = "assistant".equalsIgnoreCase(m.role()) ? "assistant" : "user";
+            if (!messages.isEmpty() && role.equals(messages.get(messages.size() - 1).get("role"))) {
+                Map<String, String> prev = messages.get(messages.size() - 1);
+                messages.set(messages.size() - 1, Map.of("role", role, "content", prev.get("content") + "\n\n" + m.content()));
+            } else {
+                messages.add(Map.of("role", role, "content", m.content()));
+            }
+        }
+        if (messages.isEmpty() || !"user".equals(messages.get(0).get("role"))) {
+            messages.add(0, Map.of("role", "user", "content", "你好"));
+        }
+        payload.put("messages", messages);
 
         HttpRequest.Builder req = HttpRequest.newBuilder()
                 .uri(URI.create(url))
@@ -309,14 +427,54 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         }
         JsonNode root = objectMapper.readTree(resp.body());
         StringBuilder text = new StringBuilder();
+        StringBuilder thinking = new StringBuilder();
         for (JsonNode block : root.path("content")) {
-            if ("text".equals(block.path("type").asText())) {
+            String type = block.path("type").asText();
+            if ("text".equals(type)) {
                 text.append(block.path("text").asText(""));
+            } else if ("thinking".equals(type)) {
+                if (thinking.length() > 0) thinking.append("\n");
+                thinking.append(block.path("thinking").asText(""));
             }
         }
         long inTok = root.path("usage").path("input_tokens").asLong(0);
         long outTok = root.path("usage").path("output_tokens").asLong(0);
-        return new LlmCompletionResult(providerCode, model, text.toString(), inTok, outTok, inTok + outTok, latency, true);
+        return new LlmChatResult(providerCode, model, text.toString(), thinking.toString(),
+                inTok, outTok, inTok + outTok, latency, true);
+    }
+
+    private String normalizeOpenAiRole(String role) {
+        if ("assistant".equalsIgnoreCase(role)) return "assistant";
+        if ("system".equalsIgnoreCase(role)) return "system";
+        return "user";
+    }
+
+    private String mergeSystemContext(String baseSystem, String extraContext) {
+        if (extraContext == null || extraContext.isBlank()) {
+            return baseSystem;
+        }
+        return baseSystem + "\n\n---\n" + extraContext.trim();
+    }
+
+    private String firstNonBlank(String a, String b) {
+        if (a != null && !a.isBlank()) return a.trim();
+        if (b != null && !b.isBlank()) return b.trim();
+        return null;
+    }
+
+    private void recordChatUsageSafe(String agentCode, LlmChatResult res) {
+        if (!res.live() || res.totalTokens() <= 0) return;
+        try {
+            if (usageService != null) {
+                usageService.record(new RecordUsageCommand(null, agentCode, res.model(),
+                        res.promptTokens(), res.completionTokens(), null));
+            }
+            if (quotaService != null) {
+                quotaService.consumeTokens(AgentAuthContext.currentTenantId(), (int) Math.min(res.totalTokens(), Integer.MAX_VALUE));
+            }
+        } catch (Exception e) {
+            log.debug("[mate-agent-llm] usage accounting skipped: {}", e.getMessage());
+        }
     }
 
     private String enrichPrompt(AgentProfileAggregate profile) {

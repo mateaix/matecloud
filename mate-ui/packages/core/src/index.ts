@@ -204,6 +204,7 @@ export type {
   ResolvedModelOption,
   ActiveModelPoolView,
   LlmCompletionResult,
+  TurnContextOptions,
 } from './api/modules/agent'
 export type { TenantInfo, TenantPackageInfo, TenantCommand } from './api/modules/tenant'
 // Stores

@@ -54,4 +54,9 @@ public class AgentTaskRepositoryImpl implements IAgentTaskRepository {
     public void update(AgentTaskAggregate task) {
         dao.updateById(convertor.toTaskPO(task));
     }
+
+    @Override
+    public void deleteById(String id) {
+        dao.deleteById(id);
+    }
 }

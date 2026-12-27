@@ -60,7 +60,8 @@ public class AgentTaskAggregate extends BaseEntity {
                                             TaskMode mode, HitlPolicy hitlPolicy) {
         TaskMode resolvedMode = mode == null ? TaskMode.PLAN : mode;
         HitlPolicy resolvedPolicy = hitlPolicy != null ? hitlPolicy : profile.getHitlPolicy();
-        TaskStatus initial = (resolvedMode == TaskMode.PLAN || resolvedPolicy == HitlPolicy.PLAN_FIRST)
+        boolean isChat = resolvedMode == TaskMode.CHAT;
+        TaskStatus initial = (!isChat && (resolvedMode == TaskMode.PLAN || resolvedPolicy == HitlPolicy.PLAN_FIRST))
                 ? TaskStatus.PLANNING : TaskStatus.RUNNING;
         return AgentTaskAggregate.builder()
                 .id(id)
@@ -76,11 +77,11 @@ public class AgentTaskAggregate extends BaseEntity {
                 .mode(resolvedMode)
                 .hitlPolicy(resolvedPolicy)
                 .status(initial)
-                .maxSteps(20)
+                .maxSteps(isChat ? 80 : 20)
                 .currentStep(0)
                 .maxRetries(3)
                 .retryCount(0)
-                .tokenBudget(64000)
+                .tokenBudget(isChat ? 128000 : 64000)
                 .tokensUsed(0)
                 .startedAt(LocalDateTime.now())
                 .build();
@@ -165,6 +166,21 @@ public class AgentTaskAggregate extends BaseEntity {
         this.status = TaskStatus.ROLLED_BACK;
         this.errorMessage = reason;
         this.finishedAt = LocalDateTime.now();
+    }
+
+    public void reopenForFollowUp() {
+        if (status != TaskStatus.SUCCEEDED) {
+            throw invalidTransition("reopenForFollowUp");
+        }
+        this.status = TaskStatus.RUNNING;
+        this.finishedAt = null;
+    }
+
+    public void rename(String newTitle) {
+        if (newTitle == null || newTitle.isBlank()) {
+            throw new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(), "Task title cannot be blank");
+        }
+        this.title = truncate(newTitle, 80);
     }
 
     public int consumeStep(int tokenCost) {

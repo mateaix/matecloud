@@ -4,8 +4,14 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vip.mate.agent.application.command.AgentContextAssemblerService.AssembledContext;
+import vip.mate.agent.application.command.AgentContextAssemblerService.TurnContextOptions;
+import vip.mate.agent.application.command.AgentMemoryCommandService.CreateMemoryCommand;
+import vip.mate.agent.application.command.ControlPlaneCommandService.ControlExecuteRequest;
 import vip.mate.agent.domain.adapter.port.AgentEventPublisherPort;
 import vip.mate.agent.domain.adapter.port.AgentLlmPort;
 import vip.mate.agent.domain.adapter.port.ImApprovalNotifierPort;
@@ -21,6 +27,8 @@ import vip.mate.agent.domain.model.entity.AgentStepEntity;
 import vip.mate.agent.domain.model.entity.TeamDelegationEntity;
 import vip.mate.agent.domain.model.valobj.AgentStreamEvent;
 import vip.mate.agent.domain.model.valobj.ImApprovalNotification;
+import vip.mate.agent.domain.model.valobj.LlmChatMessage;
+import vip.mate.agent.domain.model.valobj.LlmChatResult;
 import vip.mate.agent.domain.model.valobj.OffloadedPayload;
 import vip.mate.agent.domain.model.valobj.ToolDescriptor;
 import vip.mate.agent.domain.model.valobj.ToolExecutionResult;
@@ -32,6 +40,7 @@ import vip.mate.agent.types.enums.AcpBackendType;
 import vip.mate.agent.types.enums.AgentRoleType;
 import vip.mate.agent.types.enums.ApprovalStatus;
 import vip.mate.agent.types.enums.HitlPolicy;
+import vip.mate.agent.types.enums.MemoryTier;
 import vip.mate.agent.types.enums.StepKind;
 import vip.mate.agent.types.enums.TaskMode;
 import vip.mate.agent.types.enums.TaskStatus;
@@ -70,6 +79,16 @@ public class AgentTaskCommandService {
     private final KnowledgeAndQuotaService knowledgeAndQuotaService;
     private final ObjectMapper objectMapper;
 
+    @Autowired(required = false)
+    private AgentContextAssemblerService contextAssembler;
+
+    @Autowired(required = false)
+    private AgentMemoryCommandService memoryService;
+
+    @Autowired(required = false)
+    @Lazy
+    private ControlPlaneCommandService controlPlaneService;
+
     public record CreateTaskCommand(
             String agentCode,
             String title,
@@ -86,6 +105,11 @@ public class AgentTaskCommandService {
 
     @Transactional(rollbackFor = Exception.class)
     public AgentTaskAggregate createTask(CreateTaskCommand cmd) {
+        return createTask(cmd, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate createTask(CreateTaskCommand cmd, TurnContextOptions options) {
         if (cmd.goal() == null || cmd.goal().isBlank()) {
             throw new BizException(AgentErrorCode.EMPTY_MESSAGE);
         }
@@ -107,19 +131,27 @@ public class AgentTaskCommandService {
             knowledgeAndQuotaService.recordTaskCreated(task.getTenantId());
         }
         taskRepository.save(task);
+        String goalText = cmd.goal().trim();
         appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
-                null, "用户目标：" + cmd.goal().trim(), null, "SUCCEEDED", 0L, 40);
+                null, "用户目标：" + goalText, null, "SUCCEEDED", 0L, 40);
 
+        TurnContextOptions opts = options == null ? TurnContextOptions.empty() : options;
+        if (handleSlashCommand(task, profile, goalText, opts)) {
+            return task;
+        }
+        AssembledContext ctx = assembleAndRecordContext(task, profile, goalText, opts);
         if (task.getStatus() == TaskStatus.PLANNING) {
-            String plan = llmPort.generatePlan(profile, task.getGoal());
+            String plan = llmPort.generatePlan(profile, opts.modelCode(), ctx.extraSystemContext(), task.getGoal());
             task.proposePlan(plan);
             taskRepository.update(task);
             appendStep(task, profile.getId(), profile.getName(), StepKind.PLAN, null, ToolRiskLevel.L0,
                     null, plan, null, "WAITING_APPROVAL", 120L, 180);
             publishTaskEvent(task, "plan.ready", profile.getId(), profile.getName(),
                     Map.of("planMarkdown", plan, "status", task.getStatus().name()));
+        } else if (task.getMode() == TaskMode.CHAT) {
+            executeChatTurn(task, profile, goalText, opts, ctx);
         } else {
-            runDiagnosticSequence(task, profile, cmd.goal().trim());
+            runDiagnosticSequence(task, profile, goalText, opts.modelCode(), ctx.extraSystemContext());
         }
         return task;
     }
@@ -133,26 +165,41 @@ public class AgentTaskCommandService {
         taskRepository.update(task);
         publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
                 Map.of("status", task.getStatus().name()));
-        runDiagnosticSequence(task, profile, task.getGoal());
+        runDiagnosticSequence(task, profile, task.getGoal(), null, null);
         return task;
     }
 
     @Transactional(rollbackFor = Exception.class)
     public AgentTaskAggregate postMessage(String taskId, String message) {
+        return postMessage(taskId, message, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate postMessage(String taskId, String message, TurnContextOptions options) {
         if (message == null || message.isBlank()) {
             throw new BizException(AgentErrorCode.EMPTY_MESSAGE);
         }
         AgentTaskAggregate task = mustOwn(taskId);
         AgentProfileAggregate profile = profileRepository.findById(task.getAgentId())
                 .orElseThrow(() -> new BizException(AgentErrorCode.PROFILE_NOT_FOUND));
-        if (task.getStatus().isTerminal()) {
+        if (task.getStatus() == TaskStatus.SUCCEEDED) {
+            task.reopenForFollowUp();
+            taskRepository.update(task);
+        } else if (task.getStatus().isTerminal()) {
             throw new BizException(AgentErrorCode.INVALID_TASK_STATE.getCode(), "Task is already finished: " + task.getStatus());
         }
+        String text = message.trim();
         appendStep(task, AgentAuthContext.currentUserId(),
                 AgentAuthContext.currentUserName() == null ? "User" : AgentAuthContext.currentUserName(),
-                StepKind.MESSAGE, null, null, null, message.trim(), null, "SUCCEEDED", 0L, 30);
+                StepKind.MESSAGE, null, null, null, text, null, "SUCCEEDED", 0L, 30);
+
+        TurnContextOptions opts = options == null ? TurnContextOptions.empty() : options;
+        if (handleSlashCommand(task, profile, text, opts)) {
+            return task;
+        }
+
         // Trigger governed L2 approval demo when message explicitly mentions gray/限流/超时.
-        String lower = message.toLowerCase();
+        String lower = text.toLowerCase();
         boolean grayTrigger = lower.contains("灰度") || lower.contains("gray") || lower.contains("切流");
         boolean rateLimitTrigger = lower.contains("限流") || lower.contains("ratelimit");
         boolean timeoutTrigger = lower.contains("超时") || lower.contains("timeout");
@@ -193,10 +240,53 @@ public class AgentTaskCommandService {
                         "为 mate-system 应用网关超时覆盖规则（connect=3s, response=15s）",
                         "恢复 mate-system 网关全局默认超时配置");
             }
+            return task;
+        }
+
+        AssembledContext ctx = assembleAndRecordContext(task, profile, text, opts);
+        if (task.getMode() == TaskMode.CHAT) {
+            executeChatTurn(task, profile, text, opts, ctx);
         } else {
-            runDiagnosticSequence(task, profile, message.trim());
+            runDiagnosticSequence(task, profile, text, opts.modelCode(), ctx.extraSystemContext());
         }
         return task;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate renameTask(String taskId, String title) {
+        AgentTaskAggregate task = mustOwn(taskId);
+        task.rename(title);
+        taskRepository.update(task);
+        return task;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteTask(String taskId) {
+        mustOwn(taskId);
+        taskRepository.deleteById(taskId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate regenerateLastTurn(String taskId, TurnContextOptions options) {
+        AgentTaskAggregate task = mustOwn(taskId);
+        AgentProfileAggregate profile = profileRepository.findById(task.getAgentId())
+                .orElseThrow(() -> new BizException(AgentErrorCode.PROFILE_NOT_FOUND));
+        List<AgentStepEntity> steps = stepRepository.findByTaskId(taskId);
+        String lastUserMsg = "";
+        for (int i = steps.size() - 1; i >= 0; i--) {
+            AgentStepEntity s = steps.get(i);
+            if (s.getKind() == StepKind.MESSAGE && isUserMessage(s, profile)) {
+                String content = s.getContentSummary() == null ? "" : s.getContentSummary();
+                lastUserMsg = content.startsWith("用户目标：")
+                        ? content.substring("用户目标：".length()).trim()
+                        : content.trim();
+                break;
+            }
+        }
+        if (lastUserMsg.isBlank()) {
+            lastUserMsg = task.getGoal();
+        }
+        return postMessage(taskId, lastUserMsg, options);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -298,10 +388,93 @@ public class AgentTaskCommandService {
         return step;
     }
 
-    private void runDiagnosticSequence(AgentTaskAggregate task, AgentProfileAggregate profile, String prompt) {
+    private boolean handleSlashCommand(AgentTaskAggregate task, AgentProfileAggregate profile,
+                                       String text, TurnContextOptions opts) {
+        if (text.startsWith("/remember ")) {
+            String note = text.substring("/remember ".length()).trim();
+            if (!note.isBlank() && memoryService != null) {
+                String title = note.length() > 36 ? note.substring(0, 36) : note;
+                var mem = memoryService.create(new CreateMemoryCommand(
+                        profile.getCode(), null, MemoryTier.SEMANTIC, title, note, "chat", 7));
+                String reply = "已存入长期记忆（`SEMANTIC`）：**" + mem.getTitle() + "**\n\n后续对话将自动按相关度召回此记忆。";
+                appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
+                        null, reply, null, "SUCCEEDED", 10L, 20);
+                task.succeed(reply);
+                taskRepository.update(task);
+                publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
+                        Map.of("status", task.getStatus().name(), "summary", reply));
+                return true;
+            }
+        }
+        if ((text.startsWith("/ops ") || text.startsWith("/control ")) && controlPlaneService != null) {
+            String body = text.substring(text.indexOf(' ') + 1).trim();
+            if (!body.isBlank()) {
+                var op = controlPlaneService.execute(new ControlExecuteRequest(body, false));
+                String reply = "控制面指令已受理（`" + op.getIntentAction() + "` · `" + op.getRiskLevel() + "` · `" + op.getStatus() + "`）：\n\n"
+                        + op.getResultSummary();
+                appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, "control_plane", op.getRiskLevel(),
+                        null, reply, null, "SUCCEEDED", 15L, 25);
+                task.succeed(reply);
+                taskRepository.update(task);
+                publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
+                        Map.of("status", task.getStatus().name(), "summary", reply));
+                return true;
+            }
+        }
+        if (text.startsWith("/plan ") && task.getMode() == TaskMode.CHAT) {
+            String targetGoal = text.substring("/plan ".length()).trim();
+            if (!targetGoal.isBlank()) {
+                AssembledContext ctx = assembleAndRecordContext(task, profile, targetGoal, opts);
+                String plan = llmPort.generatePlan(profile, opts.modelCode(), ctx.extraSystemContext(), targetGoal);
+                task.proposePlan(plan);
+                taskRepository.update(task);
+                appendStep(task, profile.getId(), profile.getName(), StepKind.PLAN, null, ToolRiskLevel.L0,
+                        null, plan, null, "WAITING_APPROVAL", 120L, 120);
+                publishTaskEvent(task, "plan.ready", profile.getId(), profile.getName(),
+                        Map.of("planMarkdown", plan, "status", task.getStatus().name()));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private AssembledContext assembleAndRecordContext(AgentTaskAggregate task, AgentProfileAggregate profile,
+                                                      String text, TurnContextOptions opts) {
+        if (contextAssembler == null) {
+            return AssembledContext.empty();
+        }
+        AssembledContext ctx = contextAssembler.assemble(profile.getCode(), task.getId(), text, opts);
+        if (!ctx.knowledgeHits().isEmpty()) {
+            String titles = ctx.knowledgeHits().stream().map(h -> "《" + h.title() + "》").reduce((a, b) -> a + "、" + b).orElse("");
+            String summary = "命中 " + ctx.knowledgeHits().size() + " 篇知识库文档：" + titles;
+            String artifact = toJson(ctx.knowledgeHits());
+            appendStep(task, profile.getId(), profile.getName(), StepKind.TOOL_RESULT,
+                    "knowledge_rag", ToolRiskLevel.L0, toJson(Map.of("query", text)),
+                    summary, artifact, "SUCCEEDED", 12L, 30);
+            publishTaskEvent(task, "tool.result", profile.getId(), profile.getName(),
+                    Map.of("toolName", "knowledge_rag", "contentSummary", summary, "offloaded", true));
+        }
+        if (!ctx.memoryHits().isEmpty()) {
+            String titles = ctx.memoryHits().stream().map(h -> h.title()).reduce((a, b) -> a + "、" + b).orElse("");
+            String summary = "召回 " + ctx.memoryHits().size() + " 条历史记忆：" + titles;
+            String artifact = toJson(ctx.memoryHits());
+            appendStep(task, profile.getId(), profile.getName(), StepKind.TOOL_RESULT,
+                    "memory_recall", ToolRiskLevel.L0, toJson(Map.of("query", text)),
+                    summary, artifact, "SUCCEEDED", 8L, 20);
+            publishTaskEvent(task, "tool.result", profile.getId(), profile.getName(),
+                    Map.of("toolName", "memory_recall", "contentSummary", summary, "offloaded", true));
+        }
+        return ctx;
+    }
+
+    private void executeChatTurn(AgentTaskAggregate task, AgentProfileAggregate profile,
+                                 String text, TurnContextOptions opts, AssembledContext ctx) {
+        boolean needsOpsTools = Boolean.TRUE.equals(opts.enableTools()) || hasOpsDiagnosticIntent(text);
         if (profile.isTeam() && teamOrchestrationService != null) {
+            String promptWithAttach = ctx.attachmentUserPrompt().isBlank() ? text : text + ctx.attachmentUserPrompt();
             List<TeamDelegationEntity> delegations = teamOrchestrationService.dispatchTeamParallel(
-                    task, profile, prompt, AcpBackendType.BUILTIN);
+                    task, profile, promptWithAttach, AcpBackendType.BUILTIN,
+                    opts.modelCode(), ctx.extraSystemContext(), needsOpsTools);
             if (!delegations.isEmpty()) {
                 List<String> evidence = new ArrayList<>();
                 for (TeamDelegationEntity d : delegations) {
@@ -314,7 +487,123 @@ public class AgentTaskCommandService {
                             d.getStatus().name(), d.getLatencyMs(), d.getTokenCost());
                     evidence.add("- **" + d.getMemberName() + "** (`" + d.getMemberThreadId() + "`): " + d.getResultSummary());
                 }
-                String summary = llmPort.summarizeEvidence(profile, prompt, String.join("\n", evidence));
+                String summary = llmPort.summarizeEvidence(profile, opts.modelCode(),
+                        ctx.extraSystemContext(), text, String.join("\n", evidence));
+                appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
+                        toJson(Map.of("model", opts.modelCode() == null ? "" : opts.modelCode(), "team", true)),
+                        summary, null, "SUCCEEDED", 180L, 120);
+                task.succeed(summary);
+                taskRepository.update(task);
+                publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
+                        Map.of("status", task.getStatus().name(), "summary", summary));
+                return;
+            }
+        }
+
+        String extraContext = ctx.extraSystemContext();
+        if (needsOpsTools) {
+            List<String> evidence = new ArrayList<>();
+            String[] tools = {"platform_status", "service_list", "log_trace_search", "metric_query"};
+            for (String toolName : tools) {
+                Map<String, Object> args = "log_trace_search".equals(toolName)
+                        ? Map.of("service", "mate-system", "limit", 25)
+                        : Map.of("service", "mate-system");
+                AgentStepEntity step = executeApprovedToolInternal(task, profile, toolName, ToolRiskLevel.L0, args);
+                evidence.add("- `" + toolName + "`: " + step.getContentSummary());
+            }
+            extraContext = (extraContext == null || extraContext.isBlank() ? "" : extraContext + "\n\n")
+                    + "## 本轮平台只读诊断证据\n" + String.join("\n", evidence);
+        }
+
+        List<LlmChatMessage> history = buildChatHistory(task.getId(), profile, ctx.attachmentUserPrompt());
+        LlmChatResult res = llmPort.chat(profile, opts.modelCode(), extraContext, history);
+        if (res.reasoning() != null && !res.reasoning().isBlank()) {
+            appendStep(task, profile.getId(), profile.getName(), StepKind.THOUGHT,
+                    res.providerCode() + "/" + res.model(), ToolRiskLevel.L0,
+                    null, res.reasoning(), null, "SUCCEEDED", 0L, 0);
+        }
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("providerCode", res.providerCode());
+        meta.put("model", res.model());
+        meta.put("promptTokens", res.promptTokens());
+        meta.put("completionTokens", res.completionTokens());
+        meta.put("totalTokens", res.totalTokens());
+        meta.put("latencyMs", res.latencyMs());
+        meta.put("live", res.live());
+        int cost = (int) Math.min(Math.max(20L, res.totalTokens()), 20000L);
+        appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
+                toJson(meta), res.content(), null, "SUCCEEDED", res.latencyMs(), cost);
+        task.succeed(res.content());
+        taskRepository.update(task);
+        publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
+                Map.of("status", task.getStatus().name(), "summary", res.content()));
+    }
+
+    private List<LlmChatMessage> buildChatHistory(String taskId, AgentProfileAggregate profile,
+                                                  String attachmentUserPrompt) {
+        List<AgentStepEntity> steps = stepRepository.findByTaskId(taskId);
+        List<LlmChatMessage> all = new ArrayList<>();
+        for (AgentStepEntity s : steps) {
+            if (s.getKind() != StepKind.MESSAGE || s.getContentSummary() == null || s.getContentSummary().isBlank()) {
+                continue;
+            }
+            if (isUserMessage(s, profile)) {
+                String content = s.getContentSummary();
+                if (content.startsWith("用户目标：")) {
+                    content = content.substring("用户目标：".length()).trim();
+                }
+                all.add(new LlmChatMessage("user", content));
+            } else {
+                all.add(new LlmChatMessage("assistant", s.getContentSummary()));
+            }
+        }
+        int start = Math.max(0, all.size() - 16);
+        List<LlmChatMessage> recent = new ArrayList<>(all.subList(start, all.size()));
+        if (attachmentUserPrompt != null && !attachmentUserPrompt.isBlank() && !recent.isEmpty()) {
+            int last = recent.size() - 1;
+            if ("user".equals(recent.get(last).role())) {
+                recent.set(last, new LlmChatMessage("user", recent.get(last).content() + attachmentUserPrompt));
+            }
+        }
+        return recent;
+    }
+
+    private boolean isUserMessage(AgentStepEntity s, AgentProfileAggregate profile) {
+        String text = s.getContentSummary() == null ? "" : s.getContentSummary();
+        if (text.startsWith("用户目标：")) {
+            return true;
+        }
+        return profile.getId() != null && !profile.getId().equals(s.getSpeakerAgentId());
+    }
+
+    private boolean hasOpsDiagnosticIntent(String text) {
+        if (text == null) return false;
+        String lower = text.toLowerCase();
+        return lower.contains("巡检") || lower.contains("健康状态") || lower.contains("错误日志")
+                || lower.contains("服务状态") || lower.contains("报错") || lower.contains("指标")
+                || lower.contains("/status");
+    }
+
+    private void runDiagnosticSequence(AgentTaskAggregate task, AgentProfileAggregate profile,
+                                       String prompt, String overrideModelCode, String extraSystemContext) {
+        if (profile.isTeam() && teamOrchestrationService != null) {
+            List<TeamDelegationEntity> delegations = teamOrchestrationService.dispatchTeamParallel(
+                    task, profile, prompt, AcpBackendType.BUILTIN,
+                    overrideModelCode, extraSystemContext, true);
+            if (!delegations.isEmpty()) {
+                List<String> evidence = new ArrayList<>();
+                for (TeamDelegationEntity d : delegations) {
+                    String toolLabel = "acp_" + d.getAcpBackend().name().toLowerCase() + ":" + d.getMemberCode();
+                    appendStep(task, d.getMemberAgentId(), d.getMemberName(), StepKind.TOOL_RESULT,
+                            toolLabel, ToolRiskLevel.L0,
+                            toJson(Map.of("memberThreadId", d.getMemberThreadId(),
+                                    "workspaceId", d.getWorkspaceId() == null ? "" : d.getWorkspaceId())),
+                            d.getResultSummary(), d.getArtifactJson(),
+                            d.getStatus().name(), d.getLatencyMs(), d.getTokenCost());
+                    evidence.add("- **" + d.getMemberName() + "** (`" + d.getMemberThreadId() + "`): " + d.getResultSummary());
+                }
+                String summary = llmPort.summarizeEvidence(profile, overrideModelCode, extraSystemContext,
+                        prompt, String.join("\n", evidence));
                 appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
                         null, summary, null, "SUCCEEDED", 180L, 260);
                 task.succeed(summary);
@@ -339,7 +628,8 @@ public class AgentTaskCommandService {
             AgentStepEntity step = executeApprovedToolInternal(task, executor, toolName, ToolRiskLevel.L0, args);
             evidence.add("- `" + toolName + "`: " + step.getContentSummary());
         }
-        String summary = llmPort.summarizeEvidence(profile, prompt, String.join("\n", evidence));
+        String summary = llmPort.summarizeEvidence(profile, overrideModelCode, extraSystemContext,
+                prompt, String.join("\n", evidence));
         appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
                 null, summary, null, "SUCCEEDED", 180L, 260);
         task.succeed(summary);

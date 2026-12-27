@@ -158,7 +158,7 @@
     </div>
 
     <!-- Human Handoff & Browser Preview tab -->
-    <div v-else class="dock-body">
+    <div v-else-if="activeTab === 'handoff'" class="dock-body">
       <div v-if="!taskId" class="dock-empty">请先创建或选择一个任务以管理人工接管。</div>
       <template v-else>
         <div class="handoff-card">
@@ -219,6 +219,45 @@
         </div>
       </template>
     </div>
+
+    <!-- Context & Trajectory tab -->
+    <div v-else class="dock-body">
+      <div v-if="!allSteps.length" class="dock-empty">
+        暂无步骤轨迹。发送消息后可在此查看知识库引用、记忆召回与每步耗时/Token 消耗。
+      </div>
+      <template v-else>
+        <section v-if="knowledgeSteps.length" class="dock-sec">
+          <div class="dock-sec-title">知识库引用（RAG）</div>
+          <div v-for="ks in knowledgeSteps" :key="ks.id" class="ctx-item">
+            <div class="ctx-title">{{ ks.contentSummary }}</div>
+            <pre v-if="ks.artifactJson" class="dock-pre">{{ pretty(ks.artifactJson) }}</pre>
+          </div>
+        </section>
+
+        <section v-if="memorySteps.length" class="dock-sec">
+          <div class="dock-sec-title">记忆召回</div>
+          <div v-for="ms in memorySteps" :key="ms.id" class="ctx-item">
+            <div class="ctx-title">{{ ms.contentSummary }}</div>
+            <pre v-if="ms.artifactJson" class="dock-pre">{{ pretty(ms.artifactJson) }}</pre>
+          </div>
+        </section>
+
+        <section class="dock-sec">
+          <div class="dock-sec-title">
+            <span>执行轨迹（{{ allSteps.length }} 步）</span>
+            <span class="diff-stat">{{ totalTokens }} tok · {{ totalLatency }}ms</span>
+          </div>
+          <div class="traj-list">
+            <div v-for="st in allSteps" :key="st.id" class="traj-row">
+              <span class="traj-no">#{{ st.stepNo }}</span>
+              <span class="traj-kind">{{ st.kind }}</span>
+              <span class="traj-name">{{ st.toolName || st.speakerName || '-' }}</span>
+              <span class="traj-meta">{{ st.latencyMs }}ms · {{ st.tokenCost }}tok</span>
+            </div>
+          </div>
+        </section>
+      </template>
+    </div>
   </aside>
 </template>
 
@@ -235,13 +274,14 @@ import {
   type WorkspaceFileEntry,
 } from '@matecloud/core'
 
-export type DockTabKey = 'artifact' | 'files' | 'terminal' | 'handoff'
+export type DockTabKey = 'artifact' | 'files' | 'terminal' | 'handoff' | 'context'
 
 const TABS: Array<{ key: DockTabKey; label: string }> = [
   { key: 'artifact', label: '产物' },
   { key: 'files', label: '文件 & Diff' },
   { key: 'terminal', label: '终端' },
-  { key: 'handoff', label: '人工接管' },
+  { key: 'handoff', label: '接管' },
+  { key: 'context', label: '轨迹' },
 ]
 
 const TERM_PRESETS = ['git status', 'git diff --stat', 'ls']
@@ -250,6 +290,7 @@ const props = defineProps<{
   taskId: string | null
   step: AgentStepView | null
   workspace: AgentWorkspaceView | null
+  steps?: AgentStepView[]
   initialTab?: DockTabKey
 }>()
 
@@ -278,6 +319,11 @@ const handoffBusy = ref(false)
 const diffLines = computed(() =>
   diffResult.value?.unifiedDiff ? diffResult.value.unifiedDiff.split('\n') : [],
 )
+const allSteps = computed(() => props.steps || [])
+const knowledgeSteps = computed(() => allSteps.value.filter((s) => s.toolName === 'knowledge_rag'))
+const memorySteps = computed(() => allSteps.value.filter((s) => s.toolName === 'memory_recall'))
+const totalTokens = computed(() => allSteps.value.reduce((sum, s) => sum + (s.tokenCost || 0), 0))
+const totalLatency = computed(() => allSteps.value.reduce((sum, s) => sum + (s.latencyMs || 0), 0))
 
 const handoffLabel = computed(() => {
   const s = localWorkspace.value?.handoffStatus || 'AGENT_CONTROL'
@@ -558,4 +604,19 @@ watch(() => props.taskId, () => {
 }
 .muted-hint { font-size: 11.5px; color: var(--mc-text-muted, #94a3b8); }
 .muted-hint.warn { color: #b45309; }
+.ctx-item { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.ctx-title { font-size: 12px; color: var(--mc-text-primary, #0f172a); font-weight: 500; }
+.traj-list { display: flex; flex-direction: column; gap: 4px; }
+.traj-row {
+  display: flex; align-items: center; gap: 6px; padding: 5px 8px;
+  border-radius: 7px; background: var(--mc-surface-muted, #f8fafc);
+  border: 1px solid var(--mc-divider-subtle, #e2e8f0); font-size: 11px;
+}
+.traj-no { font-family: ui-monospace, monospace; color: var(--mc-text-muted, #64748b); width: 24px; }
+.traj-kind {
+  font-family: ui-monospace, monospace; font-size: 10px; padding: 1px 5px;
+  border-radius: 4px; background: rgb(59 130 246 / 0.1); color: #1d4ed8;
+}
+.traj-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.traj-meta { font-family: ui-monospace, monospace; color: var(--mc-text-muted, #64748b); font-size: 10.5px; }
 </style>

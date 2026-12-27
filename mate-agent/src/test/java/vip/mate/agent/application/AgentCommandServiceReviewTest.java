@@ -132,10 +132,50 @@ class AgentCommandServiceReviewTest {
                 .hasMessageContaining("custom-team");
     }
 
+    @Test
+    void chatModeSupportsFollowUpRenameRegenerateAndDelete() {
+        AgentProfileAggregate expert = AgentProfileAggregate.create(
+                "0", "dev-arch", "Arch Expert", AgentKind.EXPERT, AgentRoleType.ARCHITECT,
+                HitlPolicy.PLAN_FIRST, ToolRiskLevel.L1);
+        expert.setId("exp-arch");
+
+        List<AgentStepEntity> savedSteps = new ArrayList<>();
+        List<AgentStreamEvent> events = new ArrayList<>();
+        List<String> deletedIds = new ArrayList<>();
+        AgentTaskCommandService service = buildTaskServiceWithDelete(
+                List.of(expert), savedSteps, new ArrayList<>(), events, deletedIds);
+
+        AgentTaskAggregate task = service.createTask(new AgentTaskCommandService.CreateTaskCommand(
+                "dev-arch", null, "解释 DDD 分层", TaskMode.CHAT, HitlPolicy.PLAN_FIRST));
+        assertThat(task.getStatus()).isEqualTo(TaskStatus.SUCCEEDED);
+
+        // Follow-up on SUCCEEDED chat task reopens cleanly.
+        service.postMessage(task.getId(), "再补充一个代码示例");
+        assertThat(task.getStatus()).isEqualTo(TaskStatus.SUCCEEDED);
+
+        service.renameTask(task.getId(), "DDD 分层讨论");
+        assertThat(task.getTitle()).isEqualTo("DDD 分层讨论");
+
+        int beforeRegen = savedSteps.size();
+        service.regenerateLastTurn(task.getId(), null);
+        assertThat(savedSteps.size()).isGreaterThan(beforeRegen);
+
+        service.deleteTask(task.getId());
+        assertThat(deletedIds).containsExactly(task.getId());
+    }
+
     private AgentTaskCommandService buildTaskService(List<AgentProfileAggregate> profiles,
                                                      List<AgentStepEntity> savedSteps,
                                                      List<ApprovalGateAggregate> approvals,
                                                      List<AgentStreamEvent> events) {
+        return buildTaskServiceWithDelete(profiles, savedSteps, approvals, events, new ArrayList<>());
+    }
+
+    private AgentTaskCommandService buildTaskServiceWithDelete(List<AgentProfileAggregate> profiles,
+                                                               List<AgentStepEntity> savedSteps,
+                                                               List<ApprovalGateAggregate> approvals,
+                                                               List<AgentStreamEvent> events,
+                                                               List<String> deletedIds) {
         IAgentProfileRepository profileRepo = inMemoryProfileRepo(profiles);
         List<AgentTaskAggregate> tasks = new ArrayList<>();
         IAgentTaskRepository taskRepo = new IAgentTaskRepository() {
@@ -147,6 +187,10 @@ class AgentCommandServiceReviewTest {
             }
             @Override public void save(AgentTaskAggregate task) { tasks.add(task); }
             @Override public void update(AgentTaskAggregate task) {}
+            @Override public void deleteById(String id) {
+                deletedIds.add(id);
+                tasks.removeIf(t -> id.equals(t.getId()));
+            }
         };
         IAgentStepRepository stepRepo = new IAgentStepRepository() {
             @Override public List<AgentStepEntity> findByTaskId(String taskId) {

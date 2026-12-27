@@ -462,7 +462,20 @@ export interface AgentTaskDetailView {
   delegations?: TeamDelegationView[]
 }
 
-export interface AgentTaskCreate {
+export interface TurnContextOptions {
+  modelCode?: string
+  skillCodes?: string[]
+  enableKnowledge?: boolean
+  knowledgeCategory?: string
+  enableMemory?: boolean
+  connectorIds?: string[]
+  attachmentIds?: string[]
+  attachmentContext?: string
+  projectCode?: string
+  enableTools?: boolean
+}
+
+export interface AgentTaskCreate extends TurnContextOptions {
   agentCode: string
   title?: string
   goal: string
@@ -505,8 +518,20 @@ export const agentApi = {
   createTask(body: AgentTaskCreate) {
     return client.post<any, Result<AgentTaskDetailView>>('/agent/tasks', body)
   },
-  postMessage(id: string, message: string) {
-    return client.post<any, Result<AgentTaskDetailView>>(`/agent/tasks/${id}/messages`, { message })
+  postMessage(id: string, message: string, options?: TurnContextOptions) {
+    return client.post<any, Result<AgentTaskDetailView>>(`/agent/tasks/${id}/messages`, {
+      message,
+      ...(options || {}),
+    })
+  },
+  regenerateTask(id: string, options?: TurnContextOptions) {
+    return client.post<any, Result<AgentTaskDetailView>>(`/agent/tasks/${id}/regenerate`, options || {})
+  },
+  renameTask(id: string, title: string) {
+    return client.patch<any, Result<AgentTaskView>>(`/agent/tasks/${id}/title`, { title })
+  },
+  deleteTask(id: string) {
+    return client.delete<any, Result<void>>(`/agent/tasks/${id}`)
   },
   approvePlan(id: string) {
     return client.post<any, Result<AgentTaskDetailView>>(`/agent/tasks/${id}/plan/approve`)
@@ -908,6 +933,15 @@ export const agentApi = {
     return client.get<any, Result<AgentAttachmentView[]>>('/agent/attachments', {
       params: taskId ? { taskId } : undefined,
     })
+  },
+  registerAttachment(body: {
+    taskId?: string
+    originalName: string
+    mimeType: string
+    sizeBytes: number
+    sha256Hex: string
+  }) {
+    return client.post<any, Result<AgentAttachmentView>>('/agent/attachments', body)
   },
 
   executeControlPlane(utterance: string, confirmed: boolean) {
