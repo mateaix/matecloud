@@ -231,7 +231,16 @@
               :key="opt.ref"
               :label="`${opt.providerName} · ${opt.modelName}${opt.reasoning ? ' (推理)' : ''}`"
               :value="opt.ref"
-            />
+            >
+              <span style="display: inline-flex; align-items: center; gap: 8px">
+                <img
+                  :src="getProviderLogo(opt.providerCode)"
+                  style="width: 16px; height: 16px; object-fit: contain; border-radius: 3px; flex-shrink: 0"
+                  alt=""
+                />
+                <span>{{ opt.providerName }} · {{ opt.modelName }}{{ opt.reasoning ? ' (推理)' : '' }}</span>
+              </span>
+            </el-option>
           </el-select>
         </el-form-item>
         <el-form-item label="MBTI 人格模板">
@@ -256,6 +265,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Bot, Plus, Users, Wrench } from 'lucide-vue-next'
 import { MateBadge, MateCatalogCard, MateDrawer, MateMessage, MateMessageBox, MatePageCard } from '@matecloud/ui'
+import { getProviderLogo } from '@/utils/providerIcons'
 import {
   agentApi,
   type AcpBackendInfo,

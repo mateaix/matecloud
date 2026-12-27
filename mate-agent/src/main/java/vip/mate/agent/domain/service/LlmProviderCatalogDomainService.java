@@ -13,7 +13,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Pure Java Octop-style preset catalog, base-URL safety validator, and protocol
+ * Pure Java preset catalog, base-URL safety validator, and protocol
  * endpoint normalizer for multi-provider LLM management.
  */
 public class LlmProviderCatalogDomainService {
@@ -92,6 +92,47 @@ public class LlmProviderCatalogDomainService {
                     List.of(
                             new LlmModelItem("anthropic/claude-sonnet-4", "Claude Sonnet 4", true, 200000, 8192, true, false),
                             new LlmModelItem("openai/gpt-4o-mini", "GPT-4o mini", true, 128000, 16384, false, false)
+                    )),
+            new LlmProviderPreset("volces", "Volcengine Ark", "火山引擎豆包", "cloud-cn",
+                    LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "https://ark.cn-beijing.volces.com/api/v3", true, "",
+                    "字节跳动火山方舟（豆包 / DeepSeek R1 托管接入）",
+                    List.of(
+                            new LlmModelItem("doubao-1-5-pro-32k", "Doubao 1.5 Pro 32K", true, 32000, 4096, false, false),
+                            new LlmModelItem("deepseek-r1-250120", "DeepSeek R1 (方舟)", true, 64000, 8192, true, false)
+                    )),
+            new LlmProviderPreset("hunyuan", "Tencent Hunyuan", "腾讯混元", "cloud-cn",
+                    LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "https://api.hunyuan.cloud.tencent.com/v1", true, "sk-",
+                    "腾讯云混元大模型 OpenAI 兼容接口",
+                    List.of(
+                            new LlmModelItem("hunyuan-turbos-latest", "Hunyuan TurboS", true, 128000, 8192, false, false),
+                            new LlmModelItem("hunyuan-t1-latest", "Hunyuan T1", true, 128000, 8192, true, false)
+                    )),
+            new LlmProviderPreset("spark", "iFLYTEK Spark", "讯飞星火", "cloud-cn",
+                    LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "https://spark-api-open.xf-yun.com/v1", true, "",
+                    "讯飞星火大模型开放平台 OpenAI 兼容接口",
+                    List.of(
+                            new LlmModelItem("4.0Ultra", "Spark 4.0 Ultra", true, 128000, 8192, false, false),
+                            new LlmModelItem("generalv3.5", "Spark Max", true, 128000, 8192, false, false)
+                    )),
+            new LlmProviderPreset("groq", "Groq", "Groq 极速推理", "cloud",
+                    LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "https://api.groq.com/openai/v1", true, "gsk_",
+                    "LPU 超低延迟推理平台（Llama / DeepSeek 蒸馏模型）",
+                    List.of(
+                            new LlmModelItem("llama-3.3-70b-versatile", "Llama 3.3 70B", true, 131072, 8192, false, false),
+                            new LlmModelItem("deepseek-r1-distill-llama-70b", "DeepSeek R1 Distill 70B", true, 131072, 8192, true, false)
+                    )),
+            new LlmProviderPreset("modelscope", "ModelScope", "魔搭 ModelScope", "cloud-cn",
+                    LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "https://api-inference.modelscope.cn/v1", true, "ms-",
+                    "魔搭社区开源模型 API-Inference 推理服务",
+                    List.of(
+                            new LlmModelItem("Qwen/Qwen2.5-Coder-32B-Instruct", "Qwen2.5 Coder 32B", true, 32000, 8192, false, false),
+                            new LlmModelItem("deepseek-ai/DeepSeek-R1", "DeepSeek R1 (MS)", true, 64000, 8192, true, false)
+                    )),
+            new LlmProviderPreset("mimo", "Xiaomi MiMo", "小米 MiMo", "cloud-cn",
+                    LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "https://api.xiaomimimo.com/v1", true, "sk-",
+                    "小米 MiMo 推理与对话模型开放接口",
+                    List.of(
+                            new LlmModelItem("mimo-v2-flash", "MiMo V2 Flash", true, 128000, 8192, true, false)
                     )),
             new LlmProviderPreset("ollama", "Ollama", "本地 Ollama", "local",
                     LlmProtocol.OLLAMA, LlmPurpose.CHAT, "http://host.docker.internal:11434/v1", false, "",

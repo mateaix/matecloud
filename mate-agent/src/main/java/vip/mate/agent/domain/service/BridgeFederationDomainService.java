@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Pure Java domain service for Octop-style federated bridge routing
+ * Pure Java domain service for federated bridge routing
  * ({@code bridge:{peerCode}:{remoteAgentId}}) and HTTP tunnel frame validation.
  */
 public class BridgeFederationDomainService {

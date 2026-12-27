@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Parallel team dispatcher implementing Octop's Team-as-Agent model:
+ * Parallel team dispatcher implementing the Team-as-Agent model:
  * every delegated member runs with an isolated {@code memberThreadId}
  * checkpoint ({@code taskId::memberCode}) while sharing the task's
  * isolated Git worktree workspace.

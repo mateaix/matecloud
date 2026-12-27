@@ -71,7 +71,13 @@
             @click="router.push('/agent/models')"
           >
             <span class="llm-dot" />
-            <Cpu :size="12" />
+            <img
+              v-if="hasActiveLlm && activeProviderCode"
+              :src="getProviderLogo(activeProviderCode)"
+              class="llm-logo"
+              alt=""
+            />
+            <Cpu v-else :size="12" />
             <span>{{ activeModelLabel }}</span>
           </button>
           <div v-if="teamMembers.length" class="team-strip" title="团队成员">
@@ -241,6 +247,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Bot, Cpu, PanelRight, Plus, Send, Users } from 'lucide-vue-next'
 import { MateMessage, renderMarkdown } from '@matecloud/ui'
+import { getProviderLogo } from '@/utils/providerIcons'
 import {
   agentApi,
   type ActiveModelPoolView,
@@ -295,6 +302,13 @@ const teamMembers = computed(() =>
 const hasActiveLlm = computed(() =>
   Boolean(selectedProfile.value?.modelCode || modelPool.value?.activeChatModel),
 )
+const activeProviderCode = computed(() => {
+  const bound = selectedProfile.value?.modelCode
+  if (bound && bound.includes('/')) {
+    return bound.slice(0, bound.indexOf('/'))
+  }
+  return modelPool.value?.activeChatProviderCode || ''
+})
 const activeModelLabel = computed(() => {
   if (selectedProfile.value?.modelCode) return selectedProfile.value.modelCode
   if (modelPool.value?.activeChatModel) {
@@ -714,6 +728,7 @@ onMounted(loadBootstrap)
 }
 .llm-head-pill:hover { border-color: #059669; background: rgb(16 185 129 / 0.14); }
 .llm-head-pill .llm-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; flex-shrink: 0; }
+.llm-head-pill .llm-logo { width: 14px; height: 14px; object-fit: contain; border-radius: 3px; flex-shrink: 0; }
 .llm-head-pill.unconfigured {
   border-color: rgb(245 158 11 / 0.45); background: rgb(245 158 11 / 0.1); color: #b45309;
 }

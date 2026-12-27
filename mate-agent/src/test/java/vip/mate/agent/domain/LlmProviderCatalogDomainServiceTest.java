@@ -14,10 +14,14 @@ class LlmProviderCatalogDomainServiceTest {
     private final LlmProviderCatalogDomainService service = new LlmProviderCatalogDomainService();
 
     @Test
-    void exposesOctopPresetsValidatesUrlsAndNormalizesEndpoints() {
-        assertEquals(12, service.listPresets().size());
+    void exposesPresetsValidatesUrlsAndNormalizesEndpoints() {
+        assertEquals(18, service.listPresets().size());
         assertTrue(service.findPreset("deepseek").isPresent());
         assertTrue(service.findPreset("anthropic").isPresent());
+        assertTrue(service.findPreset("volces").isPresent());
+        assertTrue(service.findPreset("hunyuan").isPresent());
+        assertTrue(service.findPreset("groq").isPresent());
+        assertTrue(service.findPreset("modelscope").isPresent());
         assertTrue(service.findPreset("ollama").isPresent());
 
         // Safe URL normalization

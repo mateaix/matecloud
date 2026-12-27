@@ -17,7 +17,7 @@ class BridgeFederationDomainServiceTest {
     private final BridgeFederationDomainService service = new BridgeFederationDomainService();
 
     @Test
-    void parsesAndFormatsOctopFederatedAgentIds() {
+    void parsesAndFormatsFederatedAgentIds() {
         String id = service.formatFederatedId("prod-bj", "sre-oncall");
         assertEquals("bridge:prod-bj:sre-oncall", id);
         assertTrue(service.isFederatedId(id));

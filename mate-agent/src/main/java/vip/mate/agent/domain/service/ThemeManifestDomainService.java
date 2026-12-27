@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /**
  * Pure Java strict theme manifest validator.
- * Matches Octop's design principle: invalid or corrupt themes fail explicitly
+ * Follows strict fail-fast design: invalid or corrupt themes fail explicitly
  * with NO silent fallback to the default theme.
  */
 public class ThemeManifestDomainService {

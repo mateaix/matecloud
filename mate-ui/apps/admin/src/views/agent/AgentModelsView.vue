@@ -1,7 +1,7 @@
 <template>
   <MatePageCard
     title="模型管理"
-    description="参考 Octop 模型池架构：统一管理多厂商 LLM 供应商（OpenAI 兼容 / Anthropic Claude / 本地 Ollama），AES-256-GCM 加密存储密钥，直连真实大模型。"
+    description="统一管理多厂商 LLM 供应商（OpenAI 兼容 / Anthropic Claude / 本地 Ollama），AES-256-GCM 加密存储密钥，直连真实大模型。"
   >
     <template #actions>
       <el-button @click="loadAll">
@@ -12,13 +12,14 @@
       </el-button>
     </template>
 
-    <!-- Active Model Pool Summary (Octop-style) -->
+    <!-- Active Model Pool Summary -->
     <div v-if="pool" class="pool-banner">
       <div class="pool-card">
         <div class="pool-label">当前默认对话模型（Chat）</div>
         <div class="pool-value">
           <template v-if="pool.activeChatProviderName">
             <span class="pool-dot ok" />
+            <img :src="getProviderLogo(pool.activeChatProviderCode)" class="pool-logo" alt="" />
             <strong>{{ pool.activeChatProviderName }}</strong>
             <code class="pool-model">{{ pool.activeChatModel || '未选定模型' }}</code>
           </template>
@@ -33,6 +34,7 @@
         <div class="pool-value">
           <template v-if="pool.activeEmbeddingProviderCode">
             <span class="pool-dot ok" />
+            <img :src="getProviderLogo(pool.activeEmbeddingProviderCode)" class="pool-logo" alt="" />
             <strong>{{ pool.activeEmbeddingProviderCode }}</strong>
             <code class="pool-model">{{ pool.activeEmbeddingModel }}</code>
           </template>
@@ -65,7 +67,9 @@
           :description="`${p.baseUrl} · 默认模型：${p.defaultModel || '未设置'}`"
           :disabled="!p.enabled"
         >
-          <template #icon><Cpu :size="20" /></template>
+          <template #icon>
+            <img :src="getProviderLogo(p.providerCode)" :alt="p.displayName" class="provider-logo" />
+          </template>
           <template #status>
             <MateBadge v-if="p.isActive" type="success">默认</MateBadge>
             <MateBadge :type="p.enabled ? 'info' : 'warning'">{{ p.protocol }}</MateBadge>
@@ -88,7 +92,7 @@
       <div v-else class="empty-tip">暂无已配置的 {{ activeTab === 'CHAT' ? '对话' : '向量' }} 模型供应商，请从下方预设快速接入。</div>
 
       <template v-if="activeTab === 'CHAT'">
-        <el-divider content-position="left">快速接入预设（对标 Octop 12 大主流供应商）</el-divider>
+        <el-divider content-position="left">快速接入预设（{{ presets.length }} 大主流厂商）</el-divider>
         <div class="catalog-grid">
           <MateCatalogCard
             v-for="preset in presets"
@@ -98,7 +102,9 @@
             :description="preset.description"
             compact
           >
-            <template #icon><Sparkles :size="18" /></template>
+            <template #icon>
+              <img :src="getProviderLogo(preset.code)" :alt="preset.nameZh" class="provider-logo" />
+            </template>
             <template #status>
               <MateBadge type="info">{{ preset.protocol }}</MateBadge>
               <MateBadge v-if="preset.vendorGroup === 'local'" type="success">本地免 Key</MateBadge>
@@ -125,7 +131,12 @@
                 :key="opt.ref"
                 :label="`${opt.providerName} / ${opt.modelName} (${opt.modelId})`"
                 :value="opt.ref"
-              />
+              >
+                <span class="model-opt-row">
+                  <img :src="getProviderLogo(opt.providerCode)" class="opt-logo" alt="" />
+                  <span>{{ opt.providerName }} / {{ opt.modelName }} ({{ opt.modelId }})</span>
+                </span>
+              </el-option>
             </el-select>
           </el-form-item>
           <el-form-item label="System Prompt">
@@ -152,6 +163,13 @@
 
     <!-- Provider Config Drawer -->
     <MateDrawer v-model="drawerVisible" :title="editingId ? '编辑模型供应商' : '配置模型供应商'" size="520px">
+      <div class="drawer-vendor-preview">
+        <img :src="getProviderLogo(form.providerCode)" :alt="form.displayName || form.providerCode" class="provider-logo" />
+        <div class="dvp-meta">
+          <div class="dvp-name">{{ form.displayName || '自定义模型供应商' }}</div>
+          <div class="dvp-sub">{{ form.providerCode || '未填写编码' }} · {{ form.protocol }}</div>
+        </div>
+      </div>
       <el-form :model="form" label-position="top">
         <el-form-item label="供应商编码 (providerCode)" required>
           <el-input v-model="form.providerCode" :disabled="Boolean(editingId)" placeholder="如 deepseek / openai / ollama" />
@@ -200,8 +218,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Cpu, Plus, RefreshCw, Sparkles } from 'lucide-vue-next'
+import { Plus, RefreshCw } from 'lucide-vue-next'
 import { MateBadge, MateCatalogCard, MateDrawer, MateMessage, MateMessageBox, MatePageCard } from '@matecloud/ui'
+import { getProviderLogo } from '@/utils/providerIcons'
 import {
   agentApi,
   type ActiveModelPoolView,
@@ -508,4 +527,41 @@ onMounted(loadAll)
   line-height: 1.6;
   background: var(--el-bg-color, #fff);
 }
+.provider-logo {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.pool-logo {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+.opt-logo {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.model-opt-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.drawer-vendor-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--mc-divider-subtle, #e2e8f0);
+  background: var(--mc-surface-muted, #f8fafc);
+}
+.dvp-meta { min-width: 0; }
+.dvp-name { font-size: 14px; font-weight: 600; color: var(--mc-text-primary, #0f172a); }
+.dvp-sub { font-size: 12px; color: var(--mc-text-muted, #64748b); margin-top: 2px; }
 </style>

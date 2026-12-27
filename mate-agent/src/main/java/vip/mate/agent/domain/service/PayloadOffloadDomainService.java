@@ -3,8 +3,7 @@ package vip.mate.agent.domain.service;
 import vip.mate.agent.domain.model.valobj.OffloadedPayload;
 
 /**
- * Pure Java Content-vs-Artifact offload service inspired by Octop's
- * {@code OctopUiOffloadMiddleware}.
+ * Pure Java Content-vs-Artifact payload offload domain service.
  *
  * <p>When a JSON tool payload exceeds {@link #DEFAULT_MIN_CHARS} and carries a
  * top-level {@code "data"} field (and does not contain {@code file://} URIs),
