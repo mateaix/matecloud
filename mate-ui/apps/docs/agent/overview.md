@@ -1,7 +1,7 @@
 ---
 title: 智能体平台总览
 description: MateCloud 独立智能体微服务 mate-agent（:9070）架构设计、五大功能模块矩阵、DDD 领域纯净分层与 L0/L1/L2 风险治理体系。
-image: /screenshots/matecloud-architecture.png
+image: /screenshots/agent-chat.png
 ---
 
 # 智能体平台总览
@@ -65,6 +65,18 @@ infrastructure/   多协议 HttpClient 大模型适配器、MyBatis-Plus 仓储�
 | **L0** | 只读查询（平台健康、服务列表、日志追踪、指标查询、RAG 检索） | 自动执行，无需审批 |
 | **L1** | 预演/低影响变更（灰度预览、规则模拟） | 按任务的 `hitlPolicy` 决定是否审批，支持会话级放行 |
 | **L2** | 高风险生产变更（灰度切流、限流规则应用、超时覆盖） | **强制人工审批 + 强制回滚预案**，禁止会话级永久免审 |
+
+## 核心界面预览
+
+<ScreenGallery
+  :columns="2"
+  :items="[
+    { src: '/screenshots/agent-chat.png', title: '对话与协作', tag: '/agent/chat', caption: '真实多轮对话、实时模型切换与全量上下文接线' },
+    { src: '/screenshots/agent-models.png', title: '模型管理', tag: '/agent/models', caption: '18 大主流厂商预设、品牌图标与 AES-256-GCM 密钥加密' },
+    { src: '/screenshots/agent-experts.png', title: '专家与团队', tag: '/agent/experts', caption: '独立专家、Team-as-Agent 团队与分级工具目录' },
+    { src: '/screenshots/agent-runs.png', title: '任务与审批', tag: '/agent/tasks', caption: '任务运行追踪、待审批变更与发布观测' },
+  ]"
+/>
 
 ## 下一步阅读
 

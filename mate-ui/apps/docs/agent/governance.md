@@ -1,12 +1,20 @@
 ---
 title: 任务审批、知识库与安全治理
 description: MateCloud 智能体任务审批门禁（/agent/tasks）与知识治理中心（/agent/governance）指南：HITL 回滚预案、RAG 知识库、三层记忆、成本账本、DLP 脱敏与审计态势。
-image: /screenshots/dashboard.png
+image: /screenshots/agent-governance.png
 ---
 
 # 任务审批、知识库与安全治理
 
 生产级智能体不仅要“能做事”，更要“**可控、可审计、可回滚**”。MateCloud 通过 **任务与审批**（`/agent/tasks`）与 **知识与治理**（`/agent/governance`）两大页面构建完整的安全治理闭环。
+
+<ScreenGallery
+  :columns="2"
+  :items="[
+    { src: '/screenshots/agent-runs.png', title: '任务与审批', tag: '/agent/tasks', caption: '运行记录、待审批变更、发布与观测、定时任务、项目空间与 Browser/Terminal AI+' },
+    { src: '/screenshots/agent-governance.png', title: '知识与治理', tag: '/agent/governance', caption: 'SRE 告警自愈、边缘 Runner 隧道、知识库 RAG、配额审计、长期记忆与安全控制面' },
+  ]"
+/>
 
 ## 任务与审批（`/agent/tasks`）
 

@@ -2,7 +2,7 @@
 layout: home
 title: AI 原生多租户 DDD 微服务平台
 description: MateCloud 是基于 Java 21、Spring Boot 4.2、Spring Cloud 2026、Nacos 3、Dubbo 3.3、Spring AI 2.1、Sa-Token、MyBatis-Plus 3.5 与 Vue 3 的 AI 原生多租户微服务脚手架，内置独立智能体平台 mate-agent，支持 18+ 厂商大模型接入、多专家团队协作、知识库 RAG、分层记忆与 HITL 审批门禁。
-image: /screenshots/dashboard.png
+image: /screenshots/agent-chat.png
 
 hero:
   name: MateCloud

@@ -2,8 +2,8 @@
   <section class="fs-section">
     <div class="fs-head">
       <div class="fs-eyebrow">LIVE PRODUCT PREVIEW</div>
-      <h2>真实运行界面与架构预览</h2>
-      <p>内置 9 张 MateCloud 后台与微服务管理界面真实运行截图及系统架构全景图，点击任意页签快速了解核心能力；点击图片可全屏放大查看。</p>
+      <h2>真实运行界面预览</h2>
+      <p>以下截图全部采集自本地运行的 MateCloud 完整栈（网关 :9010 + 智能体服务 :9070 + Vue 3 管理端 :8888），点击任意页签快速了解核心能力；点击图片可全屏放大查看。</p>
     </div>
 
     <div class="fs-tabs" role="tablist">
@@ -31,7 +31,7 @@
         </ul>
         <div class="fs-actions">
           <a :href="current.docLink" class="fs-btn primary">阅读该模块文档 →</a>
-          <a href="/guide/showcase" class="fs-btn alt">查看全部 10 张预览图</a>
+          <a href="/guide/showcase" class="fs-btn alt">查看全部 15 张预览图</a>
         </div>
       </div>
 
@@ -63,19 +63,83 @@ interface ShowcaseItem {
 
 const SHOWCASE: ShowcaseItem[] = [
   {
-    key: 'dashboard',
-    tab: '全景工作台',
-    badge: 'Vue 3 · Admin',
-    title: '统一工作台与微服务健康概览',
-    desc: '开箱即用的企业级管理工作台，聚合关键业务指标、集群服务健康状态与快捷入口，采用统一的 MateCloud 设计令牌与暗色/亮色主题。',
-    caption: '全景工作台：系统概览、趋势图表与服务运行状态',
-    src: '/screenshots/dashboard.png',
-    docLink: '/guide/introduction',
+    key: 'chat',
+    tab: '对话与协作',
+    badge: 'mate-agent · :9070',
+    title: '多轮真实大模型对话与团队协作工作台',
+    desc: '开箱即用的三栏工程工作台：左侧支持专家/团队/项目与会话搜索，中间直连多协议大模型并支持深度思考折叠，右侧 Dock 汇总产物、Diff、终端与上下文轨迹。',
+    caption: '对话与协作工作台：实时模型切换器、Context Chips、快捷指令与 4 张场景欢迎卡片',
+    src: '/screenshots/agent-chat.png',
+    docLink: '/agent/chat',
     points: [
-      '基于 pnpm monorepo + Vue 3.5 + Vite + Element Plus + TypeScript',
-      '实时展示后端集群服务健康度与运行指标趋势',
-      '内置暗色 / 亮色主题切换与国际化多语言支持',
-      '与 mate-gateway (:9010) 统一鉴权与链路追踪无缝衔接',
+      '实时挂载知识库 RAG、分层记忆、技能包、连接器与 SHA-256 附件',
+      '支持 /plan、/remember、/ops、/status 快捷指令与 @成员 点名',
+      '已完成会话可直接继续多轮追问，支持复制、重试与一键存入记忆',
+      '团队模式并发调度多位专家，结合只读工具输出汇总结论',
+    ],
+  },
+  {
+    key: 'models',
+    tab: '模型管理',
+    badge: '18 大厂商预设',
+    title: '多协议模型供应商管理与实时 Playground',
+    desc: '内置 OpenAI、Anthropic、DeepSeek、通义千问、智谱 GLM、MiniMax、月之暗面、Gemini、火山引擎、腾讯混元、讯飞星火、Groq、魔搭、硅基流动、OpenRouter 与本地 Ollama。',
+    caption: '模型管理页面：默认模型池横幅（DeepSeek deepseek-flash）、密钥加密与 18 大主流厂商预设',
+    src: '/screenshots/agent-models.png',
+    docLink: '/agent/models',
+    points: [
+      '统一支持 OpenAI 兼容、Anthropic Messages 原生与 Ollama 本地协议',
+      'API Key 通过 AES-256-GCM 加密落库，界面脱敏展示且编辑留空不覆盖',
+      '一键连通探测、远端模型拉取（/models 与 /api/tags）及实时计费测试',
+      '内置 SSRF 防护拦截云元数据地址，支持本地 Ollama 内网 HTTP',
+    ],
+  },
+  {
+    key: 'experts',
+    tab: '专家与团队',
+    badge: 'Team-as-Agent',
+    title: '专家角色、MBTI 人格与扩展生态',
+    desc: '集中管理独立专家、团队主持人（Team-as-Agent）、专家市场克隆、技能包、连接器、插件市场、ACP 外委运行时及 L0/L1/L2 工具目录。',
+    caption: '专家与团队管理：SRE / DDD / 测试 / 发布 / 评审五大内置专家与 MBTI/风险分级标识',
+    src: '/screenshots/agent-experts.png',
+    docLink: '/agent/experts',
+    points: [
+      '支持为每个专家独立绑定默认大模型与 MBTI 16 型人格风格模板',
+      '团队主持人强制禁止直接执行危险工具，仅负责规划与成员调度',
+      '一键克隆专家市场模板，快速挂载技能包与外部连接器',
+      '工具目录按 L0/L1/L2 标注风险等级与回滚预案要求',
+    ],
+  },
+  {
+    key: 'runs',
+    tab: '任务与审批',
+    badge: 'HITL 门禁',
+    title: '自主任务执行追踪与人工审批门禁',
+    desc: '所有规划审批与高风险变更（灰度切流、限流、超时覆盖）均受 HITL 策略约束，可追踪每步耗时、Token 消耗、发布观测与技能提炼。',
+    caption: '任务与审批页面：运行记录、待审批变更、发布与观测、定时任务、项目空间与 Browser/Terminal AI+',
+    src: '/screenshots/agent-runs.png',
+    docLink: '/agent/governance',
+    points: [
+      '支持 AUTO / PLAN_FIRST / STRICT 三档人工审批策略',
+      'L2 高风险变更强制附带回滚预案，严禁绕过审批永久放行',
+      '支持飞书、企微、钉钉签名回调卡片远程审批',
+      '实时 SSE 推送任务状态流转与成员协作进展',
+    ],
+  },
+  {
+    key: 'governance',
+    tab: '知识与治理',
+    badge: 'RAG · DLP · 成本',
+    title: 'SRE 告警自愈、知识库与安全审计',
+    desc: '统一治理 SRE 告警自愈、边缘 Runner 反向 WS 隧道、知识库 RAG、配额审计、长期记忆、托管协议及 DLP 敏感信息脱敏。',
+    caption: '知识与治理中心：SRE 告警自愈、边缘隧道、知识库 RAG、配额审计与安全控制面',
+    src: '/screenshots/agent-governance.png',
+    docLink: '/agent/governance',
+    points: [
+      '知识文档与三层记忆（EPISODIC / SEMANTIC / PROCEDURAL）按租户隔离',
+      'Token 成本账本自动记账，支持按日/月限额治理与 CSV 导出防注入',
+      '内置 DLP 脱敏器与安全态势检查，敏感凭证落库前自动遮蔽',
+      '支持对话式控制面与 IM 七通道入站网关统一纳管',
     ],
   },
   {
@@ -83,79 +147,15 @@ const SHOWCASE: ShowcaseItem[] = [
     tab: '微服务与灰度',
     badge: 'Spring Cloud 2026',
     title: '网关灰度发布与动态路由测试',
-    desc: '通过 mate-gateway（WebFlux）实现基于请求头、权重与版本的灰度路由规则配置，支持在线路由测试与安全回滚。',
-    caption: '灰度发布控制台：流量权重策略、路由规则测试与实例状态',
+    desc: '除智能体平台外，内置完整的网关灰度路由、动态限流熔断、企微/钉钉/飞书/LDAP 身份接入、RBAC 菜单权限、数据字典与操作审计。',
+    caption: '微服务灰度发布控制台：流量权重策略、路由规则测试与实例状态',
     src: '/screenshots/gray-release.png',
     docLink: '/architecture/overview',
     points: [
-      '基于 Spring Cloud 2026 + Nacos 3 实现动态服务发现与路由',
-      '支持按权重、Header 与租户维度的流量灰度切流',
-      '集成限流、熔断与超时控制，保护核心业务服务',
-      '可与智能体平台 L2 人工审批门禁联动执行受控变更',
-    ],
-  },
-  {
-    key: 'menus',
-    tab: 'RBAC 菜单与权限',
-    badge: 'Menu Manifest',
-    title: '声明式菜单注册与树形权限治理',
-    desc: '每个业务模块通过 classpath 下的 menu-manifest.yml 自动向系统服务注册菜单与权限点，避免手写 SQL 冲突并支持可视化调整。',
-    caption: '菜单管理页面：树形菜单结构、权限标识与动态路由映射',
-    src: '/screenshots/menus.png',
-    docLink: '/guide/menu-config',
-    points: [
-      '支持目录 (M)、菜单 (C)、按钮权限 (F) 三级 RBAC 模型',
-      '微服务启动时通过 Dubbo 自动同步声明式菜单清单',
-      '支持动态路由加载与细粒度按钮权限指令控制',
-      '变更后即时生效，与管理员和角色管理页面联动',
-    ],
-  },
-  {
-    key: 'roles',
-    tab: '角色与数据权限',
-    badge: 'Sa-Token 1.46',
-    title: '角色授权与多维度数据权限隔离',
-    desc: '基于 Sa-Token 1.46.0（Spring Boot 4）实现统一认证与权限校验，超管角色具备通配符兜底能力，普通角色严格遵循最小权限原则。',
-    caption: '角色管理页面：菜单授权、数据权限范围与角色列表',
-    src: '/screenshots/roles.png',
-    docLink: '/starters/sa-token',
-    points: [
-      'Redis 集中存储会话与权限集合，支持集群横向扩展',
-      '内置全部/本部门/本部门及以下/仅本人/自定义数据权限',
-      'ROLE_ADMIN 自动享有通配权限，动态新增模块不触发 403',
-      '支持登录审计与操作日志全链路可追溯',
-    ],
-  },
-  {
-    key: 'identity',
-    tab: '企业身份接入',
-    badge: 'SSO & 身份源',
-    title: '企微 / 钉钉 / 飞书 / LDAP 统一身份源',
-    desc: '内置多渠道企业身份接入配置界面，支持密码登录、短信验证码及主流企业协同平台 SSO 对接，满足中大型组织统一认证需求。',
-    caption: '身份接入配置：企业微信、钉钉、飞书与 LDAP 认证源管理',
-    src: '/screenshots/identity.png',
-    docLink: '/guide/showcase',
-    points: [
-      '支持企业微信、钉钉、飞书与 LDAP 等多种身份提供方',
-      '敏感凭证统一加密存储，界面脱敏展示',
-      '与多租户隔离机制打通，支持租户级登录方式编排',
-      '结合登录审计日志完整记录来源 IP、UA 与登录状态',
-    ],
-  },
-  {
-    key: 'architecture',
-    tab: '系统架构全景',
-    badge: 'mate-agent · DDD',
-    title: '微服务底座与独立智能体平台架构',
-    desc: '接入层 → 网关（:9010）→ 业务服务（auth / system / notice / agent）→ 即插即用 Starter 能力层 → 基础设施层，内置完整 DDD 四层与 CQRS 规范。',
-    caption: 'MateCloud 架构全景图：网关、业务微服务、能力层与基础设施',
-    src: '/screenshots/matecloud-architecture.png',
-    docLink: '/agent/overview',
-    points: [
-      '新增独立智能体微服务 mate-agent（:9070），Domain 层零框架依赖',
-      '内置 18 大主流大模型厂商预设与多协议真实 HTTP 调用引擎',
-      '支持多轮对话、RAG 知识库、分层记忆、技能包与团队并行协作',
-      '支持微服务集群与 mate-monolith 单体形态一键切换',
+      'mate-gateway 基于 WebFlux 提供统一鉴权、灰度路由与 Trace 透传',
+      '支持多租户行级 / Schema / 独立数据源三种隔离模式',
+      '基于 Sa-Token 1.46.0 实现密码、短信与企业身份登录',
+      'Flyway 自动迁移表结构与菜单清单，微服务/单体双形态一键切换',
     ],
   },
 ]

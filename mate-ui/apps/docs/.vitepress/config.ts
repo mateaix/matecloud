@@ -4,7 +4,7 @@ const SITE_URL = (process.env.DOCS_SITE_URL || 'https://docs.mate.vip').replace(
 const DEFAULT_TITLE = 'MateCloud'
 const DEFAULT_DESCRIPTION =
   'MateCloud AI 原生多租户 DDD 微服务平台文档 — Java 21、Spring Boot 4.2、Spring Cloud 2026、Nacos 3、Dubbo 3.3、Spring AI 2.1、Sa-Token、Vue 3 与智能体平台'
-const DEFAULT_OG_IMAGE = '/screenshots/dashboard.png'
+const DEFAULT_OG_IMAGE = '/screenshots/agent-chat.png'
 
 export default defineConfig({
   title: DEFAULT_TITLE,

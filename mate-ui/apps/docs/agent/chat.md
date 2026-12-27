@@ -1,12 +1,19 @@
 ---
 title: 对话与协作
 description: MateCloud 对话与协作工作台（/agent/chat）使用指南：真实多轮大模型对话、实时模型切换、知识库 RAG、分层记忆、技能包、连接器、附件上传与多专家并行协作。
-image: /screenshots/dashboard.png
+image: /screenshots/agent-chat.png
 ---
 
 # 对话与协作
 
 **对话与协作**（`/agent/chat`）是面向研发与运维人员的三栏式智能体工程工作台，直接联动 `mate-agent` 多轮大模型引擎、平台只读诊断工具与全量上下文组装服务。
+
+<ScreenGallery
+  :columns="1"
+  :items="[
+    { src: '/screenshots/agent-chat.png', title: '对话与协作工作台', tag: '/agent/chat', caption: '实时模型切换器、专家/团队/项目筛选、Context Chips、快捷指令与四张场景欢迎卡片' },
+  ]"
+/>
 
 ## 三栏界面结构
 

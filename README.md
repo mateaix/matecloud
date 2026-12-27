@@ -37,19 +37,29 @@
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/dashboard.png" alt="工作台"/><br/><sub><b>工作台 · 概览 / 服务健康</b></sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/menus.png" alt="菜单管理"/><br/><sub><b>菜单管理 · RBAC 菜单树</b></sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/roles.png" alt="角色管理"/><br/><sub><b>角色管理 · 菜单 / 数据权限</b></sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/agent-chat.png" alt="对话与协作"/><br/><sub><b>智能体 · 对话与协作</b></sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/agent-models.png" alt="模型管理"/><br/><sub><b>智能体 · 18 厂商模型管理</b></sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/agent-experts.png" alt="专家与团队"/><br/><sub><b>智能体 · 专家与团队</b></sub></td>
   </tr>
   <tr>
+    <td align="center"><img src="docs/screenshots/agent-runs.png" alt="任务与审批"/><br/><sub><b>智能体 · 任务与审批</b></sub></td>
+    <td align="center"><img src="docs/screenshots/agent-governance.png" alt="知识与治理"/><br/><sub><b>智能体 · 知识与治理</b></sub></td>
+    <td align="center"><img src="docs/screenshots/dashboard.png" alt="工作台"/><br/><sub><b>工作台 · 概览 / 服务健康</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/menus.png" alt="菜单管理"/><br/><sub><b>菜单管理 · RBAC 菜单树</b></sub></td>
+    <td align="center"><img src="docs/screenshots/roles.png" alt="角色管理"/><br/><sub><b>角色管理 · 菜单 / 数据权限</b></sub></td>
     <td align="center"><img src="docs/screenshots/admins.png" alt="管理员"/><br/><sub><b>管理员 · 分配角色</b></sub></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/screenshots/dict.png" alt="数据字典"/><br/><sub><b>数据字典 · 类型 / 数据</b></sub></td>
     <td align="center"><img src="docs/screenshots/config.png" alt="参数配置"/><br/><sub><b>参数配置 · 系统键值</b></sub></td>
+    <td align="center"><img src="docs/screenshots/identity.png" alt="身份接入"/><br/><sub><b>身份接入 · 企微/钉钉/飞书/LDAP</b></sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/identity.png" alt="身份接入"/><br/><sub><b>身份接入 · 企微/钉钉/飞书/LDAP</b></sub></td>
     <td align="center"><img src="docs/screenshots/gray-release.png" alt="灰度发布"/><br/><sub><b>微服务 · 灰度发布 / 路由测试</b></sub></td>
     <td align="center"><img src="docs/screenshots/login-log.png" alt="登录审计"/><br/><sub><b>登录审计 · 日志 / UA / 状态</b></sub></td>
+    <td align="center"><img src="docs/matecloud-architecture.png" alt="架构全景"/><br/><sub><b>架构全景 · 微服务与 Starter</b></sub></td>
   </tr>
 </table>
 

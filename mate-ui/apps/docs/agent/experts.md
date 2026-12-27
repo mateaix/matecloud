@@ -1,12 +1,19 @@
 ---
 title: 专家、团队与扩展生态
 description: MateCloud 专家与团队管理（/agent/experts）指南：独立专家、Team-as-Agent 团队主持人、MBTI 16 型人格、专家市场克隆、技能包、连接器、插件与 ACP 运行时。
-image: /screenshots/dashboard.png
+image: /screenshots/agent-experts.png
 ---
 
 # 专家、团队与扩展生态
 
 **专家与团队**（`/agent/experts`）页面用于定义智能体角色、组建协作团队，并统一管理技能包、外部连接器、插件与底层工具目录。
+
+<ScreenGallery
+  :columns="1"
+  :items="[
+    { src: '/screenshots/agent-experts.png', title: '专家与团队管理', tag: '/agent/experts', caption: '内置 SRE / DDD / 测试 / 发布 / 评审五大专家、MBTI 标签、HITL 策略与七大扩展页签' },
+  ]"
+/>
 
 ## 七大页签一览
 

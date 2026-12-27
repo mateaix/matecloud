@@ -1,16 +1,50 @@
 ---
 title: 产品界面预览
-description: MateCloud 真实运行界面截图总览：涵盖工作台、微服务灰度发布、RBAC 菜单与角色权限、企业身份接入、数据字典、参数配置、审计日志及系统架构全景。
-image: /screenshots/dashboard.png
+description: MateCloud 15 张真实运行界面与架构图总览：覆盖智能体平台五大核心页面、微服务灰度发布、RBAC 菜单与角色权限、企业身份接入、数据字典、参数配置与审计日志。
+image: /screenshots/agent-chat.png
 ---
 
 # 产品界面预览
 
-以下均为 MateCloud 真实运行截图与系统架构全景图，点击任意卡片即可全屏放大并支持键盘左右键（`←` / `→`）与 `Esc` 切换浏览。
+以下均为 MateCloud 本地完整栈（`mate-gateway :9010` + `mate-agent :9070` + Vue 3 管理端 `:8888`）采集的真实运行截图与系统架构全景图。点击任意卡片即可全屏放大并支持键盘左右键（`←` / `→`）与 `Esc` 切换浏览。
 
-::: tip 关于智能体平台实时截图
-智能体平台（`mate-agent :9070`）五大页面（`/agent/chat`、`/agent/models`、`/agent/experts`、`/agent/tasks`、`/agent/governance`）已完成开发与本地容器部署；由于管理端登录页启用了滑块安全校验，自动截图脚本不绕过验证码，后续手动补充后将同步展示在此处。你可以先阅读 [智能体平台总览](/agent/overview) 了解完整架构与操作路径。
-:::
+## 智能体平台（mate-agent · 5 张）
+
+<ScreenGallery
+  :columns="2"
+  :items="[
+    {
+      src: '/screenshots/agent-chat.png',
+      title: '对话与协作',
+      tag: '/agent/chat',
+      caption: '三栏工程工作台：实时模型切换器、专家/团队/项目筛选、Context Chips 与多轮对话输入框',
+    },
+    {
+      src: '/screenshots/agent-models.png',
+      title: '模型管理',
+      tag: '/agent/models',
+      caption: '默认模型池横幅、已加密存储供应商卡片（DeepSeek）与 18 大主流厂商品牌图标预设',
+    },
+    {
+      src: '/screenshots/agent-experts.png',
+      title: '专家与团队',
+      tag: '/agent/experts',
+      caption: '独立专家、Team-as-Agent 团队、MBTI 人格标签、HITL 策略、技能包与工具目录',
+    },
+    {
+      src: '/screenshots/agent-runs.png',
+      title: '任务与审批',
+      tag: '/agent/tasks',
+      caption: '任务运行记录、待审批变更、发布与观测、定时任务、项目空间与 Browser/Terminal AI+',
+    },
+    {
+      src: '/screenshots/agent-governance.png',
+      title: '知识与治理',
+      tag: '/agent/governance',
+      caption: 'SRE 告警自愈、边缘 Runner 隧道、知识库 RAG、配额审计、长期记忆与安全控制面',
+    },
+  ]"
+/>
 
 ## 系统架构全景
 
