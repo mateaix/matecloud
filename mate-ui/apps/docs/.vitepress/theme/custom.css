@@ -439,3 +439,22 @@ text.arch-flow {
   fill: var(--vp-c-brand-1);
   stroke: none;
 }
+
+/* ===================== 首页暗色模式纸白区切换（全局兜底） ===================== */
+html.dark .ml-landing {
+  --ml-paper-bg: #141821;
+  --ml-paper-surface: #1c222e;
+  --ml-paper-border: rgba(200, 206, 218, 0.14);
+  --ml-paper-text: #f3f5f9;
+  --ml-paper-muted: #9ba5b8;
+  --ml-paper-dot: rgba(255, 255, 255, 0.055);
+}
+
+html.dark .ml-landing .ml-paper {
+  background-color: #141821;
+  color: #f3f5f9;
+}
+
+html.dark .ml-landing .ml-watermark:not(.ml-wm-dark) {
+  -webkit-text-stroke: 1.5px rgba(82, 139, 255, 0.18);
+}

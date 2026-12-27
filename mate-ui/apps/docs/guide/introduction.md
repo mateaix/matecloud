@@ -1,6 +1,8 @@
 # 简介
 
-MateCloud 是一套基于 **DDD（领域驱动设计）** 的微服务脚手架，采用当前主流的 Java 技术栈：
+> **一句话定义**：**MateCloud** 是基于 Java 21、Spring Boot 4.2.1、Spring Cloud 2026.0.1、Dubbo 3.3.8 与 Spring AI 2.1.1 的 **AI 原生多租户 DDD 微服务脚手架**，内置独立智能体平台 `mate-agent`（`:9070`），是 MateAIX 开源生态（`MateDive` / `MateOne` / `MateClaw` / `MateCloud`）的云端治理底座。
+
+MateCloud 严格遵循 **DDD（领域驱动设计）** 与 **CQRS**，采用当前主流的 Java 技术栈：
 
 | 技术 | 版本 | 用途 |
 |------|------|------|
@@ -31,7 +33,7 @@ MateCloud 是一套基于 **DDD（领域驱动设计）** 的微服务脚手架�
 - 学习 DDD + 微服务 + Spring AI 的开发者
 
 ::: tip Mate 生态矩阵与太一商业版
-除本文档介绍的 **MateCloud**（云端微服务与智能体底座）外，MateAIX 生态还提供 **MateClaw**（太一开源版 · 数字员工平台）、**MateOne**（多 CLI 研发工作台）与 **MateDive**（纯 Rust 桌面自主智能体）三款开源项目，并面向央国企及高合规行业提供 **太一智能体商业版（[mate.vip](https://mate.vip)）**。详见 [Mate 开源生态与太一商业版](/guide/ecosystem)。
+除本文档介绍的 **MateCloud**（云端微服务与智能体底座）外，MateAIX 生态还提供 **MateClaw**（太一开源版 · 数字员工平台）、**MateOne**（多 CLI 研发工作台）与 **MateDive**（纯 Rust 桌面自主智能体）三款开源项目，并面向央国企及高合规行业提供 **太一智能体商业版（[mate.vip](https://mate.vip)）**。详见 [Mate 开源生态与太一商业版](/guide/ecosystem) 与 [Skydive / Freefall 开源全栈替代对比](/guide/skydive-freefall-alternative)。
 :::
 
 ## 开源协议

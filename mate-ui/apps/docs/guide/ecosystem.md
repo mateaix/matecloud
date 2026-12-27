@@ -1,12 +1,29 @@
 ---
 title: Mate 开源生态与太一商业版
 description: MateAIX 产品生态全景：MateCloud 企业级微服务与智能体底座、MateClaw 数字员工平台（太一开源版）、MateOne 多 CLI 研发工作台、MateDive 纯 Rust 桌面智能体，以及面向央国企与高合规行业的太一智能体商业版。
+keywords: MateAIX,MateCloud,MateClaw,MateOne,MateDive,太一智能体,OpenAI Skydive 替代,Freefall 替代,开源 AI Agent 生态,数字员工平台
 image: /screenshots/matecloud-architecture.png
+faq:
+  - q: MateAIX 开源生态的四款项目分别解决什么问题？
+    a: MateDive 解决本机 25ms 桌面接管（纯 Rust 对标 Skydive/Freefall），MateOne 解决 30 款编程 CLI 的协同与盲测，MateClaw（太一开源版）解决单 JAR 多渠道数字员工与 LLM Wiki，MateCloud 解决多租户 DDD 微服务与 L2 审批治理底座。
+  - q: 如果我正在评估 OpenAI Skydive 或 Freefall，应该从哪个项目看起？
+    a: 建议直接阅读《Skydive 与 Freefall 开源全栈替代方案》专题页，从 MateDive 纯 Rust 桌面执行体一路看到 MateOne、MateClaw、MateCloud 与太一商业版。
+  - q: 四个开源项目是否必须一起部署？
+    a: 不必。四者均独立开源并遵循 Apache 2.0 协议，可以单独部署任何一款；需要端云联动时，通过 MCP（mate --mcp）、OpenAI/Anthropic/Ollama 兼容协议与 ACP JSON-RPC 2.0 串联。
+  - q: 开源生态版和太一智能体商业版的核心边界在哪里？
+    a: 开源生态版面向开发者与技术团队自由搭建与二次开发；太一智能体商业版（mate.vip）面向央国企与集团级生产落地，额外提供企业本体中心、岗位化数字员工网络、太一工作桌面端、国产信创全栈认证适配、完全断网离线交付与原厂 SLA 服务。
 ---
 
 # Mate 开源生态与太一商业版
 
-MateAIX 围绕 **「云端治理底座 × 研发协同工作台 × 本机桌面执行 × 企业数字员工」** 构建了一套可独立使用、亦可按需组合的开源与商业产品矩阵：
+> **人们以为自己需要一个更聪明的聊天框。其实不是。**
+> 当 OpenAI Skydive 与开源项目 Freefall 把「AI 动手操作电脑」推上热搜，我们看到了真正缺失的那一块拼图：一套从 **25ms 纯 Rust 桌面接管** 直通 **企业核心微服务**、每一层都敢开源、每一环都可审计的 AI 操作系统。
+
+::: tip 热点专题 · 正在评估 OpenAI Skydive 或 Freefall？
+查看深度对比与 30 秒选型：**[Skydive 与 Freefall 开源全栈替代方案 →](/guide/skydive-freefall-alternative)**（涵盖运行时延迟、CLI 复用、急停护栏、企业审批与信创离线交付）。
+:::
+
+MateAIX 围绕 **「云端治理底座 × 数字员工中枢 × 研发协同工作台 × 本机桌面执行」** 构建了一套可独立使用、亦可按需组合的开源与商业产品矩阵：
 
 - **开源四件套（Apache 2.0）**：`MateCloud`（云端微服务与智能体底座）、`MateClaw`（太一开源版 · 数字员工平台）、`MateOne`（多 CLI 研发工作台）、`MateDive`（纯 Rust 桌面自主智能体）——满足个人开发者与技术团队的自主搭建和二次开发。
 - **企业商业旗舰**：**太一智能体商业版（[mate.vip](https://mate.vip)）**——面向央国企、集团型企业及高合规行业，提供从本体数据融合、岗位化数字员工网络到信创全栈离线交付的完整商业化平台。
@@ -71,6 +88,18 @@ MateAIX 围绕 **「云端治理底座 × 研发协同工作台 × 本机桌面�
   <text class="arch-mono" x="400" y="310" text-anchor="middle" style="font-size:9.6px">开放协议总线：MCP (mate --mcp) · OpenAI / Anthropic / Ollama 兼容 · ACP JSON-RPC · WebSocket Bridge</text>
 </svg>
 </div>
+
+## 一次真实生产交付的端云协同全链路
+
+以「修复订单超时缺陷并灰度发布」为例，四款开源项目如何各司其职、串联成一个零失误闭环：
+
+1. **并行研发（MateOne）**：在隔离 Git Worktree 中调度 Claude Code 与 Codex 并行定位根因与补充回归测试，用 Arena 盲测与 Diff 审查门禁合入最优补丁。
+2. **治理发布（MateCloud · `mate-agent`）**：通过 `mate --mcp` 读取服务健康与链路指标（L0 自动执行），生成带回滚预案的灰度切流变更卡（L2 强制人工审批）。
+3. **跨渠道播报与确认（MateClaw）**：将审批卡片与发布总结推送至飞书 / 钉钉 / 企微群，负责人手机一键确认，结果自动沉淀进 LLM Wiki 双向知识库。
+4. **端侧巡检与验收（MateDive）**：以纯 Rust 毫秒级响应唤起本地浏览器或桌面工具核对最终页面状态，遇异常随时双按 `Esc` 急停。
+5. **集团规模化复制（太一智能体商业版）**：当同样的能力需要铺开到全集团岗位、接入 ERP/OA 本体中心并在信创离线机房长期运行时，平滑升级至 [太一商业版](https://mate.vip)。
+
+---
 
 ## 产品矩阵与选型决策表
 
@@ -173,3 +202,24 @@ MateAIX 围绕 **「云端治理底座 × 研发协同工作台 × 本机桌面�
 ::: tip 商业咨询与方案演示
 如需了解 **太一智能体商业版** 的行业落地案例、信创适配清单、离线部署方案或预约产品演示，请访问官方门户：**[https://mate.vip](https://mate.vip)**。
 :::
+
+## 常见选型问答（FAQ）
+
+### MateAIX 开源生态的四款项目分别解决什么问题？
+
+- **MateDive**：解决本机 25ms 桌面接管（纯 Rust 对标 Skydive / Freefall）；
+- **MateOne**：解决 30 款编程 CLI 的协同、Arena 盲测与 Git Worktree 并行开发；
+- **MateClaw（太一开源版）**：解决单 JAR 多渠道数字员工与 LLM Wiki 知识协同；
+- **MateCloud**：解决多租户 DDD 微服务与 L0/L1/L2 审批治理底座。
+
+### 正在评估 OpenAI Skydive 或 Freefall，应该从哪个页面看起？
+
+建议直接阅读 **[Skydive 与 Freefall 开源全栈替代方案](/guide/skydive-freefall-alternative)**，从 **MateDive** 纯 Rust 桌面执行体一路看到 **MateOne / MateClaw / MateCloud** 与 **太一智能体商业版**。
+
+### 四个开源项目是否必须一起部署？
+
+不必。四者均独立开源并遵循 Apache 2.0 协议，可单独上线任何一款；需要端云联动时，通过 **MCP（`mate --mcp`）**、OpenAI / Anthropic / Ollama 兼容协议与 ACP JSON-RPC 2.0 串联。
+
+### 开源生态版和太一智能体商业版的核心边界在哪里？
+
+开源生态版面向开发者与技术团队自由搭建与二次开发；**太一智能体商业版（[mate.vip](https://mate.vip)）** 面向央国企与集团级生产落地，额外提供企业本体中心、岗位化数字员工网络、太一工作桌面端、国产信创全栈认证适配、完全断网离线交付与原厂 SLA 服务。

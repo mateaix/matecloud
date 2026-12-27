@@ -260,7 +260,7 @@ mate --mcp                                # 启动 MCP Server
 | **MateDive** | 纯 Rust 本地优先桌面自主智能体（≤ 25ms、MCP） | Pure Rust · 零 Python / JVM（Apache 2.0） | [GitHub](https://github.com/mateaix/matedive) |
 | **太一智能体商业版** | 企业级可管控数字员工平台（本体中心、信创离线交付） | 商业授权 · 专属 SLA 支持 | [mate.vip](https://mate.vip) |
 
-详见 [Mate 开源生态与太一商业版文档](mate-ui/apps/docs/guide/ecosystem.md)。
+详见 [Mate 开源生态与太一商业版](mate-ui/apps/docs/guide/ecosystem.md) · [Skydive / Freefall 开源全栈替代对比](mate-ui/apps/docs/guide/skydive-freefall-alternative.md) · [企业级私有化智能体架构白皮书](mate-ui/apps/docs/guide/enterprise-agent-architecture.md)。
 
 ## 开源共建
 

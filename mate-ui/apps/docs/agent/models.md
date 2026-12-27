@@ -1,12 +1,13 @@
 ---
 title: 模型管理与大模型接入
 description: 在 MateCloud 模型管理（/agent/models）中接入 18 大主流大模型厂商（OpenAI、Anthropic、DeepSeek、通义千问、智谱、火山引擎、Ollama 等），AES-256-GCM 加密存储 API Key。
+keywords: 大模型管理,多协议 LLM 网关,DeepSeek,Ollama 本地模型,AES-256-GCM,SSRF 防护,OpenAI 兼容
 image: /screenshots/agent-models.png
 ---
 
 # 模型管理与大模型接入
 
-**模型管理**（`/agent/models`）是整个智能体平台的统一大模型池，支持在一个界面管理多厂商、多协议的对话（Chat）与向量（Embedding）模型。
+> **一句话定义**：**模型管理**（`/agent/models`）是 MateCloud 统一的多协议大模型池，内置 18 大主流厂商预设与品牌图标，覆盖 `OPENAI_COMPAT` / `ANTHROPIC` / `OLLAMA` 三类协议，API Key 采用 `AES-256-GCM` 密文落库并内置 SSRF 防护。
 
 <ScreenGallery
   :columns="1"

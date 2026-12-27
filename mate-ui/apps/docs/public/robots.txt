@@ -1,4 +1,22 @@
 User-agent: *
 Allow: /
 
+# AI search & generative engine crawlers (GEO)
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
 Sitemap: https://docs.mate.vip/sitemap.xml
+# LLMs index: https://docs.mate.vip/llms.txt
+# LLMs full corpus: https://docs.mate.vip/llms-full.txt

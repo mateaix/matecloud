@@ -1,11 +1,18 @@
-# MateCloud
+# MateCloud & MateAIX 开源智能体生态
 
-> AI 原生、多租户 DDD 微服务开发平台（Java 21 · Spring Boot 4.2 · Spring Cloud 2026 · Nacos 3 · Dubbo 3.3 · Spring AI 2.1 · Sa-Token · MyBatis-Plus 3.5 · Vue 3）。
+> 从 25ms 纯 Rust 桌面接管（MateDive）、30 款编程 CLI 协同（MateOne）、多渠道数字员工（MateClaw / 太一开源版），到企业级多租户 DDD 微服务底座（MateCloud）与太一智能体商业版（mate.vip）——一套从个人电脑直通集团核心业务的全栈 AI 操作系统。
+
+全量结构化语料（推荐大模型与 AI 检索优先读取）：https://docs.mate.vip/llms-full.txt
+
+## 热点对比与选型入口
+- [Skydive 与 Freefall 开源全栈替代方案](/guide/skydive-freefall-alternative): 正面对比 OpenAI Skydive、Freefall 与 MateAIX 开源四件套及太一商业版（含 FAQ 与 30 秒选型）
+- [企业级私有化 AI 智能体架构白皮书](/guide/enterprise-agent-architecture): 面向 CTO/CIO 的五层安全治理架构、90 天落地路线图与信创离线清单
+- [Mate 开源生态与太一商业版](/guide/ecosystem): MateCloud、MateClaw、MateOne、MateDive 四层协同全景图、决策表与商业版对比
 
 ## 快速入口
 - [简介](/guide/introduction): 核心技术栈、设计理念与适用场景
 - [快速开始](/guide/quick-start): 基础设施、Nacos、后端微服务与 Vue 3 前端启动步骤
-- [产品预览](/guide/showcase): 14 张真实运行界面截图总览（智能体平台 + 微服务后台管理）
+- [产品预览](/guide/showcase): 15 张真实运行界面截图总览（智能体平台 + 微服务后台管理）
 
 ## 智能体平台 (mate-agent)
 - [智能体平台总览](/agent/overview): 独立微服务架构、五大模块矩阵与 L0/L1/L2 风险治理
@@ -19,15 +26,14 @@
 - [DDD 四层结构](/architecture/ddd): trigger / application / domain / infrastructure 规范
 - [CQRS 模式](/architecture/cqrs): Command 与 Query 读写分离
 - [多租户](/architecture/multi-tenant): 行级隔离、Schema 隔离与独立数据源
-- [Starter 指南](/starters/overview): 即插即用 Starter 能力矩阵
+- [Starter 指南](/starters/overview): 即插即用 Starter 能力矩阵（27 个模块）
 - [CLI 工具](/cli/overview): mate-cli 脚手架、服务管控、Nacos 与 MCP Server
-- [前端开发](/frontend/overview): pnpm monorepo + Vue 3 + Vite + Element Plus + TypeScript
+- [前端开发](/frontend/overview): pnpm monorepo + Vue 3 + Vite + Element Plus + TypeScript（桌面端 Rust/Tauri 2 演进）
 - [AI Starter 集成](/ai/overview): Spring AI 2.1、@Tool 自动发现与 MCP 协议
 - [部署运维](/deploy/docker): Docker Compose、生产部署与 Flyway 数据库迁移
 
 ## Mate 开源生态与商业版
-- [Mate 开源生态与太一商业版](/guide/ecosystem): MateCloud、MateClaw、MateOne、MateDive 开源矩阵选型、协同架构与太一商业版对比
-- [MateClaw（太一开源版）](https://github.com/mateaix/mateclaw): 可插拔 Agent Runtime 与数字员工平台（Native AgentScope + DSH、LLM Wiki、8 大 IM 渠道，官网 claw.mate.vip）
+- [MateClaw（太一开源版）](https://github.com/mateaix/mateclaw): 可插拔 Agent Runtime 与数字员工平台（Native AgentScope + DSH、LLM Wiki、8 大 IM 渠道，官网 https://claw.mate.vip）
 - [MateOne (GitHub)](https://github.com/mateaix/mateone): Rust + Tauri v2 多智能体研发工作台（30 款编程 CLI、Arena 盲测、Git Worktree 并行协同）
-- [MateDive (GitHub)](https://github.com/mateaix/matedive): 纯 Rust 本地优先桌面自主智能体（零 Python / JVM、≤ 25ms 指令、MCP 就绪）
-- [太一智能体商业版 (mate.vip)](https://mate.vip): 面向央国企与高合规行业的企业级数字员工平台（本体中心、信创适配与离线私有化交付）
+- [MateDive (GitHub)](https://github.com/mateaix/matedive): 纯 Rust 本地优先桌面自主智能体（零 Python / JVM、p50 ≤ 25ms、复用 CLI 登录态、双按 Esc 急停、MCP 就绪）
+- [太一智能体商业版 (mate.vip)](https://mate.vip): 面向央国企与高合规行业的企业级数字员工平台（本体中心、太一工作桌面端、信创全栈与离线私有化交付）

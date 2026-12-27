@@ -1,12 +1,13 @@
 ---
 title: 总体架构
 description: MateCloud 企业级 AI 原生微服务架构全景蓝图：覆盖接入终端（含 Rust/Tauri 2 桌面端演进）、mate-gateway 网关路由、四大核心业务微服务与 mate-agent 智能体中枢、DDD 四层与 CQRS、27 个 Starter 矩阵、基础设施与横切治理支柱。
+keywords: MateCloud 架构,Spring Cloud 2026,Dubbo 3.3,DDD 四层架构,CQRS,Rust Tauri 2,mate-agent,微服务架构全景
 image: /screenshots/matecloud-architecture.png
 ---
 
 # 总体架构
 
-MateCloud 采用 **AI 原生 · 云原生 · 领域驱动（DDD）** 分层架构，围绕「最小公共、各司其职、Starter 即插即用、Domain 零框架依赖」四大基石构建，支持**微服务集群**与 **`mate-monolith` 单体**双形态一键切换。
+> **一句话定义**：**MateCloud** 采用 5 层 3 支柱的 AI 原生 DDD 微服务架构（42 Maven 模块 · 27 个 Starter · 5 大核心服务），支持微服务集群与 `mate-monolith` 单体一键切换，桌面端面向 **Rust + Tauri 2** 演进。
 
 ## 架构全景蓝图
 

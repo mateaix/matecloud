@@ -6,6 +6,17 @@ const DEFAULT_DESCRIPTION =
   'MateCloud AI 原生多租户 DDD 微服务平台文档 — Java 21、Spring Boot 4.2、Spring Cloud 2026、Nacos 3、Dubbo 3.3、Spring AI 2.1、Sa-Token、Vue 3 与智能体平台'
 const DEFAULT_OG_IMAGE = '/screenshots/agent-chat.png'
 
+const SECTION_LABELS: Record<string, { name: string; path: string }> = {
+  guide: { name: '指南', path: '/guide/introduction' },
+  agent: { name: '智能体平台', path: '/agent/overview' },
+  architecture: { name: '架构设计', path: '/architecture/overview' },
+  starters: { name: 'Starter 指南', path: '/starters/overview' },
+  cli: { name: 'CLI 工具', path: '/cli/overview' },
+  frontend: { name: '前端开发', path: '/frontend/overview' },
+  ai: { name: 'AI Starter 集成', path: '/ai/overview' },
+  deploy: { name: '部署运维', path: '/deploy/docker' },
+}
+
 export default defineConfig({
   title: DEFAULT_TITLE,
   titleTemplate: ':title · MateCloud 文档',
@@ -21,12 +32,13 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', type: 'image/png', href: '/logo.png' }],
     ['meta', { name: 'theme-color', content: '#155aef' }],
+    ['meta', { name: 'robots', content: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' }],
     [
       'meta',
       {
         name: 'keywords',
         content:
-          'MateCloud,MateClaw,MateOne,MateDive,太一智能体,Spring Boot 4.2,Spring Cloud 2026,Spring AI 2.1,DDD,微服务,智能体平台,mate-agent,Dubbo 3,Nacos 3,Sa-Token,MyBatis-Plus,Vue 3,多租户',
+          'MateCloud,MateClaw,MateOne,MateDive,太一智能体,OpenAI Skydive 替代,Freefall 替代,Computer Use,Rust 桌面智能体,企业级数字员工,GEO,MCP,Spring Boot 4.2,Spring Cloud 2026,Spring AI 2.1,DDD,微服务,智能体平台,mate-agent,Dubbo 3,Nacos 3,Sa-Token,MyBatis-Plus,Vue 3,多租户',
       },
     ],
     ['meta', { property: 'og:site_name', content: 'MateCloud 文档' }],
@@ -67,6 +79,20 @@ export default defineConfig({
             name: 'MateCloud',
             url: 'https://github.com/mateaix/matecloud',
           },
+          sameAs: [
+            'https://github.com/mateaix/matecloud',
+            'https://gitee.com/matevip/matecloud',
+            'https://github.com/mateaix/mateclaw',
+            'https://github.com/mateaix/mateone',
+            'https://github.com/mateaix/matedive',
+            'https://claw.mate.vip',
+            'https://mate.vip',
+          ],
+          offers: {
+            '@type': 'Offer',
+            price: '0',
+            priceCurrency: 'USD',
+          },
         }
       : {
           '@context': 'https://schema.org',
@@ -85,27 +111,121 @@ export default defineConfig({
             name: 'MateCloud',
             url: 'https://github.com/mateaix/matecloud',
           },
+          sameAs: [
+            'https://github.com/mateaix/matecloud',
+            'https://gitee.com/matevip/matecloud',
+            'https://github.com/mateaix/mateclaw',
+            'https://github.com/mateaix/mateone',
+            'https://github.com/mateaix/matedive',
+            'https://claw.mate.vip',
+            'https://mate.vip',
+          ],
+          offers: {
+            '@type': 'Offer',
+            price: '0',
+            priceCurrency: 'USD',
+          },
         }
 
-    return [
+    const headTags: Array<[string, Record<string, string>] | [string, Record<string, string>, string]> = [
       ['link', { rel: 'canonical', href: canonical }],
+      ['meta', { name: 'author', content: 'MateCloud & MateAIX Team' }],
       ['meta', { property: 'og:type', content: isHome ? 'website' : 'article' }],
-      ['meta', { property: 'og:title', content: isHome ? 'MateCloud · AI 原生多租户 DDD 微服务平台' : `${title} · MateCloud 文档` }],
+      ['meta', { property: 'og:title', content: isHome ? 'MateCloud · AI 原生多租户 DDD 微服务与全栈智能体平台' : `${title} · MateCloud 文档` }],
       ['meta', { property: 'og:description', content: description }],
       ['meta', { property: 'og:url', content: canonical }],
       ['meta', { property: 'og:image', content: imageUrl }],
-      ['meta', { name: 'twitter:title', content: isHome ? 'MateCloud · AI 原生多租户 DDD 微服务平台' : `${title} · MateCloud 文档` }],
+      ['meta', { property: 'og:image:alt', content: `${title} · MateCloud` }],
+      ['meta', { name: 'twitter:title', content: isHome ? 'MateCloud · AI 原生多租户 DDD 微服务与全栈智能体平台' : `${title} · MateCloud 文档` }],
       ['meta', { name: 'twitter:description', content: description }],
       ['meta', { name: 'twitter:image', content: imageUrl }],
       ['script', { type: 'application/ld+json' }, JSON.stringify(jsonLd)],
     ]
+
+    if (isHome) {
+      headTags.push([
+        'script',
+        { type: 'application/ld+json' },
+        JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          name: 'MateCloud 文档',
+          url: SITE_URL,
+          inLanguage: 'zh-CN',
+          description: DEFAULT_DESCRIPTION,
+          publisher: {
+            '@type': 'Organization',
+            name: 'MateAIX / MateCloud',
+            url: 'https://github.com/mateaix/matecloud',
+          },
+        }),
+      ])
+    } else {
+      const seg = routePath.split('/').filter(Boolean)[0]
+      const section = seg ? SECTION_LABELS[seg] : undefined
+      const items = [
+        { '@type': 'ListItem', position: 1, name: '首页', item: `${SITE_URL}/` },
+      ]
+      if (section) {
+        items.push({ '@type': 'ListItem', position: 2, name: section.name, item: `${SITE_URL}${section.path}` })
+        if (`${SITE_URL}${section.path}` !== canonical) {
+          items.push({ '@type': 'ListItem', position: 3, name: title, item: canonical })
+        }
+      } else {
+        items.push({ '@type': 'ListItem', position: 2, name: title, item: canonical })
+      }
+      headTags.push([
+        'script',
+        { type: 'application/ld+json' },
+        JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: items,
+        }),
+      ])
+      if (typeof pageData.lastUpdated === 'number' && pageData.lastUpdated > 0) {
+        headTags.push(['meta', { property: 'article:modified_time', content: new Date(pageData.lastUpdated).toISOString() }])
+      }
+    }
+
+    if (typeof pageData.frontmatter.keywords === 'string' && pageData.frontmatter.keywords.trim()) {
+      headTags.push(['meta', { name: 'keywords', content: pageData.frontmatter.keywords.trim() }])
+    }
+
+    const faqList = pageData.frontmatter.faq
+    if (Array.isArray(faqList) && faqList.length > 0) {
+      const validFaq = faqList.filter(
+        (item: unknown): item is { q: string; a: string } =>
+          typeof item === 'object' &&
+          item !== null &&
+          typeof (item as { q?: unknown }).q === 'string' &&
+          typeof (item as { a?: unknown }).a === 'string',
+      )
+      if (validFaq.length > 0) {
+        const faqJsonLd = {
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: validFaq.map((item) => ({
+            '@type': 'Question',
+            name: item.q,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: item.a,
+            },
+          })),
+        }
+        headTags.push(['script', { type: 'application/ld+json' }, JSON.stringify(faqJsonLd)])
+      }
+    }
+
+    return headTags
   },
 
   themeConfig: {
     logo: '/logo.png',
 
     nav: [
-      { text: '指南', link: '/guide/introduction', activeMatch: '^/guide/(?!ecosystem)' },
+      { text: '指南', link: '/guide/introduction', activeMatch: '^/guide/(?!(ecosystem|skydive-freefall-alternative|enterprise-agent-architecture))' },
       {
         text: '智能体',
         activeMatch: '^/(agent|ai)/',
@@ -123,9 +243,11 @@ export default defineConfig({
       { text: '部署', link: '/deploy/docker', activeMatch: '/deploy/' },
       {
         text: '生态',
-        activeMatch: '^/guide/ecosystem',
+        activeMatch: '^/guide/(ecosystem|skydive-freefall-alternative|enterprise-agent-architecture)',
         items: [
           { text: 'Mate 生态与太一商业版', link: '/guide/ecosystem' },
+          { text: 'Skydive / Freefall 开源全栈替代', link: '/guide/skydive-freefall-alternative' },
+          { text: '企业级私有化智能体架构白皮书', link: '/guide/enterprise-agent-architecture' },
           { text: 'MateClaw · 数字员工平台 (太一开源版)', link: 'https://github.com/mateaix/mateclaw' },
           { text: 'MateOne · 多 CLI 研发工作台', link: 'https://github.com/mateaix/mateone' },
           { text: 'MateDive · Rust 桌面智能体', link: 'https://github.com/mateaix/matedive' },
@@ -160,6 +282,8 @@ export default defineConfig({
           text: '生态与商业版',
           items: [
             { text: 'Mate 生态与太一商业版', link: '/guide/ecosystem' },
+            { text: 'Skydive / Freefall 开源全栈替代', link: '/guide/skydive-freefall-alternative' },
+            { text: '企业级智能体架构白皮书', link: '/guide/enterprise-agent-architecture' },
           ],
         },
       ],

@@ -2,10 +2,15 @@
   <section class="eco-section" aria-labelledby="eco-heading">
     <div class="eco-head">
       <div class="eco-eyebrow">MATEAIX ECOSYSTEM</div>
-      <h2 id="eco-heading">Mate 开源生态与企业商业化矩阵</h2>
+      <h2 id="eco-heading">不是又一个聊天框，而是一整套开源 AI 操作系统</h2>
       <p>
-        涵盖云端微服务底座、数字员工平台、多 CLI 研发工作台与纯 Rust 桌面自主智能体四款 Apache 2.0 开源项目，并向上演进至面向央国企与高合规行业的太一智能体商业版。
+        从 25ms 纯 Rust 桌面接管、30 款编程 CLI 协同、8 渠道数字员工到企业级多租户微服务底座——四款 Apache 2.0 开源项目各自独立、协议互通，并向上演进至面向央国企与高合规行业的太一智能体商业版。
       </p>
+      <a href="/guide/skydive-freefall-alternative" class="eco-hot-strip">
+        <span class="eco-hot-badge">HOT TOPIC</span>
+        <span class="eco-hot-text">正在评估 OpenAI Skydive 或 Freefall？查看纯 Rust 桌面智能体到企业级数字员工全栈对比</span>
+        <span class="eco-hot-arrow">→</span>
+      </a>
     </div>
 
     <div class="eco-grid">
@@ -181,6 +186,57 @@
   font-size: 14.5px;
   line-height: 1.65;
   color: var(--vp-c-text-2);
+}
+
+.eco-hot-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(21, 90, 239, 0.28);
+  background: var(--vp-c-brand-softer);
+  color: var(--vp-c-text-1);
+  font-size: 13px;
+  text-decoration: none;
+  transition: all 0.18s ease;
+  max-width: 100%;
+}
+
+.eco-hot-strip:hover {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  transform: translateY(-1px);
+}
+
+.eco-hot-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--vp-c-brand-1);
+  color: #fff;
+}
+
+.eco-hot-text {
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.eco-hot-arrow {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--vp-c-brand-1);
+}
+
+@media (max-width: 640px) {
+  .eco-hot-strip {
+    border-radius: 12px;
+    text-align: left;
+  }
 }
 
 .eco-grid {
