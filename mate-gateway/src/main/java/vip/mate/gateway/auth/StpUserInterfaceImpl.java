@@ -38,18 +38,26 @@ public class StpUserInterfaceImpl implements StpInterface {
 
     private static final String ROLE_KEY_PREFIX = "mate:user:role:";
     private static final String PERM_KEY_PREFIX = "mate:user:perm:";
+    private static final String SUPER_ADMIN_ROLE = "ROLE_ADMIN";
 
     private final StringRedisTemplate stringRedisTemplate;
 
     @Override
     public List<String> getPermissionList(Object loginId, String loginType) {
-        String key = PERM_KEY_PREFIX + loginId;
-        Set<String> perms = stringRedisTemplate.opsForSet().members(key);
-        if (perms == null || perms.isEmpty()) {
+        Set<String> perms = stringRedisTemplate.opsForSet().members(PERM_KEY_PREFIX + loginId);
+        List<String> result = (perms == null || perms.isEmpty())
+                ? new ArrayList<>()
+                : new ArrayList<>(perms);
+        // Super-admin keeps wildcard access so newly registered module menus do not 403 stale sessions.
+        Set<String> roles = stringRedisTemplate.opsForSet().members(ROLE_KEY_PREFIX + loginId);
+        if (roles != null && roles.contains(SUPER_ADMIN_ROLE) && !result.contains("*")) {
+            result.add("*");
+        }
+        if (result.isEmpty()) {
             log.debug("[Gateway] No permissions found for loginId={}", loginId);
             return Collections.emptyList();
         }
-        return new ArrayList<>(perms);
+        return result;
     }
 
     @Override

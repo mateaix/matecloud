@@ -193,10 +193,17 @@
           </el-form-item>
         </div>
         <el-form-item label="API Base URL" required>
-          <el-input v-model="form.baseUrl" placeholder="https://api.deepseek.com/v1" />
+          <el-input v-model="form.baseUrl" autocomplete="off" placeholder="https://api.deepseek.com/v1" />
         </el-form-item>
         <el-form-item label="API Key（AES-256-GCM 加密存储；编辑时留空或 ****** 保持原值）">
-          <el-input v-model="form.apiKey" type="password" show-password :placeholder="editingId ? '******（留空保持不变）' : 'sk-...（本地 Ollama 可留空）'" />
+          <el-input
+            v-model="form.apiKey"
+            name="llm-provider-api-key"
+            type="password"
+            autocomplete="new-password"
+            show-password
+            :placeholder="editingId ? '******（留空保持不变）' : 'sk-...（本地 Ollama 可留空）'"
+          />
         </el-form-item>
         <el-form-item label="默认模型 ID">
           <el-input v-model="form.defaultModel" placeholder="如 deepseek-chat / claude-sonnet-4-20250514" />

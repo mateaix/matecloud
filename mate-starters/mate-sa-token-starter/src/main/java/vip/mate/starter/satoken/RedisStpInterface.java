@@ -51,19 +51,25 @@ public class RedisStpInterface implements StpInterface {
 
     private static final String ROLE_KEY_PREFIX = "mate:user:role:";
     private static final String PERM_KEY_PREFIX = "mate:user:perm:";
+    private static final String SUPER_ADMIN_ROLE = "ROLE_ADMIN";
 
     private final StringRedisTemplate stringRedisTemplate;
 
     @Override
     public List<String> getPermissionList(Object loginId, String loginType) {
         Set<String> perms = stringRedisTemplate.opsForSet().members(PERM_KEY_PREFIX + loginId);
-        if (perms == null || perms.isEmpty()) {
-            if (log.isDebugEnabled()) {
-                log.debug("[Sa-Token] No permissions cached for loginId={}", loginId);
-            }
-            return Collections.emptyList();
+        List<String> result = (perms == null || perms.isEmpty())
+                ? new ArrayList<>()
+                : new ArrayList<>(perms);
+        // Super-admin keeps wildcard access so newly registered module menus do not 403 stale sessions.
+        Set<String> roles = stringRedisTemplate.opsForSet().members(ROLE_KEY_PREFIX + loginId);
+        if (roles != null && roles.contains(SUPER_ADMIN_ROLE) && !result.contains("*")) {
+            result.add("*");
         }
-        return new ArrayList<>(perms);
+        if (result.isEmpty() && log.isDebugEnabled()) {
+            log.debug("[Sa-Token] No permissions cached for loginId={}", loginId);
+        }
+        return result.isEmpty() ? Collections.emptyList() : result;
     }
 
     @Override
