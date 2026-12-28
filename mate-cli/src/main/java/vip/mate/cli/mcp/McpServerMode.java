@@ -115,7 +115,7 @@ public class McpServerMode {
 
         Map<String, Object> serverInfo = new LinkedHashMap<>();
         serverInfo.put("name", "matecloud-cli");
-        serverInfo.put("version", "5.1.8");
+        serverInfo.put("version", "5.2.8-SNAPSHOT");
         result.put("serverInfo", serverInfo);
 
         sendResult(id, result);

@@ -52,7 +52,7 @@ import vip.mate.cli.mcp.McpServerMode;
         name = "mate",
         description = "MateCloud CLI — scaffold, orchestrator, config manager, AI agent",
         mixinStandardHelpOptions = true,
-        version = "mate-cli 5.1.8",
+        version = "mate-cli 5.2.8-SNAPSHOT",
         subcommands = {
                 NewCommand.class,
                 UpCommand.class,
