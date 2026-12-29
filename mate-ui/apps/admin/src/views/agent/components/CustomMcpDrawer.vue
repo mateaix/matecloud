@@ -353,6 +353,14 @@ async function handleSave() {
   }
   saving.value = true
   try {
+    const currentHeaderKeys = new Set(headers.value.map((r) => r.k.trim()).filter(Boolean))
+    const currentEnvKeys = new Set(envs.value.map((r) => r.k.trim()).filter(Boolean))
+    const clearHeaderKeys = props.editing
+      ? Object.keys(props.editing.headerKeysMasked || {}).filter((k) => !currentHeaderKeys.has(k))
+      : undefined
+    const clearEnvKeys = props.editing
+      ? Object.keys(props.editing.envKeysMasked || {}).filter((k) => !currentEnvKeys.has(k))
+      : undefined
     const payload = {
       name: form.name.trim(),
       displayName: form.displayName.trim() || form.name.trim(),
@@ -360,9 +368,11 @@ async function handleSave() {
       transportType: form.transportType,
       endpointUrl: form.transportType !== 'STDIO' ? form.endpointUrl.trim() : undefined,
       headers: form.transportType !== 'STDIO' ? kvToMap(headers.value) : undefined,
+      clearHeaderKeys: form.transportType !== 'STDIO' && clearHeaderKeys?.length ? clearHeaderKeys : undefined,
       command: form.transportType === 'STDIO' ? form.command.trim() : undefined,
       args: form.transportType === 'STDIO' ? parseArgs() : undefined,
       env: form.transportType === 'STDIO' ? kvToMap(envs.value) : undefined,
+      clearEnvKeys: form.transportType === 'STDIO' && clearEnvKeys?.length ? clearEnvKeys : undefined,
       visibility: form.visibility,
       groupIds: form.visibility === 'GROUPS' ? groupIdsText.value.split(',').map((s) => s.trim()).filter(Boolean) : [],
       defaultOpen: form.defaultOpen,

@@ -65,7 +65,13 @@ public class ConnectorGatewayDispatcher {
                     "未找到连接器 [" + spec.kind() + "] 的网关协议适配器", 0L, 0, List.of(),
                     "NO_GATEWAY_ADAPTER", 0, "OK");
         }
-        return adapter.probe(spec);
+        ConnectorProbeResult raw = adapter.probe(spec);
+        String safeDetail = dlpService.redact(raw.detail() == null ? "" : raw.detail()).redactedText();
+        return new ConnectorProbeResult(
+                raw.id(), raw.reachable(), raw.status(), safeDetail,
+                raw.latencyMs(), raw.toolCount(), raw.tools(),
+                raw.errorCode(), raw.httpStatus(), raw.authStatus()
+        );
     }
 
     public ConnectorToolInvokeResult invoke(ConnectorSpec spec, String toolName, Map<String, Object> arguments) {

@@ -113,11 +113,11 @@ public class ConnectorRuntimeService {
         ConnectorSpec spec = connectorService.buildRuntimeSpec(agg);
         ConnectorToolInvokeResult res = mcpClientPort.invokeTool(spec, toolName, arguments == null ? Map.of() : arguments);
         // Auto-refresh once under single-flight distributed lock when OAuth2 token returns AUTH failure
-        if (!res.success() && "AUTH".equals(res.errorCode())
+        if (!res.success() && ("AUTH".equals(res.errorCode()) || "AUTH_ERROR".equals(res.errorCode()))
                 && agg.getAuthKind() == vip.mate.agent.types.enums.ConnectorAuthKind.OAUTH2
                 && oauthService != null) {
             try {
-                oauthService.refreshToken(agg.getId());
+                oauthService.refreshTokenInternal(agg.getId());
                 ConnectorInstanceAggregate reloaded = connectorService.mustRead(connectorId);
                 res = mcpClientPort.invokeTool(connectorService.buildRuntimeSpec(reloaded),
                         toolName, arguments == null ? Map.of() : arguments);
@@ -157,9 +157,7 @@ public class ConnectorRuntimeService {
             return List.of();
         }
         int safeLimit = Math.max(10, Math.min(200, limit));
-        return auditService.listAuditLogs(safeLimit).stream()
-                .filter(a -> "CONNECTOR".equalsIgnoreCase(a.getResourceType()))
-                .toList();
+        return auditService.listAuditLogsByResourceType("CONNECTOR", safeLimit);
     }
 
     public List<ConnectorHealthEntry> healthSnapshot() {

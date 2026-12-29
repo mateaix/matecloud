@@ -1,6 +1,7 @@
 package vip.mate.agent.infrastructure.mcp.gateway;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import vip.mate.agent.domain.model.valobj.ConnectorProbeResult;
 import vip.mate.agent.domain.model.valobj.ConnectorSpec;
@@ -10,15 +11,13 @@ import vip.mate.agent.domain.service.ConnectorSecurityPolicyService;
 
 import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 
 /**
  * REST-to-MCP gateway adapter for Gitea, GitLab, and CNB code hosting platforms.
@@ -26,18 +25,20 @@ import java.util.concurrent.Executors;
 @Component
 public class GitRestGatewayAdapter implements ConnectorGatewayAdapter {
 
-    private final ConnectorSecurityPolicyService securityPolicy;
-    private final ObjectMapper objectMapper;
-    private final HttpClient httpClient;
+    private static final Pattern REPO_PATTERN = Pattern.compile("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$");
 
-    public GitRestGatewayAdapter(ConnectorSecurityPolicyService securityPolicy, ObjectMapper objectMapper) {
-        this.securityPolicy = securityPolicy;
+    private final ObjectMapper objectMapper;
+    private final ConnectorGatewayHttpClient gatewayHttpClient;
+
+    @Autowired
+    public GitRestGatewayAdapter(ObjectMapper objectMapper, ConnectorGatewayHttpClient gatewayHttpClient) {
         this.objectMapper = objectMapper;
-        this.httpClient = HttpClient.newBuilder()
-                .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .connectTimeout(Duration.ofSeconds(8))
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+        this.gatewayHttpClient = gatewayHttpClient;
+    }
+
+    /** Convenience constructor for unit tests. */
+    public GitRestGatewayAdapter(ConnectorSecurityPolicyService securityPolicy, ObjectMapper objectMapper) {
+        this(objectMapper, new ConnectorGatewayHttpClient(securityPolicy));
     }
 
     @Override
@@ -75,7 +76,7 @@ public class GitRestGatewayAdapter implements ConnectorGatewayAdapter {
             default -> base + "/api/v1/user";
         };
         try {
-            HttpResponse<String> resp = sendGet(checkUrl, spec);
+            ConnectorGatewayHttpClient.BoundedHttpResponse resp = sendGet(checkUrl, spec);
             long latency = System.currentTimeMillis() - start;
             if (resp.statusCode() == 401 || resp.statusCode() == 403) {
                 return new ConnectorProbeResult(spec.connectorId(), false, "ERROR",
@@ -101,8 +102,11 @@ public class GitRestGatewayAdapter implements ConnectorGatewayAdapter {
             return err(spec, toolName, "缺少 Base URL", start, "MISSING_URL");
         }
         String repo = String.valueOf(args.getOrDefault("repo", "")).trim();
+        if (!"list_repos".equals(toolName) && !isValidRepoSlug(repo)) {
+            return err(spec, toolName, "非法的仓库路径格式，必须为 owner/repo 且禁止路径穿越", start, "INVALID_REPO");
+        }
         try {
-            HttpResponse<String> resp = switch (toolName) {
+            ConnectorGatewayHttpClient.BoundedHttpResponse resp = switch (toolName) {
                 case "list_repos" -> sendGet(switch (spec.kind()) {
                     case "gitlab" -> base + "/api/v4/projects?membership=true&per_page=20";
                     case "cnb" -> base + "/user/repos?page_size=20";
@@ -150,25 +154,32 @@ public class GitRestGatewayAdapter implements ConnectorGatewayAdapter {
         }
     }
 
-    private HttpResponse<String> sendGet(String url, ConnectorSpec spec) throws Exception {
-        validateUrl(url);
+    private ConnectorGatewayHttpClient.BoundedHttpResponse sendGet(String url, ConnectorSpec spec) throws Exception {
+        gatewayHttpClient.validateSafeUrl(url, false, false, false);
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofMillis(spec.timeoutMs()))
                 .header("Accept", "application/json")
                 .GET();
         applyAuth(b, spec);
-        return httpClient.send(b.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        return gatewayHttpClient.sendBounded(b.build());
     }
 
-    private HttpResponse<String> sendPost(String url, String json, ConnectorSpec spec) throws Exception {
-        validateUrl(url);
+    private ConnectorGatewayHttpClient.BoundedHttpResponse sendPost(String url, String json, ConnectorSpec spec) throws Exception {
+        gatewayHttpClient.validateSafeUrl(url, false, false, false);
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofMillis(spec.timeoutMs()))
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8));
         applyAuth(b, spec);
-        return httpClient.send(b.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        return gatewayHttpClient.sendBounded(b.build());
+    }
+
+    private boolean isValidRepoSlug(String repo) {
+        if (repo == null || repo.isBlank() || repo.contains("..")) {
+            return false;
+        }
+        return REPO_PATTERN.matcher(repo).matches();
     }
 
     private void applyAuth(HttpRequest.Builder b, ConnectorSpec spec) {
@@ -182,13 +193,6 @@ public class GitRestGatewayAdapter implements ConnectorGatewayAdapter {
             } else {
                 b.header("Authorization", "Bearer " + token);
             }
-        }
-    }
-
-    private void validateUrl(String url) {
-        var check = securityPolicy.validateRemoteEndpoint(url, false, false);
-        if (!check.valid()) {
-            throw new SecurityException(check.reason());
         }
     }
 

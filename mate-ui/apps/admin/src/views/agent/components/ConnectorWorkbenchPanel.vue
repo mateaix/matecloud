@@ -555,6 +555,10 @@ async function onToggleAllowedTool(toolName: string, allowed: boolean) {
   if (!allowed) {
     const base = current.length ? [...current] : [...allNames]
     nextList = base.filter((n) => n !== toolName)
+    if (nextList.length === 0) {
+      MateMessage.warning('至少保留 1 个允许的工具；如需完全停用，请关闭连接器开关')
+      return
+    }
   } else {
     if (!current.length) return
     nextList = Array.from(new Set([...current, toolName]))

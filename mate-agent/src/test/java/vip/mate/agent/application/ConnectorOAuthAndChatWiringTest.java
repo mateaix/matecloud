@@ -136,6 +136,51 @@ class ConnectorOAuthAndChatWiringTest {
                 "cid", "csec", "https://app.example.com/cb", "read"));
         assertThat(start.authorizeUrl()).contains("code_challenge_method=S256").contains(start.state());
 
+        // Callback succeeds once even under anonymous HTTP callback context (no X-User-Id/X-Tenant-Id)
+        ConnectorInstanceAggregate nonZeroOwnerConn = ConnectorInstanceAggregate.createFull(
+                "c-oauth-2", "t-99", "owner-42", "notion", "Notion99", "Notion99", "", "knowledge",
+                ConnectorAuthKind.OAUTH2, ConnectorMcpMode.REMOTE, ConnectorTransportType.STREAMABLE_HTTP,
+                "https://mcp.notion.com/mcp", "{}", "", "", "", "[]", "", "", "[]",
+                false, ConnectorVisibility.OWNER, "[]", "notion", "fp0", null, 15000, 8, 20);
+        store.add(nonZeroOwnerConn);
+        var startAnon = oauth.startOAuth("c-oauth-1", new OAuthStartRequest(
+                "https://api.notion.com/v1/oauth/authorize", "https://api.notion.com/v1/oauth/token",
+                "cid", "csec", "https://app.example.com/cb", "read"));
+        var anonReq = mock(jakarta.servlet.http.HttpServletRequest.class);
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(anonReq));
+        try {
+            var infoAnon = oauth.handleCallback(startAnon.state(), "auth-code-anon");
+            assertThat(infoAnon.authStatus()).isEqualTo("OK");
+            assertThat(infoAnon.hasRefreshToken()).isTrue();
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+
+        // Direct OWNER non-default-tenant callback also succeeds without mustRead HTTP auth failure
+        var authReq = mock(jakarta.servlet.http.HttpServletRequest.class);
+        when(authReq.getHeader("X-Tenant-Id")).thenReturn("t-99");
+        when(authReq.getHeader("X-User-Id")).thenReturn("owner-42");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(authReq));
+        String t99State;
+        try {
+            t99State = oauth.startOAuth("c-oauth-2", new OAuthStartRequest(
+                    "https://api.notion.com/v1/oauth/authorize", "https://api.notion.com/v1/oauth/token",
+                    "cid", "csec", "https://app.example.com/cb", "read")).state();
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(anonReq));
+        try {
+            var infoT99 = oauth.handleCallback(t99State, "auth-code-t99");
+            assertThat(infoT99.connectorId()).isEqualTo("c-oauth-2");
+            assertThat(infoT99.authStatus()).isEqualTo("OK");
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+
         // Callback succeeds once and broadcasts eviction
         var info = oauth.handleCallback(start.state(), "auth-code-xyz");
         assertThat(info.authStatus()).isEqualTo("OK");

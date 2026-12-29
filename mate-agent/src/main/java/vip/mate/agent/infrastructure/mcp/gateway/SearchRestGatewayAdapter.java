@@ -1,22 +1,21 @@
 package vip.mate.agent.infrastructure.mcp.gateway;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import vip.mate.agent.domain.model.valobj.ConnectorProbeResult;
 import vip.mate.agent.domain.model.valobj.ConnectorSpec;
 import vip.mate.agent.domain.model.valobj.ConnectorToolDescriptor;
 import vip.mate.agent.domain.model.valobj.ConnectorToolInvokeResult;
+import vip.mate.agent.domain.service.ConnectorSecurityPolicyService;
 
 import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.Executors;
 
 /**
  * REST-to-MCP search gateway adapter for Brave Search and OpenAlex academic graph.
@@ -24,11 +23,17 @@ import java.util.concurrent.Executors;
 @Component
 public class SearchRestGatewayAdapter implements ConnectorGatewayAdapter {
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .executor(Executors.newVirtualThreadPerTaskExecutor())
-            .connectTimeout(Duration.ofSeconds(8))
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
+    private final ConnectorGatewayHttpClient gatewayHttpClient;
+
+    @Autowired
+    public SearchRestGatewayAdapter(ConnectorGatewayHttpClient gatewayHttpClient) {
+        this.gatewayHttpClient = gatewayHttpClient;
+    }
+
+    /** Convenience constructor for unit tests. */
+    public SearchRestGatewayAdapter() {
+        this(new ConnectorGatewayHttpClient(new ConnectorSecurityPolicyService()));
+    }
 
     @Override
     public Set<String> supportedKinds() {
@@ -83,8 +88,8 @@ public class SearchRestGatewayAdapter implements ConnectorGatewayAdapter {
                         .header("Accept", "application/json")
                         .GET();
             }
-            HttpResponse<String> resp = httpClient.send(b.timeout(Duration.ofSeconds(10)).build(),
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            ConnectorGatewayHttpClient.BoundedHttpResponse resp = gatewayHttpClient.sendBounded(
+                    b.timeout(Duration.ofSeconds(10)).build());
             boolean ok = resp.statusCode() >= 200 && resp.statusCode() < 300;
             String errCode = ok ? "" : (resp.statusCode() == 401 || resp.statusCode() == 403 ? "AUTH_ERROR" : "HTTP_" + resp.statusCode());
             return new ConnectorToolInvokeResult(spec.connectorId(), toolName, ok, resp.body(), !ok, false,

@@ -61,6 +61,7 @@ public class ConnectorToolCacheService {
             clusterSyncPort.registerListener(event -> {
                 if ("EVICT".equals(event.action())) {
                     evictLocal(event.tenantId(), event.connectorId());
+                    evictL2(event.tenantId(), event.connectorId());
                 }
             });
         }
@@ -123,6 +124,19 @@ public class ConnectorToolCacheService {
     public void evictLocal(String tenantId, String connectorId) {
         String prefix = (tenantId == null ? "0" : tenantId) + "::" + connectorId + "::";
         l1Cache.asMap().keySet().removeIf(k -> k.startsWith(prefix));
+    }
+
+    public void evictL2(String tenantId, String connectorId) {
+        RedissonClient redisson = redissonProvider == null ? null : redissonProvider.getIfAvailable();
+        if (redisson == null) {
+            return;
+        }
+        String prefix = (tenantId == null ? "0" : tenantId) + "::" + connectorId + "::";
+        try {
+            redisson.getKeys().deleteByPattern(REDIS_KEY_PREFIX + prefix + "*");
+        } catch (Exception e) {
+            log.debug("[mate-agent-connector] L2 tool cache evict skipped for {}: {}", connectorId, e.getMessage());
+        }
     }
 
     private List<ConnectorToolDescriptor> readL2(String key) {

@@ -9,7 +9,9 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 import vip.mate.agent.application.command.ConnectorCommandService;
 import vip.mate.agent.application.command.ConnectorRuntimeService;
+import vip.mate.agent.domain.model.aggregate.ConnectorInstanceAggregate;
 import vip.mate.agent.domain.model.valobj.ConnectorToolDescriptor;
+import vip.mate.agent.types.enums.ConnectorVisibility;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +46,7 @@ public class MateAgentMcpServerTools {
     @Tool(name = "mate_list_connectors", description = "List enabled tenant-shared connectors and their cached MCP tool counts.")
     public String listConnectors() {
         List<Map<String, Object>> items = connectorService.listAccessibleAggregates().stream()
-                .filter(c -> c.isEnabled())
+                .filter(c -> c.isEnabled() && c.getVisibility() == ConnectorVisibility.ALL)
                 .map(c -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", c.getId());
@@ -63,6 +65,15 @@ public class MateAgentMcpServerTools {
             @McpToolParam(description = "Connector ID") @ToolParam(description = "Connector ID") String connectorId,
             @McpToolParam(description = "Tool name (must be L0 read-only)") @ToolParam(description = "Tool name (must be L0 read-only)") String toolName,
             @McpToolParam(description = "JSON object arguments") @ToolParam(description = "JSON object arguments") String argumentsJson) {
+        ConnectorInstanceAggregate allowed = connectorService.listAccessibleAggregates().stream()
+                .filter(c -> c.getId().equals(connectorId)
+                        && c.isEnabled()
+                        && c.getVisibility() == ConnectorVisibility.ALL)
+                .findFirst()
+                .orElse(null);
+        if (allowed == null) {
+            return "{\"error\":true,\"message\":\"Connector not found or not tenant-shared\"}";
+        }
         List<ConnectorToolDescriptor> tools = runtimeService.listTools(connectorId, false);
         ConnectorToolDescriptor target = tools.stream()
                 .filter(t -> t.name().equals(toolName))

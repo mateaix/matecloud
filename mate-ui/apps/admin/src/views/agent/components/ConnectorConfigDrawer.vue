@@ -447,7 +447,7 @@ async function handleStartOAuth() {
       clientSecret: oauthDraft.clientSecret || undefined,
       redirectUri: callbackUrl,
     })
-    window.open(res.data.authorizeUrl, '_blank', 'width=620,height=720,noopener,noreferrer')
+    window.open(res.data.authorizeUrl, '_blank', 'width=620,height=720')
     MateMessage.success('已打开 OAuth2 PKCE 授权窗口')
   } finally {
     startingOauth.value = false

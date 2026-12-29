@@ -30,6 +30,18 @@ public class SecurityAuditRepositoryImpl implements ISecurityAuditRepository {
     }
 
     @Override
+    public List<SecurityAuditAggregate> findByTenantAndResourceType(String tenantId, String resourceType, int limit) {
+        String resolved = tenantId == null || tenantId.isBlank() ? "0" : tenantId;
+        int cap = Math.max(1, Math.min(limit, 200));
+        return dao.selectList(new LambdaQueryWrapper<SecurityAuditPO>()
+                        .eq(SecurityAuditPO::getTenantId, resolved)
+                        .eq(SecurityAuditPO::getResourceType, resourceType)
+                        .orderByDesc(SecurityAuditPO::getCreatedAt)
+                        .last("LIMIT " + cap))
+                .stream().map(convertor::toSecurityAuditDomain).toList();
+    }
+
+    @Override
     public void save(SecurityAuditAggregate audit) {
         SecurityAuditPO po = convertor.toSecurityAuditPO(audit);
         dao.insert(po);

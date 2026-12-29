@@ -131,6 +131,10 @@ public class ConnectorOAuthService {
 
     public ConnectorOAuthInfo getAuthInfo(String connectorId) {
         ConnectorInstanceAggregate agg = connectorService.mustRead(connectorId);
+        return buildAuthInfo(agg);
+    }
+
+    private ConnectorOAuthInfo buildAuthInfo(ConnectorInstanceAggregate agg) {
         ConnectorCatalogEntry entry = catalogService.findByKind(agg.getKind()).orElse(null);
         Map<String, String> oauth = connectorService.decryptMap(agg.getOauthJsonEncrypted());
         Long expiresAt = null;
@@ -215,12 +219,18 @@ public class ConnectorOAuthService {
         }
         Map<String, String> tokenData = exchangeToken(pending.tokenUrl(), form, pending.tokenUrl(),
                 pending.clientId(), pending.clientSecret());
-        return persistTokenAndEvict(pending.connectorId(), tokenData);
+        return persistTokenAndEvict(pending.connectorId(), pending.tenantId(), tokenData);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public ConnectorOAuthInfo refreshToken(String connectorId) {
-        ConnectorInstanceAggregate initial = connectorService.mustMutate(connectorId);
+        connectorService.mustMutate(connectorId);
+        return refreshTokenInternal(connectorId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public ConnectorOAuthInfo refreshTokenInternal(String connectorId) {
+        ConnectorInstanceAggregate initial = connectorService.mustRead(connectorId);
         String lockKey = "agent:connector:oauth:refresh:" + initial.getTenantId() + ":" + initial.getId();
         return lockPort.executeWithLock(lockKey, 15, () -> {
             ConnectorInstanceAggregate agg = repository.findById(connectorId)
@@ -244,13 +254,14 @@ public class ConnectorOAuthService {
             refreshed.putIfAbsent("token_url", tokenUrl);
             if (!blank(clientId)) refreshed.putIfAbsent("client_id", clientId);
             if (!blank(clientSecret)) refreshed.putIfAbsent("client_secret", clientSecret);
-            return persistTokenAndEvict(connectorId, refreshed);
+            return persistTokenAndEvict(connectorId, agg.getTenantId(), refreshed);
         });
     }
 
     protected Map<String, String> exchangeToken(String tokenUrl, String formBody,
                                                 String storedTokenUrl, String clientId, String clientSecret) {
         try {
+            assertSafeResolvedDns(tokenUrl, "tokenUrl");
             HttpRequest request = HttpRequest.newBuilder(URI.create(tokenUrl))
                     .timeout(Duration.ofSeconds(10))
                     .header("Content-Type", "application/x-www-form-urlencoded")
@@ -293,9 +304,13 @@ public class ConnectorOAuthService {
         }
     }
 
-    private ConnectorOAuthInfo persistTokenAndEvict(String connectorId, Map<String, String> tokenData) {
+    private ConnectorOAuthInfo persistTokenAndEvict(String connectorId, String expectedTenantId,
+                                                    Map<String, String> tokenData) {
         ConnectorInstanceAggregate agg = repository.findById(connectorId)
                 .orElseThrow(() -> new BizException(AgentErrorCode.CONNECTOR_NOT_FOUND));
+        if (expectedTenantId != null && agg.getTenantId() != null && !expectedTenantId.equals(agg.getTenantId())) {
+            throw new BizException(AgentErrorCode.CONNECTOR_ACCESS_DENIED);
+        }
         String encrypted;
         try {
             encrypted = connectorService.cryptoService().encrypt(objectMapper.writeValueAsString(tokenData));
@@ -320,7 +335,7 @@ public class ConnectorOAuthService {
         agg.updateOAuthState(encrypted, ConnectorAuthStatus.OK, newFp);
         repository.update(agg);
         connectorService.broadcastEvict(agg, "OAUTH_UPDATED");
-        return getAuthInfo(connectorId);
+        return buildAuthInfo(agg);
     }
 
     public static String sha256Base64Url(String verifier) {
@@ -371,6 +386,14 @@ public class ConnectorOAuthService {
         }
     }
 
+    private void assertSafeResolvedDns(String url, String field) {
+        var check = securityPolicy.validateResolvedAddresses(url, false);
+        if (!check.valid()) {
+            throw new BizException(AgentErrorCode.CONNECTOR_POLICY_DENIED.getCode(),
+                    field + " 被 DNS 重绑定策略拦截: " + check.reason());
+        }
+    }
+
     private String randomUrlSafe(int bytes) {
         byte[] buf = new byte[bytes];
         RANDOM.nextBytes(buf);
@@ -383,6 +406,7 @@ public class ConnectorOAuthService {
 
     public OAuthDiscoveryResult discoverMetadata(String mcpEndpointUrl) {
         assertSafeHttps(mcpEndpointUrl, "endpointUrl");
+        assertSafeResolvedDns(mcpEndpointUrl, "endpointUrl");
         URI uri = URI.create(mcpEndpointUrl.trim());
         String origin = uri.getScheme() + "://" + uri.getAuthority();
         String authServerOrigin = origin;
@@ -399,6 +423,7 @@ public class ConnectorOAuthService {
                 if (prm.get("authorization_servers") instanceof java.util.List<?> servers && !servers.isEmpty()) {
                     String candidate = String.valueOf(servers.get(0)).trim().replaceAll("/+$", "");
                     assertSafeHttps(candidate, "authorization_server");
+                    assertSafeResolvedDns(candidate, "authorization_server");
                     authServerOrigin = candidate;
                 }
             }
@@ -411,6 +436,7 @@ public class ConnectorOAuthService {
                 authServerOrigin + "/.well-known/openid-configuration"}) {
             try {
                 assertSafeHttps(wellKnown, "wellKnown");
+                assertSafeResolvedDns(wellKnown, "wellKnown");
                 HttpResponse<String> resp = httpClient.send(
                         HttpRequest.newBuilder(URI.create(wellKnown)).timeout(Duration.ofSeconds(6))
                                 .header("Accept", "application/json").GET().build(),

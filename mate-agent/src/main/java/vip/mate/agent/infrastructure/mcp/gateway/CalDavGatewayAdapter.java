@@ -1,5 +1,6 @@
 package vip.mate.agent.infrastructure.mcp.gateway;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import vip.mate.agent.domain.model.valobj.ConnectorProbeResult;
 import vip.mate.agent.domain.model.valobj.ConnectorSpec;
@@ -8,16 +9,13 @@ import vip.mate.agent.domain.model.valobj.ConnectorToolInvokeResult;
 import vip.mate.agent.domain.service.ConnectorSecurityPolicyService;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.Executors;
 
 /**
  * CalDAV WebDAV gateway adapter using standard PROPFIND/REPORT calls.
@@ -32,15 +30,16 @@ public class CalDavGatewayAdapter implements ConnectorGatewayAdapter {
             </d:propfind>
             """;
 
-    private final ConnectorSecurityPolicyService securityPolicy;
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .executor(Executors.newVirtualThreadPerTaskExecutor())
-            .connectTimeout(Duration.ofSeconds(8))
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
+    private final ConnectorGatewayHttpClient gatewayHttpClient;
 
+    @Autowired
+    public CalDavGatewayAdapter(ConnectorGatewayHttpClient gatewayHttpClient) {
+        this.gatewayHttpClient = gatewayHttpClient;
+    }
+
+    /** Convenience constructor for unit tests. */
     public CalDavGatewayAdapter(ConnectorSecurityPolicyService securityPolicy) {
-        this.securityPolicy = securityPolicy;
+        this(new ConnectorGatewayHttpClient(securityPolicy));
     }
 
     @Override
@@ -70,10 +69,11 @@ public class CalDavGatewayAdapter implements ConnectorGatewayAdapter {
     public ConnectorToolInvokeResult invoke(ConnectorSpec spec, String toolName, Map<String, Object> args) {
         long start = System.currentTimeMillis();
         String url = spec.credentials().getOrDefault("base_url", spec.endpointUrl()).trim();
-        var check = securityPolicy.validateRemoteEndpoint(url, true, false);
-        if (!check.valid()) {
+        try {
+            gatewayHttpClient.validateSafeUrl(url, true, false, false);
+        } catch (SecurityException se) {
             return new ConnectorToolInvokeResult(spec.connectorId(), toolName, false,
-                    "SSRF 拦截: " + check.reason(), true, false, 0L, "POLICY_DENIED");
+                    "SSRF 拦截: " + se.getMessage(), true, false, 0L, "POLICY_DENIED");
         }
         String user = spec.credentials().getOrDefault("username", "");
         String pass = spec.credentials().getOrDefault("password", "");
@@ -86,7 +86,7 @@ public class CalDavGatewayAdapter implements ConnectorGatewayAdapter {
                     .header("Authorization", "Basic " + basic)
                     .method("PROPFIND", HttpRequest.BodyPublishers.ofString(PROPFIND_BODY, StandardCharsets.UTF_8))
                     .build();
-            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            ConnectorGatewayHttpClient.BoundedHttpResponse resp = gatewayHttpClient.sendBounded(req);
             boolean ok = resp.statusCode() == 207 || (resp.statusCode() >= 200 && resp.statusCode() < 300);
             String errCode = ok ? "" : (resp.statusCode() == 401 || resp.statusCode() == 403 ? "AUTH_ERROR" : "HTTP_" + resp.statusCode());
             return new ConnectorToolInvokeResult(spec.connectorId(), toolName, ok, resp.body(), !ok, false,

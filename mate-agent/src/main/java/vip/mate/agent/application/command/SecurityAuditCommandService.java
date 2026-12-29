@@ -50,6 +50,10 @@ public class SecurityAuditCommandService {
         return repository.findByTenant(AgentAuthContext.currentTenantId(), limit);
     }
 
+    public List<SecurityAuditAggregate> listAuditLogsByResourceType(String resourceType, int limit) {
+        return repository.findByTenantAndResourceType(AgentAuthContext.currentTenantId(), resourceType, limit);
+    }
+
     public List<PostureCheck> computeSecurityPosture() {
         return List.of(
                 new PostureCheck("AES-256-GCM 凭证加密", true, "连接器与联邦节点令牌采用随机 12B IV 信封加密"),

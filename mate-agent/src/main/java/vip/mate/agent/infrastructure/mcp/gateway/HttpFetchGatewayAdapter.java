@@ -1,5 +1,6 @@
 package vip.mate.agent.infrastructure.mcp.gateway;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import vip.mate.agent.domain.model.valobj.ConnectorProbeResult;
 import vip.mate.agent.domain.model.valobj.ConnectorSpec;
@@ -8,35 +9,31 @@ import vip.mate.agent.domain.model.valobj.ConnectorToolInvokeResult;
 import vip.mate.agent.domain.service.ConnectorSecurityPolicyService;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.Executors;
 
 /**
  * Safe public HTTP fetch gateway adapter translating web pages into clean text,
- * guarded by strict SSRF validation and redirect disabling.
+ * guarded by strict SSRF + DNS rebinding validation, redirect disabling, and bounded body reads.
  */
 @Component
 public class HttpFetchGatewayAdapter implements ConnectorGatewayAdapter {
 
     private static final int DEFAULT_MAX_LEN = 16_000;
-    private final ConnectorSecurityPolicyService securityPolicy;
-    private final HttpClient httpClient;
+    private final ConnectorGatewayHttpClient gatewayHttpClient;
     private volatile boolean allowLoopbackForTest = false;
 
+    @Autowired
+    public HttpFetchGatewayAdapter(ConnectorGatewayHttpClient gatewayHttpClient) {
+        this.gatewayHttpClient = gatewayHttpClient;
+    }
+
+    /** Convenience constructor for unit tests. */
     public HttpFetchGatewayAdapter(ConnectorSecurityPolicyService securityPolicy) {
-        this.securityPolicy = securityPolicy;
-        this.httpClient = HttpClient.newBuilder()
-                .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .connectTimeout(Duration.ofSeconds(8))
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+        this(new ConnectorGatewayHttpClient(securityPolicy));
     }
 
     public void setAllowLoopbackForTest(boolean allowLoopbackForTest) {
@@ -75,10 +72,11 @@ public class HttpFetchGatewayAdapter implements ConnectorGatewayAdapter {
                     "不支持的工具: " + toolName, true, false, 0L, "UNKNOWN_TOOL");
         }
         String url = String.valueOf(arguments.getOrDefault("url", "")).trim();
-        var check = securityPolicy.validateRemoteEndpoint(url, false, false, allowLoopbackForTest);
-        if (!check.valid()) {
+        try {
+            gatewayHttpClient.validateSafeUrl(url, false, false, allowLoopbackForTest);
+        } catch (SecurityException se) {
             return new ConnectorToolInvokeResult(spec.connectorId(), toolName, false,
-                    "SSRF 安全拦截: " + check.reason(), true, false, System.currentTimeMillis() - start, "POLICY_DENIED");
+                    "SSRF 安全拦截: " + se.getMessage(), true, false, System.currentTimeMillis() - start, "POLICY_DENIED");
         }
         int maxLen = parseMaxLen(arguments.get("maxLength"), spec);
         try {
@@ -87,7 +85,7 @@ public class HttpFetchGatewayAdapter implements ConnectorGatewayAdapter {
                     .header("User-Agent", "MateCloud-Agent-Fetch/5.2.8")
                     .GET()
                     .build();
-            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            ConnectorGatewayHttpClient.BoundedHttpResponse resp = gatewayHttpClient.sendBounded(req);
             long latency = System.currentTimeMillis() - start;
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                 return new ConnectorToolInvokeResult(spec.connectorId(), toolName, false,

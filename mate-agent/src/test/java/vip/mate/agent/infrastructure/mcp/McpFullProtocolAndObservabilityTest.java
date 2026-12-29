@@ -162,13 +162,32 @@ class McpFullProtocolAndObservabilityTest {
                 "kind", "github", "tool", "search_repos", "status", "ok").count()).isEqualTo(1.0);
         verify(audit).recordAudit(any());
 
-        // Bidirectional MCP Server blocks L2 destructive tools
+        // Bidirectional MCP Server hides OWNER connectors and blocks L2 destructive tools on ALL connectors
         ConnectorRuntimeService runtime = mock(ConnectorRuntimeService.class);
+        ConnectorCommandService cmdSvc = mock(ConnectorCommandService.class);
+        var sharedConn = vip.mate.agent.domain.model.aggregate.ConnectorInstanceAggregate.createFull(
+                "c1", "0", "u1", "github", "shared-gh", "Shared GH", "", "engineering",
+                vip.mate.agent.types.enums.ConnectorAuthKind.API_KEY, ConnectorMcpMode.REMOTE,
+                ConnectorTransportType.STREAMABLE_HTTP, "https://api.github.com/mcp", "{}",
+                "", "", "", "[]", "", "", "[]", false,
+                vip.mate.agent.types.enums.ConnectorVisibility.ALL, "[]", "github", "fp1",
+                null, 15000, 8, 20);
+        var privateConn = vip.mate.agent.domain.model.aggregate.ConnectorInstanceAggregate.createFull(
+                "c-priv", "0", "u2", "notion", "priv-notion", "Private Notion", "", "knowledge",
+                vip.mate.agent.types.enums.ConnectorAuthKind.API_KEY, ConnectorMcpMode.REMOTE,
+                ConnectorTransportType.STREAMABLE_HTTP, "https://mcp.notion.com/mcp", "{}",
+                "", "", "", "[]", "", "", "[]", false,
+                vip.mate.agent.types.enums.ConnectorVisibility.OWNER, "[]", "notion", "fp2",
+                null, 15000, 8, 20);
+        when(cmdSvc.listAccessibleAggregates()).thenReturn(List.of(sharedConn, privateConn));
         when(runtime.listTools("c1", false)).thenReturn(List.of(
                 new ConnectorToolDescriptor("delete_repo", "delete", "danger", "{}", false, true, "L2")
         ));
-        MateAgentMcpServerTools serverTools = new MateAgentMcpServerTools(
-                mock(ConnectorCommandService.class), runtime, mapper);
+        MateAgentMcpServerTools serverTools = new MateAgentMcpServerTools(cmdSvc, runtime, mapper);
+        String listed = serverTools.listConnectors();
+        assertThat(listed).contains("Shared GH").doesNotContain("Private Notion");
+        assertThat(serverTools.invokeReadOnly("c-priv", "any_tool", "{}"))
+                .contains("not tenant-shared");
         String res = serverTools.invokeReadOnly("c1", "delete_repo", "{}");
         assertThat(res).contains("Only L0 read-only tools");
     }

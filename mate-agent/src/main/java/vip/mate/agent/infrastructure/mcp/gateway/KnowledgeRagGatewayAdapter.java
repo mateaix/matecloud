@@ -1,6 +1,7 @@
 package vip.mate.agent.infrastructure.mcp.gateway;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import vip.mate.agent.domain.model.valobj.ConnectorProbeResult;
 import vip.mate.agent.domain.model.valobj.ConnectorSpec;
@@ -9,16 +10,13 @@ import vip.mate.agent.domain.model.valobj.ConnectorToolInvokeResult;
 import vip.mate.agent.domain.service.ConnectorSecurityPolicyService;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.Executors;
 
 /**
  * REST-to-MCP gateway adapter for RAGFlow, WeKnora, and Dify knowledge/workflow engines.
@@ -26,18 +24,18 @@ import java.util.concurrent.Executors;
 @Component
 public class KnowledgeRagGatewayAdapter implements ConnectorGatewayAdapter {
 
-    private final ConnectorSecurityPolicyService securityPolicy;
     private final ObjectMapper objectMapper;
-    private final HttpClient httpClient;
+    private final ConnectorGatewayHttpClient gatewayHttpClient;
 
-    public KnowledgeRagGatewayAdapter(ConnectorSecurityPolicyService securityPolicy, ObjectMapper objectMapper) {
-        this.securityPolicy = securityPolicy;
+    @Autowired
+    public KnowledgeRagGatewayAdapter(ObjectMapper objectMapper, ConnectorGatewayHttpClient gatewayHttpClient) {
         this.objectMapper = objectMapper;
-        this.httpClient = HttpClient.newBuilder()
-                .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .connectTimeout(Duration.ofSeconds(8))
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+        this.gatewayHttpClient = gatewayHttpClient;
+    }
+
+    /** Convenience constructor for unit tests. */
+    public KnowledgeRagGatewayAdapter(ConnectorSecurityPolicyService securityPolicy, ObjectMapper objectMapper) {
+        this(objectMapper, new ConnectorGatewayHttpClient(securityPolicy));
     }
 
     @Override
@@ -77,7 +75,7 @@ public class KnowledgeRagGatewayAdapter implements ConnectorGatewayAdapter {
             default -> base + "/api/v1/datasets?page=1&page_size=1";
         };
         try {
-            HttpResponse<String> resp = send(url, "GET", null, spec);
+            ConnectorGatewayHttpClient.BoundedHttpResponse resp = send(url, "GET", null, spec);
             long latency = System.currentTimeMillis() - start;
             if (resp.statusCode() == 401 || resp.statusCode() == 403) {
                 return new ConnectorProbeResult(spec.connectorId(), false, "ERROR",
@@ -104,7 +102,7 @@ public class KnowledgeRagGatewayAdapter implements ConnectorGatewayAdapter {
                     "缺少 Base URL", true, false, 0L, "MISSING_URL");
         }
         try {
-            HttpResponse<String> resp;
+            ConnectorGatewayHttpClient.BoundedHttpResponse resp;
             if ("dify".equals(spec.kind())) {
                 if ("get_app_info".equals(toolName)) {
                     resp = send(base + "/info", "GET", null, spec);
@@ -147,11 +145,8 @@ public class KnowledgeRagGatewayAdapter implements ConnectorGatewayAdapter {
         }
     }
 
-    private HttpResponse<String> send(String url, String method, String body, ConnectorSpec spec) throws Exception {
-        var check = securityPolicy.validateRemoteEndpoint(url, false, false);
-        if (!check.valid()) {
-            throw new SecurityException(check.reason());
-        }
+    private ConnectorGatewayHttpClient.BoundedHttpResponse send(String url, String method, String body, ConnectorSpec spec) throws Exception {
+        gatewayHttpClient.validateSafeUrl(url, false, false, false);
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofMillis(spec.timeoutMs()))
                 .header("Accept", "application/json");
@@ -166,7 +161,7 @@ public class KnowledgeRagGatewayAdapter implements ConnectorGatewayAdapter {
         } else {
             b.GET();
         }
-        return httpClient.send(b.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        return gatewayHttpClient.sendBounded(b.build());
     }
 
     private String resolveBase(ConnectorSpec spec) {

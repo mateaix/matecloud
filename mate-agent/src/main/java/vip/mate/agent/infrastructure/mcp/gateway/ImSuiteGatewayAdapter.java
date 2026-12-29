@@ -1,6 +1,7 @@
 package vip.mate.agent.infrastructure.mcp.gateway;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import vip.mate.agent.domain.model.valobj.ConnectorProbeResult;
 import vip.mate.agent.domain.model.valobj.ConnectorSpec;
@@ -9,15 +10,13 @@ import vip.mate.agent.domain.model.valobj.ConnectorToolInvokeResult;
 import vip.mate.agent.domain.service.ConnectorSecurityPolicyService;
 
 import java.net.URI;
-import java.net.http.HttpClient;
+import java.net.URLEncoder;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.Executors;
 
 /**
  * Protocol gateway adapter for Feishu, WeCom, and DingTalk enterprise IM suites.
@@ -25,18 +24,18 @@ import java.util.concurrent.Executors;
 @Component
 public class ImSuiteGatewayAdapter implements ConnectorGatewayAdapter {
 
-    private final ConnectorSecurityPolicyService securityPolicy;
     private final ObjectMapper objectMapper;
-    private final HttpClient httpClient;
+    private final ConnectorGatewayHttpClient gatewayHttpClient;
 
-    public ImSuiteGatewayAdapter(ConnectorSecurityPolicyService securityPolicy, ObjectMapper objectMapper) {
-        this.securityPolicy = securityPolicy;
+    @Autowired
+    public ImSuiteGatewayAdapter(ObjectMapper objectMapper, ConnectorGatewayHttpClient gatewayHttpClient) {
         this.objectMapper = objectMapper;
-        this.httpClient = HttpClient.newBuilder()
-                .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .connectTimeout(Duration.ofSeconds(8))
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+        this.gatewayHttpClient = gatewayHttpClient;
+    }
+
+    /** Convenience constructor for unit tests. */
+    public ImSuiteGatewayAdapter(ConnectorSecurityPolicyService securityPolicy, ObjectMapper objectMapper) {
+        this(objectMapper, new ConnectorGatewayHttpClient(securityPolicy));
     }
 
     @Override
@@ -86,10 +85,11 @@ public class ImSuiteGatewayAdapter implements ConnectorGatewayAdapter {
                 return new ConnectorToolInvokeResult(spec.connectorId(), toolName, false,
                         "缺少 webhookUrl 参数或实例凭证", true, false, 0L, "MISSING_WEBHOOK");
             }
-            var check = securityPolicy.validateRemoteEndpoint(webhook, true, false);
-            if (!check.valid()) {
+            try {
+                gatewayHttpClient.validateSafeUrl(webhook, true, false, false);
+            } catch (SecurityException se) {
                 return new ConnectorToolInvokeResult(spec.connectorId(), toolName, false,
-                        "SSRF 拦截: " + check.reason(), true, false, 0L, "POLICY_DENIED");
+                        "SSRF 拦截: " + se.getMessage(), true, false, 0L, "POLICY_DENIED");
             }
             try {
                 Map<String, Object> payload = switch (spec.kind()) {
@@ -101,7 +101,7 @@ public class ImSuiteGatewayAdapter implements ConnectorGatewayAdapter {
                         .header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload), StandardCharsets.UTF_8))
                         .build();
-                HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                ConnectorGatewayHttpClient.BoundedHttpResponse resp = gatewayHttpClient.sendBounded(req);
                 boolean ok = resp.statusCode() >= 200 && resp.statusCode() < 300;
                 return new ConnectorToolInvokeResult(spec.connectorId(), toolName, ok, resp.body(), !ok, false,
                         System.currentTimeMillis() - start, ok ? "" : "HTTP_" + resp.statusCode());
@@ -133,11 +133,12 @@ public class ImSuiteGatewayAdapter implements ConnectorGatewayAdapter {
                         )), StandardCharsets.UTF_8)).build();
                 default -> HttpRequest.newBuilder(URI.create(
                         "https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid="
-                                + spec.credentials().getOrDefault("corp_id", "")
-                                + "&corpsecret=" + spec.credentials().getOrDefault("corp_secret", "")))
+                                + URLEncoder.encode(spec.credentials().getOrDefault("corp_id", ""), StandardCharsets.UTF_8)
+                                + "&corpsecret="
+                                + URLEncoder.encode(spec.credentials().getOrDefault("corp_secret", ""), StandardCharsets.UTF_8)))
                         .timeout(Duration.ofSeconds(8)).GET().build();
             };
-            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            ConnectorGatewayHttpClient.BoundedHttpResponse resp = gatewayHttpClient.sendBounded(req);
             boolean ok = resp.statusCode() >= 200 && resp.statusCode() < 300
                     && !resp.body().contains("\"errcode\":4") && !resp.body().contains("\"code\":10");
             return new ConnectorToolInvokeResult(spec.connectorId(), "check_app_token", ok,

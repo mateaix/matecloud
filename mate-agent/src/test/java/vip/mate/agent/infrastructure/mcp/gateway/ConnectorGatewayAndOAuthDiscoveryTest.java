@@ -105,4 +105,33 @@ class ConnectorGatewayAndOAuthDiscoveryTest {
                 .doesNotContain("<script>alert(1)</script>")
                 .contains("&lt;script&gt;");
     }
+
+    @Test
+    void gitRestGatewayRejectsPathTraversalAndDispatcherRedactsProbeDetail() {
+        GitRestGatewayAdapter git = new GitRestGatewayAdapter(policy, mapper);
+        ConnectorSpec gitSpec = new ConnectorSpec("g1", "0", "gitea", ConnectorMcpMode.GATEWAY,
+                ConnectorTransportType.GATEWAY, "https://gitea.example.com", "", List.of(),
+                Map.of(), Map.of(), Map.of("token", "t"), "", 5000, 2, "fp-g");
+        var trav = git.invoke(gitSpec, "get_repo", Map.of("repo", "../../admin/users"));
+        assertThat(trav.success()).isFalse();
+        assertThat(trav.errorCode()).isEqualTo("INVALID_REPO");
+
+        ConnectorGatewayAdapter leakyProbe = new ConnectorGatewayAdapter() {
+            @Override public java.util.Set<String> supportedKinds() { return java.util.Set.of("leaky"); }
+            @Override public List<vip.mate.agent.domain.model.valobj.ConnectorToolDescriptor> listTools(ConnectorSpec spec) { return List.of(); }
+            @Override public vip.mate.agent.domain.model.valobj.ConnectorProbeResult probe(ConnectorSpec spec) {
+                return new vip.mate.agent.domain.model.valobj.ConnectorProbeResult(
+                        spec.connectorId(), false, "ERROR", "failed with key sk-1234567890abcdefghij",
+                        12L, 0, List.of(), "AUTH_ERROR", 401, "EXPIRED");
+            }
+            @Override public vip.mate.agent.domain.model.valobj.ConnectorToolInvokeResult invoke(
+                    ConnectorSpec spec, String toolName, Map<String, Object> arguments) {
+                return null;
+            }
+        };
+        ConnectorGatewayDispatcher dispatcher = new ConnectorGatewayDispatcher(List.of(leakyProbe));
+        var probeRes = dispatcher.probe(new ConnectorSpec("l1", "0", "leaky", ConnectorMcpMode.GATEWAY,
+                ConnectorTransportType.GATEWAY, "", "", List.of(), Map.of(), Map.of(), Map.of(), "", 5000, 2, "fp-l"));
+        assertThat(probeRes.detail()).contains("[REDACTED_API_KEY]").doesNotContain("sk-1234567890abcdefghij");
+    }
 }

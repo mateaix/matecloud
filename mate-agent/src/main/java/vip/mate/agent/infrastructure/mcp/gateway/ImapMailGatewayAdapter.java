@@ -67,6 +67,11 @@ public class ImapMailGatewayAdapter implements ConnectorGatewayAdapter {
             return new ConnectorToolInvokeResult(spec.connectorId(), toolName, false,
                     "SSRF 拦截：禁止连接内网 IMAP 主机 " + host, true, false, 0L, "POLICY_DENIED");
         }
+        var dnsCheck = securityPolicy.validateResolvedAddresses("https://" + host, false);
+        if (!dnsCheck.valid()) {
+            return new ConnectorToolInvokeResult(spec.connectorId(), toolName, false,
+                    "DNS 重绑定拦截：" + dnsCheck.reason(), true, false, 0L, "POLICY_DENIED");
+        }
         try (SSLSocket socket = (SSLSocket) SSLSocketFactory.getDefault().createSocket(host, 993)) {
             socket.setSoTimeout(6000);
             BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
