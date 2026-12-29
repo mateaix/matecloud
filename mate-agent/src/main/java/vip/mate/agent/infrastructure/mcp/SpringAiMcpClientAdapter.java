@@ -17,6 +17,7 @@ import vip.mate.agent.domain.model.valobj.DlpRedactionResult;
 import vip.mate.agent.domain.model.valobj.ToolDescriptor;
 import vip.mate.agent.domain.model.valobj.ToolExecutionResult;
 import vip.mate.agent.domain.service.DlpRedactionDomainService;
+import vip.mate.agent.infrastructure.mcp.gateway.ConnectorGatewayDispatcher;
 import vip.mate.agent.types.enums.ConnectorFailureKind;
 import vip.mate.agent.types.enums.ConnectorMcpMode;
 import vip.mate.agent.types.enums.ConnectorTransportType;
@@ -48,17 +49,28 @@ public class SpringAiMcpClientAdapter implements ConnectorMcpClientPort {
     private final McpClientPoolManager poolManager;
     private final ConnectorHealthPort healthPort;
     private final ObjectProvider<PlatformToolPort> platformToolPortProvider;
+    private final ObjectProvider<ConnectorGatewayDispatcher> gatewayDispatcherProvider;
     private final ObjectMapper objectMapper;
     private final DlpRedactionDomainService dlpService = new DlpRedactionDomainService();
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SpringAiMcpClientAdapter(McpClientPoolManager poolManager,
+                                    ConnectorHealthPort healthPort,
+                                    ObjectProvider<PlatformToolPort> platformToolPortProvider,
+                                    ObjectProvider<ConnectorGatewayDispatcher> gatewayDispatcherProvider,
+                                    ObjectMapper objectMapper) {
+        this.poolManager = poolManager;
+        this.healthPort = healthPort;
+        this.platformToolPortProvider = platformToolPortProvider;
+        this.gatewayDispatcherProvider = gatewayDispatcherProvider;
+        this.objectMapper = objectMapper;
+    }
 
     public SpringAiMcpClientAdapter(McpClientPoolManager poolManager,
                                     ConnectorHealthPort healthPort,
                                     ObjectProvider<PlatformToolPort> platformToolPortProvider,
                                     ObjectMapper objectMapper) {
-        this.poolManager = poolManager;
-        this.healthPort = healthPort;
-        this.platformToolPortProvider = platformToolPortProvider;
-        this.objectMapper = objectMapper;
+        this(poolManager, healthPort, platformToolPortProvider, null, objectMapper);
     }
 
     @Override
@@ -75,6 +87,10 @@ public class SpringAiMcpClientAdapter implements ConnectorMcpClientPort {
     public List<ConnectorToolDescriptor> listTools(ConnectorSpec spec) {
         if (isInternal(spec)) {
             return listInternalTools();
+        }
+        ConnectorGatewayDispatcher gw = findGateway(spec);
+        if (gw != null) {
+            return gw.listTools(spec);
         }
         long start = System.currentTimeMillis();
         try {
@@ -102,6 +118,17 @@ public class SpringAiMcpClientAdapter implements ConnectorMcpClientPort {
         }
         if (isInternal(spec)) {
             return invokeInternalTool(spec, toolName, arguments, start);
+        }
+        ConnectorGatewayDispatcher gw = findGateway(spec);
+        if (gw != null) {
+            ConnectorToolInvokeResult res = gw.invoke(spec, toolName, arguments);
+            if (res.success()) {
+                healthPort.recordSuccess(spec.tenantId(), spec.connectorId(), spec.kind(), spec.kind(), res.latencyMs());
+            } else if (!"POLICY_DENIED".equals(res.errorCode()) && !"SQL_POLICY_DENIED".equals(res.errorCode())) {
+                healthPort.recordFailure(spec.tenantId(), spec.connectorId(), spec.kind(), spec.kind(),
+                        "AUTH_ERROR".equals(res.errorCode()) ? 401 : 0, res.output(), res.latencyMs());
+            }
+            return res;
         }
         try {
             McpSchema.CallToolRequest req = new McpSchema.CallToolRequest(
@@ -149,6 +176,19 @@ public class SpringAiMcpClientAdapter implements ConnectorMcpClientPort {
             return new ConnectorProbeResult(spec.connectorId(), true, "READY",
                     "内置观测桥接就绪，发现 " + tools.size() + " 个工具",
                     latency, tools.size(), tools, "", 200, "OK");
+        }
+        ConnectorGatewayDispatcher gw = findGateway(spec);
+        if (gw != null) {
+            ConnectorProbeResult res = gw.probe(spec);
+            if (!transientClient) {
+                if (res.reachable()) {
+                    healthPort.recordSuccess(spec.tenantId(), spec.connectorId(), spec.kind(), spec.kind(), res.latencyMs());
+                } else {
+                    healthPort.recordFailure(spec.tenantId(), spec.connectorId(), spec.kind(), spec.kind(),
+                            res.httpStatus(), res.detail(), res.latencyMs());
+                }
+            }
+            return res;
         }
         try {
             List<ConnectorToolDescriptor> tools = transientClient
@@ -300,6 +340,22 @@ public class SpringAiMcpClientAdapter implements ConnectorMcpClientPort {
             }
         }
         return sb.toString();
+    }
+
+    private ConnectorGatewayDispatcher findGateway(ConnectorSpec spec) {
+        if (gatewayDispatcherProvider == null || spec == null) {
+            return null;
+        }
+        ConnectorGatewayDispatcher gw = gatewayDispatcherProvider.getIfAvailable();
+        if (gw == null) {
+            return null;
+        }
+        if (spec.transportType() == ConnectorTransportType.GATEWAY
+                || spec.mcpMode() == ConnectorMcpMode.GATEWAY
+                || gw.supports(spec.kind())) {
+            return gw.supports(spec.kind()) ? gw : null;
+        }
+        return null;
     }
 
     private boolean isInternal(ConnectorSpec spec) {

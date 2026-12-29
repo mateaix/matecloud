@@ -21,6 +21,7 @@ import vip.mate.agent.application.command.ConnectorCommandService.UpdateConnecto
 import vip.mate.agent.application.command.ConnectorCommandService.VisibilityUpdateCommand;
 import vip.mate.agent.application.command.ConnectorOAuthService;
 import vip.mate.agent.application.command.ConnectorOAuthService.ConnectorOAuthInfo;
+import vip.mate.agent.application.command.ConnectorOAuthService.OAuthDiscoveryResult;
 import vip.mate.agent.application.command.ConnectorOAuthService.OAuthStartRequest;
 import vip.mate.agent.application.command.ConnectorOAuthService.OAuthStartResult;
 import vip.mate.agent.application.command.ConnectorRuntimeService;
@@ -154,8 +155,28 @@ public class AgentConnectorController {
         return Result.ok(oauthService.startOAuth(id, req));
     }
 
+    @PostMapping("/oauth/discover")
+    @SaCheckPermission("agent:expert:edit")
+    public Result<OAuthDiscoveryResult> discoverOAuth(@RequestBody Map<String, String> body) {
+        return Result.ok(oauthService.discoverMetadata(body == null ? "" : body.getOrDefault("endpointUrl", "")));
+    }
+
     @GetMapping("/oauth/callback")
-    public Result<ConnectorOAuthInfo> oauthCallback(@RequestParam String state, @RequestParam String code) {
+    public Object oauthCallback(@RequestParam String state,
+                                @RequestParam String code,
+                                @RequestParam(defaultValue = "json") String format) {
+        if ("html".equalsIgnoreCase(format)) {
+            try {
+                ConnectorOAuthInfo info = oauthService.handleCallback(state, code);
+                return org.springframework.http.ResponseEntity.ok()
+                        .header("Content-Type", "text/html; charset=UTF-8")
+                        .body(oauthService.buildCallbackPopupHtml(true, info.connectorId(), "授权已完成"));
+            } catch (Exception e) {
+                return org.springframework.http.ResponseEntity.badRequest()
+                        .header("Content-Type", "text/html; charset=UTF-8")
+                        .body(oauthService.buildCallbackPopupHtml(false, "", e.getMessage()));
+            }
+        }
         return Result.ok(oauthService.handleCallback(state, code));
     }
 

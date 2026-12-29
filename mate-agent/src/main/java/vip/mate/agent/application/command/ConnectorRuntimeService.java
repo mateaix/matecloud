@@ -35,6 +35,9 @@ public class ConnectorRuntimeService {
     private final ConnectorRateLimiterService rateLimiter;
     private final ConnectorHealthPort healthPort;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ConnectorOAuthService oauthService;
+
     public List<ConnectorToolDescriptor> listTools(String connectorId, boolean refresh) {
         ConnectorInstanceAggregate agg = connectorService.mustRead(connectorId);
         ConnectorSpec spec = connectorService.buildRuntimeSpec(agg);
@@ -97,7 +100,21 @@ public class ConnectorRuntimeService {
                     "连接器触发集群 QPS 限流（上限 " + qps + "/s）");
         }
         ConnectorSpec spec = connectorService.buildRuntimeSpec(agg);
-        return mcpClientPort.invokeTool(spec, toolName, arguments == null ? Map.of() : arguments);
+        ConnectorToolInvokeResult res = mcpClientPort.invokeTool(spec, toolName, arguments == null ? Map.of() : arguments);
+        // Auto-refresh once under single-flight distributed lock when OAuth2 token returns AUTH failure
+        if (!res.success() && "AUTH".equals(res.errorCode())
+                && agg.getAuthKind() == vip.mate.agent.types.enums.ConnectorAuthKind.OAUTH2
+                && oauthService != null) {
+            try {
+                oauthService.refreshToken(agg.getId());
+                ConnectorInstanceAggregate reloaded = connectorService.mustRead(connectorId);
+                res = mcpClientPort.invokeTool(connectorService.buildRuntimeSpec(reloaded),
+                        toolName, arguments == null ? Map.of() : arguments);
+            } catch (Exception e) {
+                log.debug("[mate-agent-connector] auto OAuth refresh skipped for {}: {}", connectorId, e.getMessage());
+            }
+        }
+        return res;
     }
 
     public List<ConnectorHealthEntry> healthSnapshot() {

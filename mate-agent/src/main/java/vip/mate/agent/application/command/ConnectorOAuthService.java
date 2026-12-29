@@ -100,6 +100,15 @@ public class ConnectorOAuthService {
             String state
     ) {}
 
+    public record OAuthDiscoveryResult(
+            boolean found,
+            String authorizationEndpoint,
+            String tokenEndpoint,
+            String registrationEndpoint,
+            String issuer,
+            String detail
+    ) {}
+
     public ConnectorOAuthService(ConnectorCommandService connectorService,
                                  IConnectorInstanceRepository repository,
                                  ConnectorCatalogDomainService catalogService,
@@ -370,6 +379,76 @@ public class ConnectorOAuthService {
 
     private String enc(String v) {
         return URLEncoder.encode(v == null ? "" : v, StandardCharsets.UTF_8);
+    }
+
+    public OAuthDiscoveryResult discoverMetadata(String mcpEndpointUrl) {
+        assertSafeHttps(mcpEndpointUrl, "endpointUrl");
+        URI uri = URI.create(mcpEndpointUrl.trim());
+        String origin = uri.getScheme() + "://" + uri.getAuthority();
+        String authServerOrigin = origin;
+
+        // Step 1: RFC 9728 Protected Resource Metadata
+        try {
+            String prmUrl = origin + "/.well-known/oauth-protected-resource";
+            HttpResponse<String> prmResp = httpClient.send(
+                    HttpRequest.newBuilder(URI.create(prmUrl)).timeout(Duration.ofSeconds(6))
+                            .header("Accept", "application/json").GET().build(),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (prmResp.statusCode() >= 200 && prmResp.statusCode() < 300) {
+                Map<String, Object> prm = objectMapper.readValue(prmResp.body(), MAP_OBJ);
+                if (prm.get("authorization_servers") instanceof java.util.List<?> servers && !servers.isEmpty()) {
+                    String candidate = String.valueOf(servers.get(0)).trim().replaceAll("/+$", "");
+                    assertSafeHttps(candidate, "authorization_server");
+                    authServerOrigin = candidate;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        // Step 2: RFC 8414 Authorization Server Metadata (with OIDC fallback)
+        for (String wellKnown : new String[]{
+                authServerOrigin + "/.well-known/oauth-authorization-server",
+                authServerOrigin + "/.well-known/openid-configuration"}) {
+            try {
+                assertSafeHttps(wellKnown, "wellKnown");
+                HttpResponse<String> resp = httpClient.send(
+                        HttpRequest.newBuilder(URI.create(wellKnown)).timeout(Duration.ofSeconds(6))
+                                .header("Accept", "application/json").GET().build(),
+                        HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
+                    Map<String, Object> meta = objectMapper.readValue(resp.body(), MAP_OBJ);
+                    String authEp = str(meta.get("authorization_endpoint"));
+                    String tokEp = str(meta.get("token_endpoint"));
+                    if (!authEp.isBlank() && !tokEp.isBlank()) {
+                        return new OAuthDiscoveryResult(true, authEp, tokEp,
+                                str(meta.get("registration_endpoint")), str(meta.get("issuer")),
+                                "已通过 RFC 9728/8414 自动发现 OAuth2 端点");
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return new OAuthDiscoveryResult(false, "", "", "", "",
+                "未发现公开的 OAuth2 元数据，请手动填写 Authorize URL 与 Token URL");
+    }
+
+    public String buildCallbackPopupHtml(boolean success, String connectorId, String message) {
+        String safeMsg = (message == null ? "" : message)
+                .replace("\\", "\\\\").replace("'", "\\'").replace("<", "&lt;").replace(">", "&gt;");
+        String safeId = (connectorId == null ? "" : connectorId)
+                .replaceAll("[^A-Za-z0-9_-]", "");
+        return "<!DOCTYPE html><html lang='zh-CN'><head><meta charset='UTF-8'><title>OAuth 授权结果</title></head>"
+                + "<body style='font-family:system-ui,sans-serif;text-align:center;padding:48px 20px;'>"
+                + "<h3>" + (success ? "✓ 授权成功，窗口即将关闭" : "✕ 授权失败") + "</h3>"
+                + "<p style='color:#667085'>" + safeMsg + "</p>"
+                + "<script>try{if(window.opener){window.opener.postMessage({type:'mate-connector-oauth',success:"
+                + success + ",connectorId:'" + safeId + "',message:'" + safeMsg
+                + "'},window.location.origin);}}catch(e){}" + (success ? "setTimeout(()=>window.close(),800);" : "")
+                + "</script></body></html>";
+    }
+
+    private String str(Object v) {
+        return v == null ? "" : String.valueOf(v).trim();
     }
 
     private boolean blank(String s) {
