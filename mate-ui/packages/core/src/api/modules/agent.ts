@@ -24,7 +24,10 @@ export type ScheduleStatus = 'ACTIVE' | 'PAUSED'
 export type MemoryTier = 'EPISODIC' | 'SEMANTIC' | 'PROCEDURAL'
 export type ResourceShareScope = 'PRIVATE' | 'TENANT' | 'GLOBAL'
 export type ConnectorMcpMode = 'REMOTE' | 'GATEWAY' | 'INTERNAL' | 'STDIO'
-export type ConnectorAuthKind = 'API_KEY' | 'PERSONAL_TOKEN' | 'OAUTH2' | 'CUSTOM_FIELDS' | 'NONE'
+export type ConnectorTransportType = 'STREAMABLE_HTTP' | 'SSE' | 'STDIO' | 'INTERNAL' | 'GATEWAY'
+export type ConnectorVisibility = 'OWNER' | 'ALL' | 'GROUPS'
+export type ConnectorAuthStatus = 'OK' | 'REQUIRED' | 'EXPIRED'
+export type ConnectorAuthKind = 'API_KEY' | 'PERSONAL_TOKEN' | 'OAUTH2' | 'CUSTOM_FIELDS' | 'IMAP_APP_PASSWORD' | 'NONE'
 export type TaskStatus =
   | 'PLANNING'
   | 'WAITING_APPROVAL'
@@ -462,6 +465,26 @@ export interface SkillPackageView {
   builtIn: number
 }
 
+export interface ConnectorCredentialField {
+  key: string
+  label: string
+  labelZh: string
+  type: 'text' | 'password' | 'url' | 'tags' | 'select' | string
+  required: boolean
+  secret: boolean
+  placeholder?: string
+  defaultValue?: string
+  helpText?: string
+  options?: string[]
+}
+
+export interface ConnectorCategorySummary {
+  code: string
+  nameZh: string
+  nameEn: string
+  count: number
+}
+
 export interface ConnectorCatalogEntry {
   kind: string
   name: string
@@ -469,23 +492,189 @@ export interface ConnectorCatalogEntry {
   category: string
   authKind: ConnectorAuthKind
   mcpMode: ConnectorMcpMode
+  transportType: ConnectorTransportType
   defaultEndpoint: string
   description: string
+  icon?: string
+  color?: string
+  credentialFields?: ConnectorCredentialField[]
+  quickAuthUrl?: string
+  guideUrl?: string
+  authHint?: string
+  supportsQuickAuth?: boolean
+  tags?: string[]
+}
+
+export interface ConnectorToolDescriptor {
+  name: string
+  title?: string
+  description?: string
+  inputSchemaJson?: string
+  readOnlyHint?: boolean
+  destructiveHint?: boolean
+  riskLevel: ToolRiskLevel | string
+}
+
+export interface ConnectorProbeResult {
+  id: string
+  reachable: boolean
+  status: string
+  detail: string
+  latencyMs: number
+  toolCount?: number
+  tools?: ConnectorToolDescriptor[]
+  errorCode?: string
+  httpStatus?: number
+  authStatus?: ConnectorAuthStatus | string
+}
+
+export interface ConnectorToolInvokeResult {
+  connectorId: string
+  toolName: string
+  success: boolean
+  output: string
+  error: boolean
+  redacted: boolean
+  latencyMs: number
+  errorCode?: string
+}
+
+export interface ConnectorHealthEntry {
+  connectorId: string
+  connectorName: string
+  kind: string
+  status: 'HEALTHY' | 'COOLDOWN' | string
+  failureKind?: string
+  consecutiveFailures: number
+  lastError?: string
+  cooldownRemainingSec: number
+  totalCalls: number
+  errorCalls: number
+  p50LatencyMs: number
+  p95LatencyMs: number
+  lastSuccessEpochMs?: number
+  lastFailureEpochMs?: number
+}
+
+export interface ConnectorOAuthInfo {
+  connectorId: string
+  authKind: string
+  authStatus: ConnectorAuthStatus | string
+  expiresAtEpochMs?: number | null
+  hasRefreshToken: boolean
+  quickAuthUrl?: string
+  guideUrl?: string
+  authHint?: string
+}
+
+export interface ConnectorOAuthStartResult {
+  authorizeUrl: string
+  state: string
 }
 
 export interface ConnectorInstanceView {
   id: string
   kind: string
   name: string
+  displayName?: string
+  description?: string
   category: string
   authKind: ConnectorAuthKind
   mcpMode: ConnectorMcpMode
+  transportType?: ConnectorTransportType
   endpointUrl: string
   hasCredentials: boolean
   credentialsMasked: string
+  credentialKeysMasked?: Record<string, string>
+  headerKeysMasked?: Record<string, string>
+  command?: string
+  args?: string[]
+  envKeysMasked?: Record<string, string>
+  allowedTools?: string[]
+  defaultOpen?: boolean
+  visibility?: ConnectorVisibility
+  groupIds?: string[]
+  ownerUserId?: string
+  avatarIcon?: string
+  specFingerprint?: string
+  cachedToolCount?: number
+  authStatus?: ConnectorAuthStatus
+  timeoutMs?: number
+  maxConcurrency?: number
+  rateLimitQps?: number
   enabled: number
   lastProbeStatus: string
   lastProbeMessage?: string
+  lastProbeAt?: string
+}
+
+export interface ConnectorSaveRequest {
+  kind: string
+  name: string
+  displayName?: string
+  description?: string
+  category?: string
+  authKind?: ConnectorAuthKind
+  mcpMode?: ConnectorMcpMode
+  transportType?: ConnectorTransportType
+  endpointUrl?: string
+  configJson?: string
+  rawCredentials?: string
+  credentials?: Record<string, string>
+  clearCredentialKeys?: string[]
+  headers?: Record<string, string>
+  clearHeaderKeys?: string[]
+  command?: string
+  args?: string[]
+  env?: Record<string, string>
+  clearEnvKeys?: string[]
+  allowedToolsJson?: string
+  defaultOpen?: boolean
+  visibility?: ConnectorVisibility
+  groupIds?: string[]
+  avatarIcon?: string
+  timeoutMs?: number
+  maxConcurrency?: number
+  rateLimitQps?: number
+}
+
+export interface CustomMcpSaveRequest {
+  name: string
+  displayName?: string
+  description?: string
+  transportType: ConnectorTransportType
+  endpointUrl?: string
+  headers?: Record<string, string>
+  clearHeaderKeys?: string[]
+  command?: string
+  args?: string[]
+  env?: Record<string, string>
+  clearEnvKeys?: string[]
+  defaultOpen?: boolean
+  visibility?: ConnectorVisibility
+  groupIds?: string[]
+  avatarIcon?: string
+  timeoutMs?: number
+  maxConcurrency?: number
+  rateLimitQps?: number
+  enabled?: boolean
+}
+
+export interface ConnectorDraftTestRequest {
+  connectorId?: string
+  kind?: string
+  name?: string
+  authKind?: ConnectorAuthKind
+  mcpMode?: ConnectorMcpMode
+  transportType?: ConnectorTransportType
+  endpointUrl?: string
+  rawCredentials?: string
+  credentials?: Record<string, string>
+  headers?: Record<string, string>
+  command?: string
+  args?: string[]
+  env?: Record<string, string>
+  timeoutMs?: number
 }
 
 export interface AgentTaskDetailView {
@@ -829,26 +1018,116 @@ export const agentApi = {
     )
   },
 
-  listConnectorCatalog() {
-    return client.get<any, Result<ConnectorCatalogEntry[]>>('/agent/connectors/catalog')
+  listConnectorCatalog(params?: { category?: string; q?: string }) {
+    return client.get<any, Result<ConnectorCatalogEntry[]>>('/agent/connectors/catalog', { params })
+  },
+  listConnectorCategories() {
+    return client.get<any, Result<ConnectorCategorySummary[]>>('/agent/connectors/categories')
   },
   listConnectors() {
     return client.get<any, Result<ConnectorInstanceView[]>>('/agent/connectors')
   },
-  createConnector(body: {
-    kind: string
-    name: string
-    category?: string
-    authKind?: ConnectorAuthKind
-    mcpMode?: ConnectorMcpMode
-    endpointUrl?: string
-    rawCredentials?: string
-  }) {
+  createConnector(body: ConnectorSaveRequest) {
     return client.post<any, Result<ConnectorInstanceView>>('/agent/connectors', body)
   },
+  updateConnector(id: string, body: Partial<ConnectorSaveRequest>) {
+    return client.put<any, Result<ConnectorInstanceView>>(`/agent/connectors/${encodeURIComponent(id)}`, body)
+  },
+  toggleConnector(id: string, enabled: boolean) {
+    return client.put<any, Result<ConnectorInstanceView>>(
+      `/agent/connectors/${encodeURIComponent(id)}/enabled`,
+      null,
+      { params: { enabled } },
+    )
+  },
+  updateConnectorDefaultOpen(id: string, defaultOpen: boolean) {
+    return client.patch<any, Result<ConnectorInstanceView>>(
+      `/agent/connectors/${encodeURIComponent(id)}/default-open`,
+      null,
+      { params: { defaultOpen } },
+    )
+  },
+  updateConnectorVisibility(id: string, body: { visibility: ConnectorVisibility; groupIds?: string[] }) {
+    return client.patch<any, Result<ConnectorInstanceView>>(
+      `/agent/connectors/${encodeURIComponent(id)}/visibility`,
+      body,
+    )
+  },
+  deleteConnector(id: string) {
+    return client.delete<any, Result<void>>(`/agent/connectors/${encodeURIComponent(id)}`)
+  },
   probeConnector(id: string) {
-    return client.post<any, Result<{ id: string; reachable: boolean; status: string; detail: string; latencyMs: number }>>(
-      `/agent/connectors/${encodeURIComponent(id)}/probe`,
+    return client.post<any, Result<ConnectorProbeResult>>(`/agent/connectors/${encodeURIComponent(id)}/probe`)
+  },
+  testConnectorDraft(body: ConnectorDraftTestRequest) {
+    return client.post<any, Result<ConnectorProbeResult>>('/agent/connectors/test-draft', body)
+  },
+  listConnectorTools(id: string, refresh = false) {
+    return client.get<any, Result<ConnectorToolDescriptor[]>>(
+      `/agent/connectors/${encodeURIComponent(id)}/tools`,
+      { params: { refresh } },
+    )
+  },
+  invokeConnectorTool(id: string, toolName: string, args: Record<string, any> = {}) {
+    return client.post<any, Result<ConnectorToolInvokeResult>>(
+      `/agent/connectors/${encodeURIComponent(id)}/tools/${encodeURIComponent(toolName)}/invoke`,
+      args,
+    )
+  },
+  listConnectorHealth() {
+    return client.get<any, Result<ConnectorHealthEntry[]>>('/agent/connectors/health')
+  },
+  resetConnectorHealth(connectorId?: string) {
+    return client.post<any, Result<void>>('/agent/connectors/health/reset', null, {
+      params: connectorId ? { connectorId } : undefined,
+    })
+  },
+  listCustomMcps() {
+    return client.get<any, Result<ConnectorInstanceView[]>>('/agent/connectors/custom-mcp')
+  },
+  createCustomMcp(body: CustomMcpSaveRequest) {
+    return client.post<any, Result<ConnectorInstanceView>>('/agent/connectors/custom-mcp', body)
+  },
+  updateCustomMcp(id: string, body: Partial<CustomMcpSaveRequest>) {
+    return client.put<any, Result<ConnectorInstanceView>>(
+      `/agent/connectors/custom-mcp/${encodeURIComponent(id)}`,
+      body,
+    )
+  },
+  patchCustomMcp(id: string, body: Record<string, any>) {
+    return client.patch<any, Result<ConnectorInstanceView>>(
+      `/agent/connectors/custom-mcp/${encodeURIComponent(id)}`,
+      body,
+    )
+  },
+  testCustomMcp(body: ConnectorDraftTestRequest) {
+    return client.post<any, Result<ConnectorProbeResult>>('/agent/connectors/custom-mcp/test', body)
+  },
+  deleteCustomMcp(id: string) {
+    return client.delete<any, Result<void>>(`/agent/connectors/custom-mcp/${encodeURIComponent(id)}`)
+  },
+  getConnectorAuthInfo(id: string) {
+    return client.get<any, Result<ConnectorOAuthInfo>>(`/agent/connectors/${encodeURIComponent(id)}/auth-info`)
+  },
+  startConnectorOAuth(
+    id: string,
+    body: {
+      authorizeUrl: string
+      tokenUrl: string
+      clientId: string
+      clientSecret?: string
+      redirectUri?: string
+      scope?: string
+    },
+  ) {
+    return client.post<any, Result<ConnectorOAuthStartResult>>(
+      `/agent/connectors/${encodeURIComponent(id)}/oauth/start`,
+      body,
+    )
+  },
+  refreshConnectorOAuth(id: string) {
+    return client.post<any, Result<ConnectorOAuthInfo>>(
+      `/agent/connectors/${encodeURIComponent(id)}/oauth/refresh`,
     )
   },
 
