@@ -123,26 +123,7 @@
       <div v-if="!filteredSkills.length" class="empty-tip">暂无匹配技能包</div>
     </div>
 
-    <div v-else-if="activeTab === 'connectors'" class="catalog-grid">
-      <MateCatalogCard
-        v-for="c in connectorCatalog"
-        :key="c.kind"
-        :title="c.nameZh"
-        :code="c.kind"
-        :description="c.description"
-        compact
-      >
-        <template #icon><Wrench :size="20" /></template>
-        <template #status>
-          <MateBadge type="info">{{ c.mcpMode }}</MateBadge>
-          <MateBadge type="success">{{ c.authKind }}</MateBadge>
-        </template>
-        <template #footer-left><span>{{ c.category }}</span></template>
-        <template #footer-right>
-          <span class="gated-hint">{{ connectorInstances.some((i) => i.kind === c.kind) ? '已接入' : '未接入' }}</span>
-        </template>
-      </MateCatalogCard>
-    </div>
+    <ConnectorWorkbenchPanel v-else-if="activeTab === 'connectors'" />
 
     <div v-else-if="activeTab === 'plugins'" class="catalog-grid">
       <MateCatalogCard
@@ -309,6 +290,7 @@ import {
   type AiSkillCardItem,
 } from '@matecloud/ui'
 import { getProviderLogo } from '@/utils/providerIcons'
+import ConnectorWorkbenchPanel from './components/ConnectorWorkbenchPanel.vue'
 import {
   agentApi,
   type AcpBackendInfo,
@@ -318,8 +300,6 @@ import {
   type AgentProfileSave,
   type AgentProfileView,
   type AgentToolDescriptor,
-  type ConnectorCatalogEntry,
-  type ConnectorInstanceView,
   type MbtiPersonaTemplate,
   type ResourceShareScope,
   type SkillPackageView,
@@ -368,8 +348,6 @@ const filteredSkills = computed(() => {
     )
   })
 })
-const connectorCatalog = ref<ConnectorCatalogEntry[]>([])
-const connectorInstances = ref<ConnectorInstanceView[]>([])
 const acpBackends = ref<AcpBackendInfo[]>([])
 const modelPool = ref<ActiveModelPoolView | null>(null)
 const drawerVisible = ref(false)
@@ -396,13 +374,11 @@ const teams = computed(() => profiles.value.filter((p) => p.kind === 'TEAM'))
 const displayedProfiles = computed(() => (activeTab.value === 'teams' ? teams.value : experts.value))
 
 async function load() {
-  const [pRes, tRes, bRes, sRes, ccRes, ciRes, mRes, mbRes, plRes, mpRes] = await Promise.all([
+  const [pRes, tRes, bRes, sRes, mRes, mbRes, plRes, mpRes] = await Promise.all([
     agentApi.listProfiles(),
     agentApi.listTools(),
     agentApi.listAcpBackends().catch(() => ({ data: [] as AcpBackendInfo[] })),
     agentApi.listSkills().catch(() => ({ data: [] as SkillPackageView[] })),
-    agentApi.listConnectorCatalog().catch(() => ({ data: [] as ConnectorCatalogEntry[] })),
-    agentApi.listConnectors().catch(() => ({ data: [] as ConnectorInstanceView[] })),
     agentApi.listMarketplace().catch(() => ({ data: [] as AgentProfileView[] })),
     agentApi.listMbtiCatalog().catch(() => ({ data: [] as MbtiPersonaTemplate[] })),
     agentApi.listPlugins().catch(() => ({ data: [] as AgentPluginView[] })),
@@ -412,8 +388,6 @@ async function load() {
   tools.value = tRes.data || []
   acpBackends.value = bRes.data || []
   skills.value = sRes.data || []
-  connectorCatalog.value = ccRes.data || []
-  connectorInstances.value = ciRes.data || []
   marketplace.value = mRes.data || []
   mbtiList.value = mbRes.data || []
   plugins.value = plRes.data || []

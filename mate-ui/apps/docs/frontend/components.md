@@ -82,9 +82,19 @@
 | `MateMessage` / `MateMessageBox` | 可替代 `ElMessage` / `ElMessageBox` 的统一提示与确认框 |
 | `renderMarkdown` | 共享渲染内核（`markdown-it 14.4.0 + KaTeX 0.18.11 + highlight.js`，默认 `html: false` 防 XSS，支持 `fast` 流式模式与 `\[..\]` / `\(..\)` 公式归一） |
 
-## AI 智能体组件套件（18 个 `Ai*` 组件）
+## AI 智能体组件套件（23 个 `Ai*` 组件）
 
-`@matecloud/ui` 导出了 18 个面向智能体工作台的可复用组件（含 6 个基础组件与 12 个新增工作台组件）：
+`@matecloud/ui` 导出了 23 个面向智能体工作台的可复用组件（含 6 个基础组件、12 个工作台组件与 5 个连接器/MCP 组件）：
+
+### 连接器与 MCP 组件（5 个）
+
+| 组件 | 核心职责 | 典型消费场景 |
+| --- | --- | --- |
+| `AiConnectorIcon` | 优先渲染第三方品牌 SVG/PNG 图标，缺省回退品牌配色首字母徽标 | 连接器市场、实例卡、对话抽屉 |
+| `AiConnectorCatalogCard` | 连接器市场卡片（协议/认证/快捷授权徽标、已接入数量） | `ConnectorWorkbenchPanel` |
+| `AiConnectorInstanceCard` | 已接入实例卡片（健康点、熔断倒计时、可见性、默认挂载与启用开关） | `ConnectorWorkbenchPanel` |
+| `AiConnectorToolList` | MCP 工具目录、风险等级、JSON Schema 预览与**在线试运行器** | 工具箱抽屉、对话连接器抽屉 |
+| `AiConnectorHealthBar` | 集群健康统计（健康/熔断数、累计调用、最高 P95、一键重置熔断） | `ConnectorWorkbenchPanel` |
 
 ### 新增工作台组件（12 个）
 

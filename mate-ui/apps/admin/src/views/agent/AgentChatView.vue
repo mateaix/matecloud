@@ -157,6 +157,15 @@
                 <span>{{ s.contentSummary }}</span>
               </div>
 
+              <div
+                v-else-if="s.kind === 'TOOL_RESULT' && s.toolName === 'connector_inject'"
+                class="skill-inject-strip"
+                @click="openDock(s)"
+              >
+                <Plug :size="12" />
+                <span>{{ s.contentSummary }}</span>
+              </div>
+
               <PlanReadyCard
                 v-else-if="s.kind === 'PLAN'"
                 :markdown="s.contentSummary || ''"
@@ -254,6 +263,7 @@
         @clear-queued="queuedMessages = []"
         @open-skills="skillDrawerOpen = true"
         @open-memories="memoryDrawerOpen = true"
+        @open-connectors="connectorDrawerOpen = true"
       />
     </section>
 
@@ -284,13 +294,21 @@
       :agent-code="selectedProfile?.code || ''"
       @changed="reloadMemoriesForCurrent"
     />
+
+    <ChatConnectorDrawer
+      v-model="connectorDrawerOpen"
+      :connectors="connectors"
+      :selected-ids="selectedConnectorIds"
+      @update:selected-ids="(ids: string[]) => (selectedConnectorIds = ids)"
+      @insert-command="(cmd: string) => (draft = cmd)"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, Bot, Brain, Download, FolderGit2, PanelRight, Sparkles, Users } from 'lucide-vue-next'
+import { ArrowDown, Bot, Brain, Download, FolderGit2, PanelRight, Plug, Sparkles, Users } from 'lucide-vue-next'
 import {
   AiGeneratingIndicator,
   AiMemoryStrip,
@@ -323,6 +341,7 @@ import AgentMessageBubble from './components/AgentMessageBubble.vue'
 import AgentSessionSidebar, { type NavScope } from './components/AgentSessionSidebar.vue'
 import ChatSkillDrawer from './components/ChatSkillDrawer.vue'
 import ChatMemoryDrawer from './components/ChatMemoryDrawer.vue'
+import ChatConnectorDrawer from './components/ChatConnectorDrawer.vue'
 import HitlApprovalCard from './components/HitlApprovalCard.vue'
 import PlanReadyCard from './components/PlanReadyCard.vue'
 import AskQuestionCard from './components/AskQuestionCard.vue'
@@ -380,6 +399,8 @@ const SLASH_COMMANDS = [
   { token: '/remember', insert: '/remember ', desc: '存入长期记忆（支持 #标签）' },
   { token: '/memory', insert: '/memory', desc: '查看当前专家长期记忆' },
   { token: '/skills', insert: '/skills', desc: '查看已绑定与可用技能' },
+  { token: '/connectors', insert: '/connectors', desc: '查看可用连接器与工具数' },
+  { token: '/mcp', insert: '/mcp ', desc: '在对话中直接调用 MCP 工具' },
   { token: '/status', insert: '巡检当前平台健康状态与错误日志', desc: '只读平台巡检' },
   { token: '/ops', insert: '/ops 查看所有专家', desc: '自然语言控制面' },
 ]
@@ -408,6 +429,7 @@ const dockOpen = ref(false)
 const dockTab = ref<DockTabKey>('artifact')
 const skillDrawerOpen = ref(false)
 const memoryDrawerOpen = ref(false)
+const connectorDrawerOpen = ref(false)
 const busy = ref(false)
 const draft = ref('')
 const mode = ref<TaskMode>('CHAT')
@@ -439,7 +461,8 @@ const toolSteps = computed(() =>
       (s.kind === 'TOOL_RESULT' || s.kind === 'TOOL_CALL')
       && s.toolName !== 'knowledge_rag'
       && s.toolName !== 'memory_recall'
-      && s.toolName !== 'skill_inject',
+      && s.toolName !== 'skill_inject'
+      && s.toolName !== 'connector_inject',
   ),
 )
 
@@ -449,7 +472,7 @@ const timelineSteps = computed(() =>
       s.kind === 'PLAN'
       || s.kind === 'MESSAGE'
       || s.kind === 'THOUGHT'
-      || (s.kind === 'TOOL_RESULT' && (s.toolName === 'knowledge_rag' || s.toolName === 'memory_recall' || s.toolName === 'skill_inject')),
+      || (s.kind === 'TOOL_RESULT' && (s.toolName === 'knowledge_rag' || s.toolName === 'memory_recall' || s.toolName === 'skill_inject' || s.toolName === 'connector_inject')),
   ),
 )
 
@@ -812,6 +835,11 @@ async function loadBootstrap() {
   knowledgeDocs.value = kRes.data || []
   skills.value = sRes.data || []
   connectors.value = cRes.data || []
+  if (!selectedConnectorIds.value.length) {
+    selectedConnectorIds.value = connectors.value
+      .filter((c) => c.enabled === 1 && c.defaultOpen)
+      .map((c) => c.id)
+  }
 
   const queryTaskId = typeof route.query.taskId === 'string' ? route.query.taskId : ''
   if (queryTaskId) {

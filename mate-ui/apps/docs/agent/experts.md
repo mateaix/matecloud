@@ -54,6 +54,19 @@ image: /screenshots/agent-experts.png
 | `PUT` | `/api/v1/agent/skills/{id}/enabled` | 一键启用/停用技能 |
 | `GET` / `POST` / `DELETE` | `/api/v1/agent/skills/agent/{agentCode}/bind` | 查看、绑定或解绑指定专家的技能包 |
 
+## 分布式连接器与 MCP 运行时
+
+「连接器」页签已升级为基于 **Spring AI 2.1.1 + MCP Java SDK 2.2.1** 的分布式连接器工作台（`ConnectorWorkbenchPanel`），覆盖 **41 个预设连接器 / 9 大分类**（办公协作、知识文档、研发工程、运维观测、效率工具、日程邮件、出行地图、资讯搜索、自托管引擎）以及任意 **自定义 MCP 服务**：
+
+- **三协议原生接入**：`Streamable HTTP`、`SSE`（内置 `SseMessageEndpointValidator` SSRF 校验）、`STDIO`（命令白名单 + `LD_*`/`DYLD_*` 高危变量封禁）以及平台内置 `INTERNAL` 桥接。
+- **Java 21 虚拟线程连接池**：`McpClientPoolManager` 基于 Caffeine L1 活连接池（`maximumSize=256`、`expireAfterAccess=15m`）与 `Semaphore` 并发保护；连接失效或收到集群事件时优雅 `closeGracefully()` 防句柄/子进程泄漏。
+- **分布式一致性与容错**：
+  - **L1/L2 工具目录缓存**：Caffeine L1（5m）+ Redis L2（30m）+ `DistributedLockService` 单飞发现锁，消除多副本惊群。
+  - **跨节点 Pub/Sub 失效**：Redisson `RTopic("mate:agent:connector:events")` 广播 `EVICT`，配置变更/轮换立即在集群全节点失效旧连接与缓存。
+  - **集群级熔断与限流**：Redis `RMap` 共享阶梯熔断（`30s→90s→300s→600s`、P50/P95 延迟遥测、绝对 `cooldownUntilEpochMs` 精确倒计时）+ Redisson `RRateLimiter` QPS 限流。
+- **安全与授权**：凭证 AES-256-GCM 独立 IV 加密落库、编辑留空保留、SSRF/云元数据阻断、DLP 输出脱敏、**OAuth2 PKCE (`S256`)** 一次性 state 与单飞 Token 刷新锁。
+- **对话实时接线**：开启「对话默认挂载（`defaultOpen`）」的连接器自动注入对话上下文；支持 `/connectors` 查看清单与 `/mcp <连接器> <工具> [JSON参数]` 直接调试，高风险 `L2` 工具自动挂起触发 `ApprovalGateAggregate` 人工审批门禁。
+
 ## ACP 外委运行时
 
 工具目录顶部展示外部编程运行时检测状态：

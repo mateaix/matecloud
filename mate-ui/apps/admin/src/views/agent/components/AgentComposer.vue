@@ -206,14 +206,19 @@
             </button>
           </template>
           <div class="pop-body">
-            <div class="pop-title">选择本轮启用连接器</div>
+            <div class="pop-row">
+              <span class="pop-title">选择本轮启用连接器</span>
+              <button type="button" class="pop-link" @click="emit('open-connectors')">管理与调试 →</button>
+            </div>
             <el-checkbox-group
               :model-value="selectedConnectorIds"
               class="pop-checks"
               @update:model-value="(vals: Array<string | number | boolean>) => emit('update:selectedConnectorIds', vals.map(String))"
             >
               <el-checkbox v-for="c in connectors" :key="c.id" :value="c.id">
-                {{ c.name }} ({{ c.kind }})
+                {{ c.displayName || c.name }}
+                <span v-if="c.defaultOpen" class="bound-tag">默认</span>
+                <span v-if="c.cachedToolCount" class="pop-cnt">{{ c.cachedToolCount }} 工具</span>
               </el-checkbox>
             </el-checkbox-group>
             <div v-if="!connectors.length" class="pop-hint">暂无已接入连接器</div>
@@ -348,6 +353,7 @@ const emit = defineEmits<{
   (e: 'clear-queued'): void
   (e: 'open-skills'): void
   (e: 'open-memories'): void
+  (e: 'open-connectors'): void
 }>()
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -784,6 +790,11 @@ function removeConnector(id: string) {
   color: var(--mc-primary, #155aef);
 }
 .pop-hint {
+  font-size: 11px;
+  color: var(--mc-text-muted, #676f83);
+}
+.pop-cnt {
+  margin-left: 4px;
   font-size: 11px;
   color: var(--mc-text-muted, #676f83);
 }
