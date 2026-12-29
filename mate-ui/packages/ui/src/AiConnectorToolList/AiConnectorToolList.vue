@@ -24,8 +24,16 @@
             <AiRiskBadge :level="(tool.riskLevel || 'L0') as any" compact />
             <span v-if="tool.readOnlyHint" class="act-hint">只读</span>
             <span v-if="tool.destructiveHint" class="act-hint is-danger">破坏性</span>
+            <span v-if="allowFilterToggle && !isToolAllowed(tool.name)" class="act-hint is-danger">白名单已禁用</span>
           </div>
           <div class="act-item-actions" @click.stop>
+            <el-switch
+              v-if="allowFilterToggle"
+              :model-value="isToolAllowed(tool.name)"
+              size="small"
+              :aria-label="`允许工具 ${tool.name}`"
+              @change="(val: string | number | boolean) => emit('toggle-allowed', tool.name, Boolean(val))"
+            />
             <el-button v-if="showInsert" size="small" link type="primary" @click="emit('insert', tool)">
               插入指令
             </el-button>
@@ -102,6 +110,8 @@ const props = withDefaults(
     allowInvoke?: boolean
     showRefresh?: boolean
     showInsert?: boolean
+    allowFilterToggle?: boolean
+    allowedTools?: string[]
     invokeHandler?: (toolName: string, args: Record<string, any>) => Promise<AiConnectorToolRunResult>
   }>(),
   {
@@ -109,6 +119,8 @@ const props = withDefaults(
     allowInvoke: true,
     showRefresh: true,
     showInsert: false,
+    allowFilterToggle: false,
+    allowedTools: () => [],
     invokeHandler: undefined,
   },
 )
@@ -116,7 +128,13 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'refresh'): void
   (e: 'insert', tool: AiConnectorToolItem): void
+  (e: 'toggle-allowed', toolName: string, allowed: boolean): void
 }>()
+
+function isToolAllowed(name: string): boolean {
+  if (!props.allowedTools || !props.allowedTools.length) return true
+  return props.allowedTools.includes(name)
+}
 
 const query = ref('')
 const expandedName = ref('')

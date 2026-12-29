@@ -490,6 +490,8 @@ const mentionTargets = computed(() => {
 const SSE_REFRESH_EVENTS = new Set([
   'plan.ready',
   'tool.result',
+  'mcp.tool.start',
+  'mcp.tool.finish',
   'approval.required',
   'approval.decided',
   'approval.im_notified',

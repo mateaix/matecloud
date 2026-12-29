@@ -22,6 +22,7 @@
         />
         <div class="cmd-json-actions">
           <el-button size="small" type="primary" @click="parseJsonImport">解析并填入表单</el-button>
+          <el-button size="small" type="success" :loading="batchImporting" @click="handleBatchImport">一键批量导入全部</el-button>
           <el-button size="small" plain @click="exportCurrentToJson">从表单生成 JSON</el-button>
         </div>
       </div>
@@ -154,6 +155,7 @@ const headers = ref<Array<{ k: string; v: string }>>([])
 const envs = ref<Array<{ k: string; v: string }>>([])
 const testing = ref(false)
 const saving = ref(false)
+const batchImporting = ref(false)
 const probeResult = ref<ConnectorProbeResult | null>(null)
 
 const form = reactive({
@@ -257,6 +259,66 @@ function exportCurrentToJson() {
     ? { command: form.command, args: parseArgs(), env: kvToMap(envs.value) }
     : { transport: form.transportType.toLowerCase(), url: form.endpointUrl, headers: kvToMap(headers.value) }
   jsonDraft.value = JSON.stringify({ mcpServers: { [key]: spec } }, null, 2)
+}
+
+async function handleBatchImport() {
+  let servers: Record<string, any>
+  try {
+    const raw = JSON.parse(jsonDraft.value)
+    servers = raw.mcpServers && typeof raw.mcpServers === 'object' ? raw.mcpServers : raw
+  } catch (e: any) {
+    MateMessage.error(`JSON 解析失败: ${e?.message || e}`)
+    return
+  }
+  const keys = Object.keys(servers)
+  if (!keys.length) {
+    MateMessage.warning('未找到有效的 mcpServers 定义')
+    return
+  }
+  batchImporting.value = true
+  let ok = 0
+  let skipped = 0
+  try {
+    for (const key of keys) {
+      const spec = servers[key] || {}
+      try {
+        if (spec.command) {
+          await agentApi.createCustomMcp({
+            name: key,
+            displayName: spec.display_name || spec.displayName || key,
+            description: spec.description || '',
+            transportType: 'STDIO',
+            command: String(spec.command),
+            args: Array.isArray(spec.args) ? spec.args.map(String) : [],
+            env: spec.env && typeof spec.env === 'object' ? spec.env : {},
+            visibility: form.visibility,
+            defaultOpen: form.defaultOpen,
+          })
+        } else {
+          await agentApi.createCustomMcp({
+            name: key,
+            displayName: spec.display_name || spec.displayName || key,
+            description: spec.description || '',
+            transportType: String(spec.transport || '').toLowerCase() === 'sse' ? 'SSE' : 'STREAMABLE_HTTP',
+            endpointUrl: String(spec.url || spec.endpointUrl || ''),
+            headers: spec.headers && typeof spec.headers === 'object' ? spec.headers : {},
+            visibility: form.visibility,
+            defaultOpen: form.defaultOpen,
+          })
+        }
+        ok++
+      } catch {
+        skipped++
+      }
+    }
+    MateMessage.success(`批量导入完成：成功 ${ok} 个，跳过 ${skipped} 个`)
+    if (ok > 0) {
+      emit('update:modelValue', false)
+      emit('saved')
+    }
+  } finally {
+    batchImporting.value = false
+  }
 }
 
 async function handleTest() {

@@ -93,7 +93,7 @@
 | `AiConnectorIcon` | 优先渲染第三方品牌 SVG/PNG 图标，缺省回退品牌配色首字母徽标 | 连接器市场、实例卡、对话抽屉 |
 | `AiConnectorCatalogCard` | 连接器市场卡片（协议/认证/快捷授权徽标、已接入数量） | `ConnectorWorkbenchPanel` |
 | `AiConnectorInstanceCard` | 已接入实例卡片（健康点、熔断倒计时、可见性、默认挂载与启用开关） | `ConnectorWorkbenchPanel` |
-| `AiConnectorToolList` | MCP 工具目录、风险等级、JSON Schema 预览与**在线试运行器** | 工具箱抽屉、对话连接器抽屉 |
+| `AiConnectorToolList` | MCP 工具目录、风险等级、`allowedTools` **白名单开关**、JSON Schema 预览与**在线试运行器** | MCP 检查器抽屉、对话连接器抽屉 |
 | `AiConnectorHealthBar` | 集群健康统计（健康/熔断数、累计调用、最高 P95、一键重置熔断） | `ConnectorWorkbenchPanel` |
 
 ### 新增工作台组件（12 个）

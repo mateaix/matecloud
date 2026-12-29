@@ -572,6 +572,53 @@ export interface ConnectorOAuthStartResult {
   state: string
 }
 
+export interface ConnectorOAuthDiscoveryResult {
+  found: boolean
+  authorizationEndpoint: string
+  tokenEndpoint: string
+  registrationEndpoint?: string
+  issuer?: string
+  detail?: string
+}
+
+export interface ConnectorResourceDescriptor {
+  uri: string
+  name: string
+  description?: string
+  mimeType?: string
+}
+
+export interface ConnectorResourceContent {
+  uri: string
+  mimeType?: string
+  text: string
+  redacted: boolean
+}
+
+export interface ConnectorPromptDescriptor {
+  name: string
+  description?: string
+  argumentNames: string[]
+}
+
+export interface ConnectorPromptResult {
+  description?: string
+  content: string
+  redacted: boolean
+}
+
+export interface ConnectorAuditLogItem {
+  id: string
+  actorId?: string
+  eventType: string
+  resourceType?: string
+  resourceId?: string
+  severity: string
+  redactedPayload?: string
+  dlpHits?: number
+  createdAt?: string
+}
+
 export interface ConnectorInstanceView {
   id: string
   kind: string
@@ -1128,6 +1175,46 @@ export const agentApi = {
   refreshConnectorOAuth(id: string) {
     return client.post<any, Result<ConnectorOAuthInfo>>(
       `/agent/connectors/${encodeURIComponent(id)}/oauth/refresh`,
+    )
+  },
+  discoverConnectorOAuth(endpointUrl: string) {
+    return client.post<any, Result<ConnectorOAuthDiscoveryResult>>(
+      '/agent/connectors/oauth/discover',
+      { endpointUrl },
+    )
+  },
+  updateConnectorAllowedTools(id: string, allowedTools: string[]) {
+    return client.patch<any, Result<ConnectorInstanceView>>(
+      `/agent/connectors/${encodeURIComponent(id)}/allowed-tools`,
+      allowedTools,
+    )
+  },
+  listConnectorResources(id: string) {
+    return client.get<any, Result<ConnectorResourceDescriptor[]>>(
+      `/agent/connectors/${encodeURIComponent(id)}/resources`,
+    )
+  },
+  readConnectorResource(id: string, uri: string) {
+    return client.post<any, Result<ConnectorResourceContent>>(
+      `/agent/connectors/${encodeURIComponent(id)}/resources/read`,
+      { uri },
+    )
+  },
+  listConnectorPrompts(id: string) {
+    return client.get<any, Result<ConnectorPromptDescriptor[]>>(
+      `/agent/connectors/${encodeURIComponent(id)}/prompts`,
+    )
+  },
+  renderConnectorPrompt(id: string, name: string, args: Record<string, any> = {}) {
+    return client.post<any, Result<ConnectorPromptResult>>(
+      `/agent/connectors/${encodeURIComponent(id)}/prompts/${encodeURIComponent(name)}/render`,
+      args,
+    )
+  },
+  listConnectorAuditLogs(limit = 50) {
+    return client.get<any, Result<ConnectorAuditLogItem[]>>(
+      '/agent/connectors/audit-logs',
+      { params: { limit } },
     )
   },
 

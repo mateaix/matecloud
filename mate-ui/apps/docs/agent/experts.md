@@ -56,16 +56,21 @@ image: /screenshots/agent-experts.png
 
 ## 分布式连接器与 MCP 运行时
 
-「连接器」页签已升级为基于 **Spring AI 2.1.1 + MCP Java SDK 2.2.1** 的分布式连接器工作台（`ConnectorWorkbenchPanel`），覆盖 **41 个预设连接器 / 9 大分类**（办公协作、知识文档、研发工程、运维观测、效率工具、日程邮件、出行地图、资讯搜索、自托管引擎）以及任意 **自定义 MCP 服务**：
+「连接器」页签已升级为基于 **Spring AI 2.1.1 + MCP Java SDK 2.2.1** 的分布式连接器工作台（`ConnectorWorkbenchPanel`），覆盖 **41 个预设连接器 / 9 大分类**（办公协作、知识文档、研发工程、运维观测、效率工具、日程邮件、出行地图、资讯搜索、自托管引擎）以及任意 **自定义 MCP 服务**（支持 `mcpServers` JSON **一键批量导入全部**）：
 
-- **三协议原生接入**：`Streamable HTTP`、`SSE`（内置 `SseMessageEndpointValidator` SSRF 校验）、`STDIO`（命令白名单 + `LD_*`/`DYLD_*` 高危变量封禁）以及平台内置 `INTERNAL` 桥接。
-- **Java 21 虚拟线程连接池**：`McpClientPoolManager` 基于 Caffeine L1 活连接池（`maximumSize=256`、`expireAfterAccess=15m`）与 `Semaphore` 并发保护；连接失效或收到集群事件时优雅 `closeGracefully()` 防句柄/子进程泄漏。
-- **分布式一致性与容错**：
+- **三协议原生接入 + 8 类内置协议网关 SPI**：`Streamable HTTP`、`SSE`（内置 `SseMessageEndpointValidator` SSRF 校验）、`STDIO`（命令白名单 + `LD_*`/`DYLD_*` 高危变量封禁）以及平台内置 `INTERNAL` 桥接；通过 `ConnectorGatewayAdapter` 扩展点直连 `fetch`、`gitea`/`gitlab`/`cnb`、`ragflow`/`weknora`/`dify`、`feishu`/`wecom`/`dingtalk`、`postgres-ro`、`brave-search`/`openalex`、`caldav`、`qq-mail` 8 类协议适配器。
+- **Java 21 虚拟线程连接池与完整 MCP 协议面**：
+  - `McpClientPoolManager` 基于 Caffeine L1 活连接池（`maximumSize=256`、`expireAfterAccess=15m`）、`Semaphore` 并发保护与 **DNS Rebinding 校验**；连接失效或收到集群事件时优雅 `closeGracefully()` 防句柄/子进程泄漏。
+  - 原生支持 **Tools / Resources / Prompts** 全协议面（`resources/read` 限制 64KB 并强制 DLP 脱敏），订阅服务端 `notifications/tools/list_changed` 自动触发集群 `EVICT`。
+  - 工作台内建 **3 页签 MCP 检查器**（工具白名单开关与试运行 / 资源浏览读取 / 提示词参数渲染预览）及「调用审计」视图。
+- **双向 MCP Server 暴露**：`MateAgentMcpServerTools` 通过 `@Tool` 与 `MethodToolCallbackProvider` 向外暴露 `mate_platform_status`、`mate_list_connectors` 与只读 `mate_invoke_connector_readonly`（严格限制 `L0` 风险级）。
+- **分布式一致性与可观测性**：
   - **L1/L2 工具目录缓存**：Caffeine L1（5m）+ Redis L2（30m）+ `DistributedLockService` 单飞发现锁，消除多副本惊群。
   - **跨节点 Pub/Sub 失效**：Redisson `RTopic("mate:agent:connector:events")` 广播 `EVICT`，配置变更/轮换立即在集群全节点失效旧连接与缓存。
   - **集群级熔断与限流**：Redis `RMap` 共享阶梯熔断（`30s→90s→300s→600s`、P50/P95 延迟遥测、绝对 `cooldownUntilEpochMs` 精确倒计时）+ Redisson `RRateLimiter` QPS 限流。
-- **安全与授权**：凭证 AES-256-GCM 独立 IV 加密落库、编辑留空保留、SSRF/云元数据阻断、DLP 输出脱敏、**OAuth2 PKCE (`S256`)** 一次性 state 与单飞 Token 刷新锁。
-- **对话实时接线**：开启「对话默认挂载（`defaultOpen`）」的连接器自动注入对话上下文；支持 `/connectors` 查看清单与 `/mcp <连接器> <工具> [JSON参数]` 直接调试，高风险 `L2` 工具自动挂起触发 `ApprovalGateAggregate` 人工审批门禁。
+  - **Prometheus 指标与安全审计**：`ConnectorObservabilityService` 采集 `mate_agent_mcp_calls_total`、`mate_agent_mcp_latency_seconds`、`mate_agent_mcp_pool_active`，并落库脱敏 `CONNECTOR` 审计记录（`/api/v1/agent/connectors/audit-logs`）。
+- **安全与授权**：凭证 AES-256-GCM 独立 IV 加密落库、编辑留空保留、SSRF/DNS Rebinding/云元数据阻断、DLP 输出脱敏、真实 `AuthHeaders` 部门/工作空间/角色鉴权、`allowedTools` **工具级白名单**（`PATCH /{id}/allowed-tools`），以及 **OAuth2 PKCE (`S256`) + RFC 9728/8414 自动发现端点 + `?format=html` 弹窗回调**（网关已放行 `/api/v1/agent/connectors/oauth/callback`；遇 401/`AUTH` 自动单飞刷新并重试）。
+- **原生函数调用与对话接线**：`DynamicAgentLlmAdapter.chatWithTools` 支持 OpenAI / Ollama / Anthropic 原生 `tool_calls` 多轮闭环（5 跳上限、同名工具别名去重、自动降级回退）并实时推送 `mcp.tool.start` / `mcp.tool.finish` SSE 事件；定时任务（`ScheduledTaskCommandService`）同样自动挂载 `defaultOpen` 连接器；对话中支持 `/connectors` 查看清单与 `/mcp <连接器> <工具> [JSON参数]` 直接调试，高风险 `L2` 工具自动挂起触发 `ApprovalGateAggregate` 人工审批门禁。
 
 ## ACP 外委运行时
 

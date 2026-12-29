@@ -103,6 +103,9 @@
             <el-button v-if="oauthInfo?.hasRefreshToken" size="small" :loading="refreshingOauth" @click="handleRefreshOAuth">
               刷新 Token
             </el-button>
+            <el-button size="small" plain :loading="discoveringOauth" @click="handleDiscoverOAuth">
+              自动发现端点
+            </el-button>
             <el-button size="small" plain @click="oauthFormOpen = !oauthFormOpen">
               {{ oauthFormOpen ? '收起 PKCE 配置' : '发起 PKCE 授权' }}
             </el-button>
@@ -186,7 +189,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { AiConnectorIcon, MateBadge, MateDrawer, MateMessage } from '@matecloud/ui'
 import {
   agentApi,
@@ -215,6 +218,7 @@ const emit = defineEmits<{
 const saving = ref(false)
 const testing = ref(false)
 const refreshingOauth = ref(false)
+const discoveringOauth = ref(false)
 const startingOauth = ref(false)
 const oauthFormOpen = ref(false)
 const probeResult = ref<ConnectorProbeResult | null>(null)
@@ -408,22 +412,66 @@ async function handleRefreshOAuth() {
   }
 }
 
+async function handleDiscoverOAuth() {
+  const target = form.endpointUrl.trim() || props.editing?.endpointUrl || ''
+  if (!target) {
+    MateMessage.warning('请先填写 HTTPS 端点地址')
+    return
+  }
+  discoveringOauth.value = true
+  try {
+    const res = await agentApi.discoverConnectorOAuth(target)
+    if (res.data.found) {
+      oauthDraft.authorizeUrl = res.data.authorizationEndpoint
+      oauthDraft.tokenUrl = res.data.tokenEndpoint
+      oauthFormOpen.value = true
+      MateMessage.success('已通过 RFC 9728/8414 自动填充 OAuth2 端点')
+    } else {
+      oauthFormOpen.value = true
+      MateMessage.info(res.data.detail || '未发现公开元数据，请手动填写')
+    }
+  } finally {
+    discoveringOauth.value = false
+  }
+}
+
 async function handleStartOAuth() {
   if (!props.editing) return
   startingOauth.value = true
   try {
+    const callbackUrl = `${window.location.origin}/api/v1/agent/connectors/oauth/callback?format=html`
     const res = await agentApi.startConnectorOAuth(props.editing.id, {
       authorizeUrl: oauthDraft.authorizeUrl,
       tokenUrl: oauthDraft.tokenUrl,
       clientId: oauthDraft.clientId,
       clientSecret: oauthDraft.clientSecret || undefined,
+      redirectUri: callbackUrl,
     })
-    window.open(res.data.authorizeUrl, '_blank', 'noopener,noreferrer')
+    window.open(res.data.authorizeUrl, '_blank', 'width=620,height=720,noopener,noreferrer')
     MateMessage.success('已打开 OAuth2 PKCE 授权窗口')
   } finally {
     startingOauth.value = false
   }
 }
+
+async function onOAuthMessage(event: MessageEvent) {
+  if (event.origin !== window.location.origin) return
+  const payload = event.data
+  if (!payload || payload.type !== 'mate-connector-oauth') return
+  if (payload.success) {
+    MateMessage.success('OAuth2 授权已完成')
+    if (props.editing && payload.connectorId === props.editing.id) {
+      const res = await agentApi.getConnectorAuthInfo(props.editing.id).catch(() => null)
+      oauthInfo.value = res?.data || null
+    }
+    emit('saved')
+  } else if (payload.message) {
+    MateMessage.warning(`OAuth2 授权失败: ${payload.message}`)
+  }
+}
+
+onMounted(() => window.addEventListener('message', onOAuthMessage))
+onBeforeUnmount(() => window.removeEventListener('message', onOAuthMessage))
 </script>
 
 <style scoped>
