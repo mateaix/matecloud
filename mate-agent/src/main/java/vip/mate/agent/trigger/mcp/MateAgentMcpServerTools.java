@@ -2,12 +2,10 @@ package vip.mate.agent.trigger.mcp;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
-import org.springframework.ai.tool.ToolCallbackProvider;
+import org.springframework.ai.mcp.annotation.McpTool;
+import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
-import org.springframework.ai.tool.method.MethodToolCallbackProvider;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
 import vip.mate.agent.application.command.ConnectorCommandService;
 import vip.mate.agent.application.command.ConnectorRuntimeService;
@@ -29,6 +27,7 @@ public class MateAgentMcpServerTools {
     private final ConnectorRuntimeService runtimeService;
     private final ObjectMapper objectMapper;
 
+    @McpTool(name = "mate_platform_status", description = "Query MateCloud Agent MCP platform health summary and preset count.")
     @Tool(name = "mate_platform_status", description = "Query MateCloud Agent MCP platform health summary and preset count.")
     public String platformStatus() {
         int catalogSize = connectorService.listCatalog().size();
@@ -41,6 +40,7 @@ public class MateAgentMcpServerTools {
         ));
     }
 
+    @McpTool(name = "mate_list_connectors", description = "List enabled tenant-shared connectors and their cached MCP tool counts.")
     @Tool(name = "mate_list_connectors", description = "List enabled tenant-shared connectors and their cached MCP tool counts.")
     public String listConnectors() {
         List<Map<String, Object>> items = connectorService.listAccessibleAggregates().stream()
@@ -57,11 +57,12 @@ public class MateAgentMcpServerTools {
         return toJson(items);
     }
 
+    @McpTool(name = "mate_invoke_connector_readonly", description = "Invoke a read-only (L0) tool on an enabled MateCloud connector.")
     @Tool(name = "mate_invoke_connector_readonly", description = "Invoke a read-only (L0) tool on an enabled MateCloud connector.")
     public String invokeReadOnly(
-            @ToolParam(description = "Connector ID") String connectorId,
-            @ToolParam(description = "Tool name (must be L0 read-only)") String toolName,
-            @ToolParam(description = "JSON object arguments") String argumentsJson) {
+            @McpToolParam(description = "Connector ID") @ToolParam(description = "Connector ID") String connectorId,
+            @McpToolParam(description = "Tool name (must be L0 read-only)") @ToolParam(description = "Tool name (must be L0 read-only)") String toolName,
+            @McpToolParam(description = "JSON object arguments") @ToolParam(description = "JSON object arguments") String argumentsJson) {
         List<ConnectorToolDescriptor> tools = runtimeService.listTools(connectorId, false);
         ConnectorToolDescriptor target = tools.stream()
                 .filter(t -> t.name().equals(toolName))
@@ -92,16 +93,6 @@ public class MateAgentMcpServerTools {
             return objectMapper.writeValueAsString(value);
         } catch (Exception e) {
             return "{}";
-        }
-    }
-
-    @Configuration
-    static class MateAgentMcpServerConfig {
-        @Bean
-        ToolCallbackProvider mateAgentToolCallbackProvider(MateAgentMcpServerTools serverTools) {
-            return MethodToolCallbackProvider.builder()
-                    .toolObjects(serverTools)
-                    .build();
         }
     }
 }
