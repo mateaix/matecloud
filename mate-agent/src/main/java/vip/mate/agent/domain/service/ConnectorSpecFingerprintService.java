@@ -3,10 +3,15 @@ package vip.mate.agent.domain.service;
 import vip.mate.agent.types.enums.ConnectorMcpMode;
 import vip.mate.agent.types.enums.ConnectorTransportType;
 
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -39,8 +44,54 @@ public class ConnectorSpecFingerprintService {
         appendSortedMap(sb, "cred", credentials);
         appendSortedMap(sb, "hdr", headers);
         appendSortedMap(sb, "env", env);
+        if (transport == ConnectorTransportType.STDIO) {
+            appendStdioLocalFileMeta(sb, command, args);
+        }
         sb.append("oauth=").append(sha256Hex(safe(oauthAccessToken))).append('\n');
         return sha256Hex(sb.toString()).substring(0, 32);
+    }
+
+    private void appendStdioLocalFileMeta(StringBuilder sb, String command, List<String> args) {
+        List<String> tokens = new ArrayList<>();
+        if (command != null && !command.isBlank()) {
+            tokens.add(command.trim());
+        }
+        if (args != null) {
+            for (String a : args) {
+                if (a != null && !a.isBlank()) {
+                    tokens.add(a.trim());
+                }
+            }
+        }
+        Set<String> seen = new HashSet<>();
+        List<String> entries = new ArrayList<>();
+        for (String token : tokens) {
+            String candidate = token;
+            if (candidate.startsWith("-")) {
+                int eq = candidate.indexOf('=');
+                if (eq < 0) {
+                    continue;
+                }
+                candidate = candidate.substring(eq + 1).trim();
+            }
+            if (candidate.isEmpty() || !seen.add(candidate)) {
+                continue;
+            }
+            if (!candidate.contains("/") && !candidate.contains("\\") && !candidate.contains(".")) {
+                continue;
+            }
+            try {
+                File f = new File(candidate);
+                if (f.isFile()) {
+                    entries.add(candidate + "|" + f.lastModified() + "|" + f.length());
+                }
+            } catch (SecurityException ignored) {
+            }
+        }
+        Collections.sort(entries);
+        for (String entry : entries) {
+            sb.append("file=").append(entry).append('\n');
+        }
     }
 
     private void appendSortedMap(StringBuilder sb, String prefix, Map<String, String> map) {

@@ -19,9 +19,13 @@ import vip.mate.agent.application.command.ConnectorCommandService.CustomMcpSaveC
 import vip.mate.agent.application.command.ConnectorCommandService.DraftTestCommand;
 import vip.mate.agent.application.command.ConnectorCommandService.UpdateConnectorCommand;
 import vip.mate.agent.application.command.ConnectorCommandService.VisibilityUpdateCommand;
+import vip.mate.agent.application.command.ConnectorRuntimeService;
 import vip.mate.agent.domain.model.valobj.ConnectorCatalogEntry;
 import vip.mate.agent.domain.model.valobj.ConnectorCategorySummary;
+import vip.mate.agent.domain.model.valobj.ConnectorHealthEntry;
 import vip.mate.agent.domain.model.valobj.ConnectorProbeResult;
+import vip.mate.agent.domain.model.valobj.ConnectorToolDescriptor;
+import vip.mate.agent.domain.model.valobj.ConnectorToolInvokeResult;
 import vip.mate.agent.types.enums.ConnectorMcpMode;
 import vip.mate.base.result.Result;
 
@@ -34,6 +38,7 @@ import java.util.Map;
 public class AgentConnectorController {
 
     private final ConnectorCommandService service;
+    private final ConnectorRuntimeService runtimeService;
 
     @GetMapping("/catalog")
     @SaCheckPermission("agent:expert:list")
@@ -91,7 +96,37 @@ public class AgentConnectorController {
     @PostMapping("/{id}/probe")
     @SaCheckPermission("agent:expert:list")
     public Result<ConnectorProbeResult> probe(@PathVariable String id) {
-        return Result.ok(service.probe(id));
+        return Result.ok(runtimeService.probeAndSyncCache(id));
+    }
+
+    @GetMapping("/{id}/tools")
+    @SaCheckPermission("agent:expert:list")
+    public Result<List<ConnectorToolDescriptor>> tools(
+            @PathVariable String id,
+            @RequestParam(defaultValue = "false") boolean refresh) {
+        return Result.ok(runtimeService.listTools(id, refresh));
+    }
+
+    @PostMapping("/{id}/tools/{toolName}/invoke")
+    @SaCheckPermission("agent:expert:edit")
+    public Result<ConnectorToolInvokeResult> invokeTool(
+            @PathVariable String id,
+            @PathVariable String toolName,
+            @RequestBody(required = false) Map<String, Object> arguments) {
+        return Result.ok(runtimeService.invokeTool(id, toolName, arguments));
+    }
+
+    @GetMapping("/health")
+    @SaCheckPermission("agent:expert:list")
+    public Result<List<ConnectorHealthEntry>> health() {
+        return Result.ok(runtimeService.healthSnapshot());
+    }
+
+    @PostMapping("/health/reset")
+    @SaCheckPermission("agent:expert:edit")
+    public Result<Void> resetHealth(@RequestParam(required = false) String connectorId) {
+        runtimeService.resetHealth(connectorId);
+        return Result.ok();
     }
 
     @PostMapping("/test-draft")
