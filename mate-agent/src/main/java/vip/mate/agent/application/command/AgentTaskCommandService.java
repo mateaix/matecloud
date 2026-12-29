@@ -98,7 +98,14 @@ public class AgentTaskCommandService {
     @Lazy
     private ControlPlaneCommandService controlPlaneService;
 
+    @Autowired(required = false)
+    private ConnectorCommandService connectorCommandService;
+
+    @Autowired(required = false)
+    private ConnectorRuntimeService connectorRuntimeService;
+
     private static final Pattern HASH_TAG = Pattern.compile("#([\\p{L}0-9_-]{1,24})");
+    private static final Pattern MCP_CALL_BLOCK = Pattern.compile("```mcp_call\\s*([\\s\\S]*?)```", Pattern.CASE_INSENSITIVE);
 
     public record CreateTaskCommand(
             String agentCode,
@@ -497,6 +504,9 @@ public class AgentTaskCommandService {
                                                        String toolName, ToolRiskLevel riskLevel,
                                                        Map<String, Object> args) {
         String argsJson = toJson(args);
+        if (toolName != null && toolName.startsWith("mcp:") && connectorRuntimeService != null) {
+            return executeMcpToolInternal(task, profile, toolName, riskLevel, args);
+        }
         ToolExecutionResult result = toolPort.invoke(toolName, args);
         OffloadedPayload offloaded = offloadService.offload(toolName, result.rawPayload());
         int tokenCost = Math.max(20, (offloaded.contentSummary() == null ? 0 : offloaded.contentSummary().length()) / 4);
@@ -527,6 +537,8 @@ public class AgentTaskCommandService {
                     - `/memory` — 查看当前专家可见/置顶记忆
                     - `/skills` — 查看当前专家已绑定及可用技能包
                     - `/skill <skillCode> <问题>` — 临时挂载指定技能执行真实对话
+                    - `/connectors` — 查看可用连接器、健康状态与缓存工具数
+                    - `/mcp <连接器ID或名称> <工具名> [JSON参数]` — 调用 MCP 工具（L2 风险自动触发审批）
                     - `/ops <自然语言指令>` — 调用控制面自然语言操作
                     - `/status` — 触发平台只读巡检工具采集健康证据
                     """.trim();
@@ -550,6 +562,30 @@ public class AgentTaskCommandService {
                         .append("（重要度 ").append(m.getImportance()).append("/10）\n");
             }
             return completeWithSlashReply(task, profile, "slash_memory", sb.toString().trim());
+        }
+        if (text.equalsIgnoreCase("/connectors") || text.equalsIgnoreCase("/mcp")) {
+            if (connectorCommandService == null) {
+                return completeWithSlashReply(task, profile, "slash_connectors", "连接器服务未启用。");
+            }
+            var list = connectorCommandService.listAccessibleAggregates();
+            if (list.isEmpty()) {
+                return completeWithSlashReply(task, profile, "slash_connectors",
+                        "暂无已接入连接器，请前往「专家与团队 → 连接器」完成配置接入。");
+            }
+            StringBuilder sb = new StringBuilder("### 可用外部连接器清单\n");
+            for (var c : list) {
+                String statusIcon = c.isEnabled() ? "🟢" : "⚪";
+                sb.append("- ").append(statusIcon).append(" **").append(c.getDisplayName() != null ? c.getDisplayName() : c.getName())
+                        .append("** (`id=").append(c.getId()).append("`, `").append(c.getKind()).append("`, ")
+                        .append(c.getTransportType()).append(")")
+                        .append(c.isDefaultOpen() ? " · `默认挂载`" : "")
+                        .append(" · 缓存工具 ").append(c.getCachedToolCount() == null ? 0 : c.getCachedToolCount()).append(" 个\n");
+            }
+            sb.append("\n使用 `/mcp <连接器ID或名称> <工具名> {\"参数\":\"值\"}` 可在对话中直接调试调用。");
+            return completeWithSlashReply(task, profile, "slash_connectors", sb.toString().trim());
+        }
+        if (text.startsWith("/mcp ")) {
+            return handleMcpSlashCommand(task, profile, text.substring("/mcp ".length()).trim());
         }
         if (text.equalsIgnoreCase("/skills")) {
             if (skillService == null) {
@@ -690,6 +726,16 @@ public class AgentTaskCommandService {
             publishTaskEvent(task, "tool.result", profile.getId(), profile.getName(),
                     Map.of("toolName", "memory_recall", "contentSummary", summary, "offloaded", true));
         }
+        if (!ctx.activeConnectors().isEmpty()) {
+            int totalTools = ctx.activeConnectors().stream().mapToInt(c -> c.toolCount()).sum();
+            String names = ctx.activeConnectors().stream().map(c -> c.name()).reduce((a, b) -> a + "、" + b).orElse("");
+            String summary = "已挂载 " + ctx.activeConnectors().size() + " 个连接器（" + totalTools + " 个 MCP 工具）：" + names;
+            appendStep(task, profile.getId(), profile.getName(), StepKind.TOOL_RESULT,
+                    "connector_inject", ToolRiskLevel.L0, toJson(Map.of("connectors", ctx.activeConnectorNames())),
+                    summary, toJson(ctx.activeConnectors()), "SUCCEEDED", 2L, 12);
+            publishTaskEvent(task, "tool.result", profile.getId(), profile.getName(),
+                    Map.of("toolName", "connector_inject", "contentSummary", summary, "offloaded", true));
+        }
         return ctx;
     }
 
@@ -741,8 +787,34 @@ public class AgentTaskCommandService {
                     + "## 本轮平台只读诊断证据\n" + String.join("\n", evidence);
         }
 
-        List<LlmChatMessage> history = buildChatHistory(task.getId(), profile, ctx.attachmentUserPrompt());
+        List<LlmChatMessage> history = new ArrayList<>(buildChatHistory(task.getId(), profile, ctx.attachmentUserPrompt()));
         LlmChatResult res = llmPort.chat(profile, opts.modelCode(), extraContext, history);
+        int maxMcpHops = ctx.activeConnectors().isEmpty() ? 0 : 3;
+        for (int hop = 0; hop < maxMcpHops; hop++) {
+            Matcher m = MCP_CALL_BLOCK.matcher(res.content() == null ? "" : res.content());
+            if (!m.find()) {
+                break;
+            }
+            Map<String, Object> callSpec = parseJsonMap(m.group(1).trim());
+            String connId = String.valueOf(callSpec.getOrDefault("connectorId", "")).trim();
+            String remoteTool = String.valueOf(callSpec.getOrDefault("toolName", "")).trim();
+            if (connId.isBlank() || remoteTool.isBlank()) {
+                break;
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> toolArgs = callSpec.get("arguments") instanceof Map<?, ?> rawMap
+                    ? (Map<String, Object>) rawMap : Map.of();
+            ToolInvocationOutcome outcome = invokeMcpToolWithGovernance(task, profile, connId, remoteTool, toolArgs);
+            if ("WAITING_APPROVAL".equals(outcome.status())) {
+                return;
+            }
+            history.add(new LlmChatMessage("assistant", res.content()));
+            history.add(new LlmChatMessage("user",
+                    "[MCP 工具返回 `" + remoteTool + "`]:\n"
+                            + (outcome.step() == null ? "" : outcome.step().getContentSummary())
+                            + "\n请基于以上真实工具结果继续作答，不要重复调用同一工具。"));
+            res = llmPort.chat(profile, opts.modelCode(), extraContext, history);
+        }
         if (res.reasoning() != null && !res.reasoning().isBlank()) {
             appendStep(task, profile.getId(), profile.getName(), StepKind.THOUGHT,
                     res.providerCode() + "/" + res.model(), ToolRiskLevel.L0,
@@ -792,6 +864,123 @@ public class AgentTaskCommandService {
             }
         }
         return recent;
+    }
+
+    private boolean handleMcpSlashCommand(AgentTaskAggregate task, AgentProfileAggregate profile, String body) {
+        if (connectorCommandService == null || connectorRuntimeService == null) {
+            return completeWithSlashReply(task, profile, "slash_mcp", "连接器运行时未启用。");
+        }
+        String[] parts = body.split("\\s+", 3);
+        if (parts.length < 2) {
+            return completeWithSlashReply(task, profile, "slash_mcp",
+                    "用法：`/mcp <连接器ID或名称> <工具名> [JSON参数]`，可先用 `/connectors` 查看可用连接器。");
+        }
+        String target = parts[0].trim();
+        String toolName = parts[1].trim();
+        Map<String, Object> args = parts.length >= 3 ? parseJsonMap(parts[2].trim()) : Map.of();
+        ToolInvocationOutcome outcome = invokeMcpToolWithGovernance(task, profile, target, toolName, args);
+        if ("WAITING_APPROVAL".equals(outcome.status())) {
+            return true;
+        }
+        String reply = outcome.step() != null && "SUCCEEDED".equals(outcome.step().getStatus())
+                ? "### MCP 工具调用成功 (`" + toolName + "`)\n\n" + outcome.step().getContentSummary()
+                : "### MCP 工具调用失败 (`" + toolName + "`)\n\n" + (outcome.step() == null ? "未知错误" : outcome.step().getContentSummary());
+        return completeWithSlashReply(task, profile, "slash_mcp", reply);
+    }
+
+    public ToolInvocationOutcome invokeMcpToolWithGovernance(AgentTaskAggregate task, AgentProfileAggregate profile,
+                                                             String connectorIdOrName, String remoteToolName,
+                                                             Map<String, Object> args) {
+        var resolved = connectorCommandService.listAccessibleAggregates().stream()
+                .filter(c -> c.getId().equals(connectorIdOrName)
+                        || connectorIdOrName.equalsIgnoreCase(c.getName())
+                        || connectorIdOrName.equalsIgnoreCase(c.getKind()))
+                .findFirst()
+                .orElse(null);
+        if (resolved == null) {
+            AgentStepEntity errStep = appendStep(task, profile.getId(), profile.getName(), StepKind.TOOL_RESULT,
+                    "mcp:unknown:" + remoteToolName, ToolRiskLevel.L0, toJson(args),
+                    "未找到可访问的连接器: " + connectorIdOrName, null, "FAILED", 0L, 0);
+            return new ToolInvocationOutcome("FAILED", errStep, null);
+        }
+        ToolRiskLevel risk = ToolRiskLevel.L1;
+        String descText = "外部 MCP 工具 " + remoteToolName;
+        try {
+            var tools = connectorRuntimeService.listTools(resolved.getId(), false);
+            for (var t : tools) {
+                if (t.name().equals(remoteToolName)) {
+                    risk = ToolRiskLevel.valueOf(t.riskLevel());
+                    if (t.description() != null && !t.description().isBlank()) {
+                        descText = t.description();
+                    }
+                    break;
+                }
+            }
+        } catch (Exception ignored) {
+            String lower = remoteToolName.toLowerCase();
+            if (lower.contains("delete") || lower.contains("drop") || lower.contains("exec") || lower.contains("deploy")) {
+                risk = ToolRiskLevel.L2;
+            }
+        }
+        String qualifiedTool = "mcp:" + resolved.getId() + ":" + remoteToolName;
+        boolean needsApproval = (risk == ToolRiskLevel.L2)
+                || (task.getHitlPolicy() == HitlPolicy.STRICT && risk != ToolRiskLevel.L0);
+        String argsJson = toJson(args);
+        if (needsApproval) {
+            task.pauseForApproval();
+            taskRepository.update(task);
+            AgentStepEntity step = appendStep(task, profile.getId(), profile.getName(),
+                    StepKind.APPROVAL, qualifiedTool, risk, argsJson,
+                    "高风险 MCP 工具调用等待人工审批：" + resolved.getDisplayName() + " / " + remoteToolName,
+                    null, "PENDING", 0L, 40);
+            ApprovalGateAggregate gate = ApprovalGateAggregate.createPending(
+                    SnowflakeUtil.newSnowflakeId(),
+                    task.getTenantId(),
+                    task.getId(),
+                    step.getId(),
+                    profile.getId(),
+                    qualifiedTool,
+                    risk,
+                    "MCP 审批：" + resolved.getDisplayName() + " · " + remoteToolName,
+                    descText,
+                    argsJson,
+                    "外部系统变更请在对应平台核查回滚"
+            );
+            approvalRepository.save(gate);
+            publishTaskEvent(task, "approval.required", profile.getId(), profile.getName(),
+                    Map.of("approvalId", gate.getId(), "toolName", qualifiedTool,
+                            "riskLevel", risk.name(), "title", gate.getTitle(),
+                            "status", task.getStatus().name()));
+            return new ToolInvocationOutcome("WAITING_APPROVAL", step, gate);
+        }
+        AgentStepEntity step = executeMcpToolInternal(task, profile, qualifiedTool, risk, args);
+        return new ToolInvocationOutcome(step.getStatus(), step, null);
+    }
+
+    private AgentStepEntity executeMcpToolInternal(AgentTaskAggregate task, AgentProfileAggregate profile,
+                                                   String qualifiedTool, ToolRiskLevel riskLevel,
+                                                   Map<String, Object> args) {
+        String[] segments = qualifiedTool.split(":", 3);
+        if (segments.length < 3) {
+            return appendStep(task, profile.getId(), profile.getName(), StepKind.TOOL_RESULT,
+                    qualifiedTool, riskLevel, toJson(args), "无效的 MCP 工具标识: " + qualifiedTool,
+                    null, "FAILED", 0L, 0);
+        }
+        String connectorId = segments[1];
+        String remoteTool = segments[2];
+        var res = connectorRuntimeService.invokeTool(connectorId, remoteTool, args == null ? Map.of() : args);
+        OffloadedPayload offloaded = offloadService.offload(qualifiedTool, res.output());
+        int tokenCost = Math.max(15, (offloaded.contentSummary() == null ? 0 : offloaded.contentSummary().length()) / 4);
+        AgentStepEntity step = appendStep(task, profile.getId(), profile.getName(),
+                StepKind.TOOL_RESULT, qualifiedTool, riskLevel, toJson(args),
+                offloaded.contentSummary(), offloaded.artifactJson(),
+                res.success() ? "SUCCEEDED" : "FAILED", res.latencyMs(), tokenCost);
+        publishTaskEvent(task, "tool.result", profile.getId(), profile.getName(),
+                Map.of("stepId", step.getId(), "toolName", qualifiedTool,
+                        "riskLevel", riskLevel == null ? "L1" : riskLevel.name(),
+                        "contentSummary", offloaded.contentSummary() == null ? "" : offloaded.contentSummary(),
+                        "redacted", res.redacted(), "latencyMs", res.latencyMs()));
+        return step;
     }
 
     private boolean isUserMessage(AgentStepEntity s, AgentProfileAggregate profile) {

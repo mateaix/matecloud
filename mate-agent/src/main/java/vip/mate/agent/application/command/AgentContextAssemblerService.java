@@ -1,26 +1,32 @@
 package vip.mate.agent.application.command;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import vip.mate.agent.application.command.ConnectorCommandService.ConnectorInstanceView;
 import vip.mate.agent.domain.model.aggregate.AgentAttachmentAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentProjectAggregate;
+import vip.mate.agent.domain.model.aggregate.ConnectorInstanceAggregate;
 import vip.mate.agent.domain.model.aggregate.SkillPackageAggregate;
 import vip.mate.agent.domain.model.entity.AgentSkillBindingEntity;
+import vip.mate.agent.domain.model.valobj.ConnectorToolDescriptor;
 import vip.mate.agent.domain.model.valobj.KnowledgeSearchHit;
 import vip.mate.agent.domain.model.valobj.MemoryRecallHit;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * Assembles live turn context (project workspace, skill templates, tiered memory,
- * knowledge RAG citations, connectors, and uploaded attachment snippets) for
- * real multi-turn agent chat and team collaboration.
+ * knowledge RAG citations, default-open + selected MCP connectors with cached tool
+ * schemas, and uploaded attachment snippets) for real multi-turn agent chat.
  */
 @Slf4j
 @Service
@@ -28,6 +34,8 @@ import java.util.Set;
 public class AgentContextAssemblerService {
 
     private static final int MAX_ATTACHMENT_CONTEXT_CHARS = 12000;
+    private static final int MAX_TOOLS_PER_CONNECTOR_IN_PROMPT = 16;
+    private static final TypeReference<List<ConnectorToolDescriptor>> TOOL_LIST_TYPE = new TypeReference<>() {};
 
     private final SkillPackageCommandService skillService;
     private final KnowledgeAndQuotaService knowledgeService;
@@ -35,6 +43,12 @@ public class AgentContextAssemblerService {
     private final ConnectorCommandService connectorService;
     private final AgentProjectCommandService projectService;
     private final AgentAttachmentCommandService attachmentService;
+
+    @Autowired(required = false)
+    private ConnectorRuntimeService connectorRuntimeService;
+
+    @Autowired(required = false)
+    private ObjectMapper objectMapper;
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TurnContextOptions(
@@ -54,16 +68,34 @@ public class AgentContextAssemblerService {
         }
     }
 
+    public record ActiveConnectorSummary(
+            String id,
+            String name,
+            String kind,
+            String transportType,
+            boolean defaultOpen,
+            int toolCount,
+            List<String> toolNames
+    ) {}
+
     public record AssembledContext(
             String extraSystemContext,
             String attachmentUserPrompt,
             List<KnowledgeSearchHit> knowledgeHits,
             List<MemoryRecallHit> memoryHits,
             List<String> activeSkillCodes,
-            List<String> activeConnectorNames
+            List<String> activeConnectorNames,
+            List<ActiveConnectorSummary> activeConnectors
     ) {
+        public AssembledContext(String extraSystemContext, String attachmentUserPrompt,
+                                List<KnowledgeSearchHit> knowledgeHits, List<MemoryRecallHit> memoryHits,
+                                List<String> activeSkillCodes, List<String> activeConnectorNames) {
+            this(extraSystemContext, attachmentUserPrompt, knowledgeHits, memoryHits,
+                    activeSkillCodes, activeConnectorNames, List.of());
+        }
+
         public static AssembledContext empty() {
-            return new AssembledContext("", "", List.of(), List.of(), List.of(), List.of());
+            return new AssembledContext("", "", List.of(), List.of(), List.of(), List.of(), List.of());
         }
     }
 
@@ -74,6 +106,7 @@ public class AgentContextAssemblerService {
         List<MemoryRecallHit> memoryHits = List.of();
         List<String> activeSkillCodes = new ArrayList<>();
         List<String> activeConnectorNames = new ArrayList<>();
+        List<ActiveConnectorSummary> activeConnectors = new ArrayList<>();
 
         // 1. Project context
         if (opts.projectCode() != null && !opts.projectCode().isBlank()) {
@@ -130,7 +163,7 @@ public class AgentContextAssemblerService {
                         }
                     }
                 }
-                if (skillBuf.length() > 0) {
+                if (!skillBuf.isEmpty()) {
                     sys.append("## 已挂载技能包\n").append(skillBuf);
                 }
             }
@@ -174,26 +207,62 @@ public class AgentContextAssemblerService {
             }
         }
 
-        // 5. Selected connector capabilities
-        if (opts.connectorIds() != null && !opts.connectorIds().isEmpty()) {
-            try {
-                Set<String> idSet = new LinkedHashSet<>(opts.connectorIds());
-                List<ConnectorInstanceView> matched = connectorService.listInstances().stream()
-                        .filter(c -> idSet.contains(c.id()) || idSet.contains(c.kind()))
-                        .toList();
-                if (!matched.isEmpty()) {
-                    sys.append("## 已启用外部连接器上下文\n");
-                    for (ConnectorInstanceView c : matched) {
-                        activeConnectorNames.add(c.name());
-                        sys.append("- ").append(c.name()).append(" (`").append(c.kind()).append("`, 模式 ")
-                                .append(c.mcpMode()).append(", 状态 ").append(c.enabled() != null && c.enabled() == 1 ? "启用" : "停用")
-                                .append(")\n");
+        // 5. Enabled connectors (merge turn-selected connectorIds + tenant-visible defaultOpen=1)
+        try {
+            Set<String> idSet = new LinkedHashSet<>();
+            if (opts.connectorIds() != null) {
+                for (String cid : opts.connectorIds()) {
+                    if (cid != null && !cid.isBlank()) {
+                        idSet.add(cid.trim());
+                    }
+                }
+            }
+            Map<String, ConnectorInstanceAggregate> matched = new LinkedHashMap<>();
+            for (ConnectorInstanceAggregate c : connectorService.listAccessibleAggregates()) {
+                if (!c.isEnabled()) {
+                    continue;
+                }
+                boolean selected = idSet.contains(c.getId()) || idSet.contains(c.getKind()) || idSet.contains(c.getName());
+                if (selected || c.isDefaultOpen()) {
+                    matched.putIfAbsent(c.getId(), c);
+                }
+            }
+            if (!matched.isEmpty()) {
+                sys.append("## 已挂载外部连接器与 MCP 工具\n");
+                sys.append("如需调用下列 MCP 工具，请单独输出一个 ```mcp_call 代码块，JSON 格式为：")
+                        .append("`{\"connectorId\":\"<id>\",\"toolName\":\"<name>\",\"arguments\":{...}}`。\n\n");
+                for (ConnectorInstanceAggregate c : matched.values()) {
+                    String display = (c.getDisplayName() == null || c.getDisplayName().isBlank()) ? c.getName() : c.getDisplayName();
+                    activeConnectorNames.add(display);
+                    List<ConnectorToolDescriptor> tools = resolveCachedTools(c);
+                    List<String> toolNames = tools.stream().map(ConnectorToolDescriptor::name).toList();
+                    activeConnectors.add(new ActiveConnectorSummary(
+                            c.getId(), display, c.getKind(),
+                            c.getTransportType() == null ? "" : c.getTransportType().name(),
+                            c.isDefaultOpen(), tools.size(), toolNames
+                    ));
+                    sys.append("### ").append(display).append(" (`id=").append(c.getId())
+                            .append("`, `kind=").append(c.getKind())
+                            .append("`, `mode=").append(c.getMcpMode()).append("`")
+                            .append(c.isDefaultOpen() ? ", 默认挂载" : "").append(")\n");
+                    if (!tools.isEmpty()) {
+                        int limit = Math.min(MAX_TOOLS_PER_CONNECTOR_IN_PROMPT, tools.size());
+                        for (int i = 0; i < limit; i++) {
+                            ConnectorToolDescriptor t = tools.get(i);
+                            sys.append("- `").append(t.name()).append("` [").append(t.riskLevel()).append("]：")
+                                    .append(truncate(t.description(), 140)).append("\n");
+                        }
+                        if (tools.size() > limit) {
+                            sys.append("- ...其余 ").append(tools.size() - limit).append(" 个工具可通过 `/mcp` 调用\n");
+                        }
+                    } else {
+                        sys.append("- 尚未缓存工具目录，可先在连接器工作台点击「探测」。\n");
                     }
                     sys.append("\n");
                 }
-            } catch (Exception e) {
-                log.debug("[mate-agent-ctx] connector assembly skipped: {}", e.getMessage());
             }
+        } catch (Exception e) {
+            log.debug("[mate-agent-ctx] connector assembly skipped: {}", e.getMessage());
         }
 
         // 6. Uploaded attachment content (appended to current user prompt)
@@ -230,8 +299,29 @@ public class AgentContextAssemblerService {
                 knowledgeHits,
                 memoryHits,
                 activeSkillCodes,
-                activeConnectorNames
+                activeConnectorNames,
+                activeConnectors
         );
+    }
+
+    private List<ConnectorToolDescriptor> resolveCachedTools(ConnectorInstanceAggregate c) {
+        if (connectorRuntimeService != null) {
+            List<ConnectorToolDescriptor> fast = connectorRuntimeService.listCachedToolsFast(c);
+            if (!fast.isEmpty()) {
+                return fast;
+            }
+        }
+        String json = c.getCachedToolsJson();
+        if (json == null || json.isBlank() || "[]".equals(json.trim())) {
+            return List.of();
+        }
+        try {
+            ObjectMapper om = objectMapper != null ? objectMapper : new ObjectMapper();
+            List<ConnectorToolDescriptor> parsed = om.readValue(json, TOOL_LIST_TYPE);
+            return parsed == null ? List.of() : parsed;
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 
     private String truncate(String s, int max) {

@@ -19,6 +19,10 @@ import vip.mate.agent.application.command.ConnectorCommandService.CustomMcpSaveC
 import vip.mate.agent.application.command.ConnectorCommandService.DraftTestCommand;
 import vip.mate.agent.application.command.ConnectorCommandService.UpdateConnectorCommand;
 import vip.mate.agent.application.command.ConnectorCommandService.VisibilityUpdateCommand;
+import vip.mate.agent.application.command.ConnectorOAuthService;
+import vip.mate.agent.application.command.ConnectorOAuthService.ConnectorOAuthInfo;
+import vip.mate.agent.application.command.ConnectorOAuthService.OAuthStartRequest;
+import vip.mate.agent.application.command.ConnectorOAuthService.OAuthStartResult;
 import vip.mate.agent.application.command.ConnectorRuntimeService;
 import vip.mate.agent.domain.model.valobj.ConnectorCatalogEntry;
 import vip.mate.agent.domain.model.valobj.ConnectorCategorySummary;
@@ -39,6 +43,7 @@ public class AgentConnectorController {
 
     private final ConnectorCommandService service;
     private final ConnectorRuntimeService runtimeService;
+    private final ConnectorOAuthService oauthService;
 
     @GetMapping("/catalog")
     @SaCheckPermission("agent:expert:list")
@@ -127,6 +132,31 @@ public class AgentConnectorController {
     public Result<Void> resetHealth(@RequestParam(required = false) String connectorId) {
         runtimeService.resetHealth(connectorId);
         return Result.ok();
+    }
+
+    // === OAuth2 PKCE Lifecycle ===
+
+    @GetMapping("/{id}/auth-info")
+    @SaCheckPermission("agent:expert:list")
+    public Result<ConnectorOAuthInfo> authInfo(@PathVariable String id) {
+        return Result.ok(oauthService.getAuthInfo(id));
+    }
+
+    @PostMapping("/{id}/oauth/start")
+    @SaCheckPermission("agent:expert:edit")
+    public Result<OAuthStartResult> startOAuth(@PathVariable String id, @RequestBody OAuthStartRequest req) {
+        return Result.ok(oauthService.startOAuth(id, req));
+    }
+
+    @GetMapping("/oauth/callback")
+    public Result<ConnectorOAuthInfo> oauthCallback(@RequestParam String state, @RequestParam String code) {
+        return Result.ok(oauthService.handleCallback(state, code));
+    }
+
+    @PostMapping("/{id}/oauth/refresh")
+    @SaCheckPermission("agent:expert:edit")
+    public Result<ConnectorOAuthInfo> refreshOAuth(@PathVariable String id) {
+        return Result.ok(oauthService.refreshToken(id));
     }
 
     @PostMapping("/test-draft")
