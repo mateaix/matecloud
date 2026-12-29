@@ -227,6 +227,15 @@ public class McpClientPoolManager {
                 .requestTimeout(timeout)
                 .initializationTimeout(timeout)
                 .enableCallToolSchemaCaching(true)
+                .toolsChangeConsumer(updated -> {
+                    log.info("[mate-agent-mcp] tools/list_changed received for {} ({} tools), broadcasting evict",
+                            spec.connectorId(), updated == null ? 0 : updated.size());
+                    if (clusterSyncPort != null) {
+                        clusterSyncPort.broadcastEvict(spec.tenantId(), spec.connectorId(), "TOOLS_LIST_CHANGED");
+                    } else {
+                        evict(spec.tenantId(), spec.connectorId());
+                    }
+                })
                 .build();
         try {
             client.initialize();
@@ -259,6 +268,12 @@ public class McpClientPoolManager {
                 spec.endpointUrl(), requireHttps, allowPrivateGateway, allowLoopbackForTest);
         if (!urlCheck.valid()) {
             throw new SecurityException(urlCheck.reason());
+        }
+        if (!allowLoopbackForTest) {
+            var dnsCheck = securityPolicy.validateResolvedAddresses(spec.endpointUrl(), allowPrivateGateway);
+            if (!dnsCheck.valid()) {
+                throw new SecurityException(dnsCheck.reason());
+            }
         }
 
         URI uri = URI.create(spec.endpointUrl());

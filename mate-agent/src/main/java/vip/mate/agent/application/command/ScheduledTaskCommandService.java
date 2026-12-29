@@ -101,7 +101,8 @@ public class ScheduledTaskCommandService {
                         agg.getPrompt(),
                         TaskMode.AUTO,
                         HitlPolicy.AUTO
-                ));
+                ),
+                AgentContextAssemblerService.TurnContextOptions.empty());
         LocalDateTime next = cronService.nextFireTime(agg.getCronExpression(), LocalDateTime.now());
         agg.recordExecution(task.getId(), task.getStatus().name(), next);
         scheduleRepository.update(agg);

@@ -102,6 +102,38 @@ public class ConnectorSecurityPolicyService {
         return ValidationResult.ok();
     }
 
+    public ValidationResult validateResolvedAddresses(String rawUrl, boolean allowPrivateGateway) {
+        URI uri;
+        try {
+            uri = URI.create(rawUrl.trim());
+        } catch (IllegalArgumentException e) {
+            return ValidationResult.deny("无效的 URL 格式");
+        }
+        String host = uri.getHost();
+        if (host == null || host.isBlank()) {
+            return ValidationResult.deny("URL 缺少有效主机名");
+        }
+        String cleanHost = host.toLowerCase(Locale.ROOT).replaceAll("\\.+$", "");
+        if (isBlockedHost(cleanHost, allowPrivateGateway)) {
+            return ValidationResult.deny("SSRF 安全拦截：禁止访问内网或云元数据地址 " + host);
+        }
+        try {
+            InetAddress[] addresses = InetAddress.getAllByName(cleanHost);
+            for (InetAddress addr : addresses) {
+                if (addr.isLoopbackAddress() || addr.isLinkLocalAddress()
+                        || addr.isAnyLocalAddress() || addr.isMulticastAddress()) {
+                    return ValidationResult.deny("DNS 重绑定拦截：域名 " + host + " 解析至受限地址 " + addr.getHostAddress());
+                }
+                if (!allowPrivateGateway && addr.isSiteLocalAddress()) {
+                    return ValidationResult.deny("DNS 重绑定拦截：域名 " + host + " 解析至私网地址 " + addr.getHostAddress());
+                }
+            }
+        } catch (Exception e) {
+            return ValidationResult.deny("域名解析失败: " + host);
+        }
+        return ValidationResult.ok();
+    }
+
     public boolean isBlockedHost(String lowerHost, boolean allowPrivateGateway) {
         if (BLOCKED_HOSTNAMES.contains(lowerHost) || lowerHost.endsWith(".local") || lowerHost.endsWith(".internal")) {
             return true;

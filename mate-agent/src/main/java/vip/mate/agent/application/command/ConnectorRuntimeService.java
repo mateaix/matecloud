@@ -8,9 +8,14 @@ import vip.mate.agent.domain.adapter.port.ConnectorMcpClientPort;
 import vip.mate.agent.domain.model.aggregate.ConnectorInstanceAggregate;
 import vip.mate.agent.domain.model.valobj.ConnectorHealthEntry;
 import vip.mate.agent.domain.model.valobj.ConnectorProbeResult;
+import vip.mate.agent.domain.model.valobj.ConnectorPromptDescriptor;
+import vip.mate.agent.domain.model.valobj.ConnectorPromptResult;
+import vip.mate.agent.domain.model.valobj.ConnectorResourceContent;
+import vip.mate.agent.domain.model.valobj.ConnectorResourceDescriptor;
 import vip.mate.agent.domain.model.valobj.ConnectorSpec;
 import vip.mate.agent.domain.model.valobj.ConnectorToolDescriptor;
 import vip.mate.agent.domain.model.valobj.ConnectorToolInvokeResult;
+import vip.mate.agent.infrastructure.mcp.ConnectorObservabilityService;
 import vip.mate.agent.infrastructure.mcp.ConnectorRateLimiterService;
 import vip.mate.agent.infrastructure.mcp.ConnectorToolCacheService;
 import vip.mate.agent.infrastructure.support.AgentAuthContext;
@@ -37,6 +42,12 @@ public class ConnectorRuntimeService {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ConnectorOAuthService oauthService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ConnectorObservabilityService observabilityService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SecurityAuditCommandService auditService;
 
     public List<ConnectorToolDescriptor> listTools(String connectorId, boolean refresh) {
         ConnectorInstanceAggregate agg = connectorService.mustRead(connectorId);
@@ -114,7 +125,41 @@ public class ConnectorRuntimeService {
                 log.debug("[mate-agent-connector] auto OAuth refresh skipped for {}: {}", connectorId, e.getMessage());
             }
         }
+        if (observabilityService != null) {
+            observabilityService.recordInvocation(agg.getId(), agg.getKind(), toolName,
+                    res.success(), res.redacted(), res.latencyMs(), res.errorCode());
+        }
         return res;
+    }
+
+    public List<ConnectorResourceDescriptor> listResources(String connectorId) {
+        ConnectorInstanceAggregate agg = connectorService.mustRead(connectorId);
+        return mcpClientPort.listResources(connectorService.buildRuntimeSpec(agg));
+    }
+
+    public ConnectorResourceContent readResource(String connectorId, String uri) {
+        ConnectorInstanceAggregate agg = connectorService.mustRead(connectorId);
+        return mcpClientPort.readResource(connectorService.buildRuntimeSpec(agg), uri);
+    }
+
+    public List<ConnectorPromptDescriptor> listPrompts(String connectorId) {
+        ConnectorInstanceAggregate agg = connectorService.mustRead(connectorId);
+        return mcpClientPort.listPrompts(connectorService.buildRuntimeSpec(agg));
+    }
+
+    public ConnectorPromptResult getPrompt(String connectorId, String promptName, Map<String, Object> arguments) {
+        ConnectorInstanceAggregate agg = connectorService.mustRead(connectorId);
+        return mcpClientPort.getPrompt(connectorService.buildRuntimeSpec(agg), promptName, arguments);
+    }
+
+    public List<vip.mate.agent.domain.model.aggregate.SecurityAuditAggregate> listAuditLogs(int limit) {
+        if (auditService == null) {
+            return List.of();
+        }
+        int safeLimit = Math.max(10, Math.min(200, limit));
+        return auditService.listAuditLogs(safeLimit).stream()
+                .filter(a -> "CONNECTOR".equalsIgnoreCase(a.getResourceType()))
+                .toList();
     }
 
     public List<ConnectorHealthEntry> healthSnapshot() {

@@ -25,10 +25,15 @@ import vip.mate.agent.application.command.ConnectorOAuthService.OAuthDiscoveryRe
 import vip.mate.agent.application.command.ConnectorOAuthService.OAuthStartRequest;
 import vip.mate.agent.application.command.ConnectorOAuthService.OAuthStartResult;
 import vip.mate.agent.application.command.ConnectorRuntimeService;
+import vip.mate.agent.domain.model.aggregate.SecurityAuditAggregate;
 import vip.mate.agent.domain.model.valobj.ConnectorCatalogEntry;
 import vip.mate.agent.domain.model.valobj.ConnectorCategorySummary;
 import vip.mate.agent.domain.model.valobj.ConnectorHealthEntry;
 import vip.mate.agent.domain.model.valobj.ConnectorProbeResult;
+import vip.mate.agent.domain.model.valobj.ConnectorPromptDescriptor;
+import vip.mate.agent.domain.model.valobj.ConnectorPromptResult;
+import vip.mate.agent.domain.model.valobj.ConnectorResourceContent;
+import vip.mate.agent.domain.model.valobj.ConnectorResourceDescriptor;
 import vip.mate.agent.domain.model.valobj.ConnectorToolDescriptor;
 import vip.mate.agent.domain.model.valobj.ConnectorToolInvokeResult;
 import vip.mate.agent.types.enums.ConnectorMcpMode;
@@ -139,6 +144,41 @@ public class AgentConnectorController {
     public Result<Void> resetHealth(@RequestParam(required = false) String connectorId) {
         runtimeService.resetHealth(connectorId);
         return Result.ok();
+    }
+
+    // === MCP Resources, Prompts & Audit ===
+
+    @GetMapping("/{id}/resources")
+    @SaCheckPermission("agent:expert:list")
+    public Result<List<ConnectorResourceDescriptor>> resources(@PathVariable String id) {
+        return Result.ok(runtimeService.listResources(id));
+    }
+
+    @PostMapping("/{id}/resources/read")
+    @SaCheckPermission("agent:expert:list")
+    public Result<ConnectorResourceContent> readResource(@PathVariable String id,
+                                                         @RequestBody Map<String, String> body) {
+        return Result.ok(runtimeService.readResource(id, body == null ? "" : body.getOrDefault("uri", "")));
+    }
+
+    @GetMapping("/{id}/prompts")
+    @SaCheckPermission("agent:expert:list")
+    public Result<List<ConnectorPromptDescriptor>> prompts(@PathVariable String id) {
+        return Result.ok(runtimeService.listPrompts(id));
+    }
+
+    @PostMapping("/{id}/prompts/{name}/render")
+    @SaCheckPermission("agent:expert:list")
+    public Result<ConnectorPromptResult> renderPrompt(@PathVariable String id,
+                                                      @PathVariable String name,
+                                                      @RequestBody(required = false) Map<String, Object> arguments) {
+        return Result.ok(runtimeService.getPrompt(id, name, arguments));
+    }
+
+    @GetMapping("/audit-logs")
+    @SaCheckPermission("agent:expert:list")
+    public Result<List<SecurityAuditAggregate>> auditLogs(@RequestParam(defaultValue = "50") int limit) {
+        return Result.ok(runtimeService.listAuditLogs(limit));
     }
 
     // === OAuth2 PKCE Lifecycle ===

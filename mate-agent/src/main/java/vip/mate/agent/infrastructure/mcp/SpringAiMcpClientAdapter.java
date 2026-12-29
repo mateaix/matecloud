@@ -10,6 +10,10 @@ import vip.mate.agent.domain.adapter.port.ConnectorHealthPort;
 import vip.mate.agent.domain.adapter.port.ConnectorMcpClientPort;
 import vip.mate.agent.domain.adapter.port.PlatformToolPort;
 import vip.mate.agent.domain.model.valobj.ConnectorProbeResult;
+import vip.mate.agent.domain.model.valobj.ConnectorPromptDescriptor;
+import vip.mate.agent.domain.model.valobj.ConnectorPromptResult;
+import vip.mate.agent.domain.model.valobj.ConnectorResourceContent;
+import vip.mate.agent.domain.model.valobj.ConnectorResourceDescriptor;
 import vip.mate.agent.domain.model.valobj.ConnectorSpec;
 import vip.mate.agent.domain.model.valobj.ConnectorToolDescriptor;
 import vip.mate.agent.domain.model.valobj.ConnectorToolInvokeResult;
@@ -158,6 +162,96 @@ public class SpringAiMcpClientAdapter implements ConnectorMcpClientPort {
             return new ConnectorToolInvokeResult(spec.connectorId(), toolName, false,
                     dlp.redactedText(), true, dlp.hitCount() > 0, latency, fk.name());
         }
+    }
+
+    @Override
+    public List<ConnectorResourceDescriptor> listResources(ConnectorSpec spec) {
+        if (isInternal(spec) || findGateway(spec) != null) {
+            return List.of();
+        }
+        return poolManager.withClient(spec, client -> {
+            McpSchema.ListResourcesResult res = client.listResources();
+            if (res == null || res.resources() == null) {
+                return List.of();
+            }
+            return res.resources().stream()
+                    .map(r -> new ConnectorResourceDescriptor(r.uri(), r.name(), r.description(), r.mimeType()))
+                    .toList();
+        });
+    }
+
+    @Override
+    public ConnectorResourceContent readResource(ConnectorSpec spec, String uri) {
+        if (isInternal(spec) || findGateway(spec) != null) {
+            return new ConnectorResourceContent(uri, "text/plain", "当前模式暂不支持 Resources 读取", false);
+        }
+        return poolManager.withClient(spec, client -> {
+            McpSchema.ReadResourceResult res = client.readResource(new McpSchema.ReadResourceRequest(uri));
+            StringBuilder sb = new StringBuilder();
+            String mime = "text/plain";
+            if (res != null && res.contents() != null) {
+                for (McpSchema.ResourceContents c : res.contents()) {
+                    if (c.mimeType() != null && !c.mimeType().isBlank()) mime = c.mimeType();
+                    if (c instanceof McpSchema.TextResourceContents tc && tc.text() != null) {
+                        if (!sb.isEmpty()) sb.append('\n');
+                        sb.append(tc.text());
+                    } else if (c instanceof McpSchema.BlobResourceContents bc) {
+                        if (!sb.isEmpty()) sb.append('\n');
+                        sb.append("[BINARY_BLOB mime=").append(mime).append("]");
+                    }
+                }
+            }
+            String text = sb.toString();
+            if (text.length() > MAX_OUTPUT_CHARS) {
+                text = text.substring(0, MAX_OUTPUT_CHARS) + "\n...[RESOURCE_TRUNCATED]";
+            }
+            DlpRedactionResult dlp = dlpService.redact(text);
+            return new ConnectorResourceContent(uri, mime, dlp.redactedText(), dlp.hitCount() > 0);
+        });
+    }
+
+    @Override
+    public List<ConnectorPromptDescriptor> listPrompts(ConnectorSpec spec) {
+        if (isInternal(spec) || findGateway(spec) != null) {
+            return List.of();
+        }
+        return poolManager.withClient(spec, client -> {
+            McpSchema.ListPromptsResult res = client.listPrompts();
+            if (res == null || res.prompts() == null) {
+                return List.of();
+            }
+            return res.prompts().stream()
+                    .map(p -> new ConnectorPromptDescriptor(
+                            p.name(),
+                            p.description(),
+                            p.arguments() == null ? List.of() : p.arguments().stream().map(McpSchema.PromptArgument::name).toList()
+                    )).toList();
+        });
+    }
+
+    @Override
+    public ConnectorPromptResult getPrompt(ConnectorSpec spec, String promptName, Map<String, Object> arguments) {
+        if (isInternal(spec) || findGateway(spec) != null) {
+            return new ConnectorPromptResult(promptName, "当前模式暂不支持 Prompts 模板渲染", false);
+        }
+        return poolManager.withClient(spec, client -> {
+            McpSchema.GetPromptResult res = client.getPrompt(new McpSchema.GetPromptRequest(
+                    promptName, arguments == null ? Map.of() : arguments));
+            StringBuilder sb = new StringBuilder();
+            if (res != null && res.messages() != null) {
+                for (McpSchema.PromptMessage pm : res.messages()) {
+                    if (!sb.isEmpty()) sb.append("\n\n");
+                    sb.append("[").append(pm.role()).append("] ");
+                    if (pm.content() instanceof McpSchema.TextContent tc) {
+                        sb.append(tc.text());
+                    } else {
+                        sb.append(pm.content());
+                    }
+                }
+            }
+            DlpRedactionResult dlp = dlpService.redact(sb.toString());
+            return new ConnectorPromptResult(res == null ? "" : res.description(), dlp.redactedText(), dlp.hitCount() > 0);
+        });
     }
 
     @Override
