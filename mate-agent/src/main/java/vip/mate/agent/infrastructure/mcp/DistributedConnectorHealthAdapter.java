@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RMap;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import vip.mate.agent.domain.adapter.port.ConnectorHealthPort;
 import vip.mate.agent.domain.model.valobj.ConnectorHealthEntry;
@@ -82,6 +83,7 @@ public class DistributedConnectorHealthAdapter implements ConnectorHealthPort {
         }
     }
 
+    @Autowired
     public DistributedConnectorHealthAdapter(ObjectProvider<RedissonClient> redissonProvider,
                                              ObjectMapper objectMapper) {
         this(redissonProvider, objectMapper, Clock.systemUTC());
