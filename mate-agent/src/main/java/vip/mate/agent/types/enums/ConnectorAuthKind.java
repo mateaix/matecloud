@@ -5,5 +5,6 @@ public enum ConnectorAuthKind {
     PERSONAL_TOKEN,
     OAUTH2,
     CUSTOM_FIELDS,
+    IMAP_APP_PASSWORD,
     NONE
 }

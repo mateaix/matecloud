@@ -32,7 +32,15 @@ public enum AgentErrorCode implements ErrorCode {
     INCIDENT_NOT_FOUND("AGTB020", "SRE incident not found"),
     QUOTA_EXCEEDED("AGTB021", "Tenant token or task quota exceeded"),
     WEBHOOK_UNAUTHORIZED("AGTB022", "Invalid webhook authentication token"),
-    ACP_DELEGATION_FAILED("AGTE002", "ACP outbound delegation failed");
+    CONNECTOR_NOT_FOUND("AGTB023", "Connector instance not found"),
+    CONNECTOR_ACCESS_DENIED("AGTB024", "Not authorized to access this connector"),
+    CONNECTOR_POLICY_DENIED("AGTB025", "Connector endpoint or command denied by security policy"),
+    CONNECTOR_CIRCUIT_OPEN("AGTB026", "Connector is temporarily in cooldown due to repeated failures"),
+    CONNECTOR_RATE_LIMITED("AGTB027", "Connector rate limit exceeded"),
+    CONNECTOR_OAUTH_INVALID("AGTB028", "Connector OAuth state is invalid or expired"),
+    CONNECTOR_DUPLICATE_NAME("AGTB029", "Custom MCP server name already exists"),
+    ACP_DELEGATION_FAILED("AGTE002", "ACP outbound delegation failed"),
+    CONNECTOR_MCP_ERROR("AGTE003", "Connector MCP invocation failed");
 
     private final String code;
     private final String message;

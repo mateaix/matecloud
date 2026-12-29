@@ -1,0 +1,24 @@
+ALTER TABLE mate_agent_connector ADD COLUMN display_name VARCHAR(128) DEFAULT NULL;
+ALTER TABLE mate_agent_connector ADD COLUMN description VARCHAR(512) DEFAULT NULL;
+ALTER TABLE mate_agent_connector ADD COLUMN transport_type VARCHAR(32) NOT NULL DEFAULT 'STREAMABLE_HTTP';
+ALTER TABLE mate_agent_connector ADD COLUMN config_json TEXT;
+ALTER TABLE mate_agent_connector ADD COLUMN headers_encrypted TEXT;
+ALTER TABLE mate_agent_connector ADD COLUMN command VARCHAR(256) DEFAULT NULL;
+ALTER TABLE mate_agent_connector ADD COLUMN args_json TEXT;
+ALTER TABLE mate_agent_connector ADD COLUMN env_encrypted TEXT;
+ALTER TABLE mate_agent_connector ADD COLUMN oauth_json_encrypted TEXT;
+ALTER TABLE mate_agent_connector ADD COLUMN default_open INT NOT NULL DEFAULT 0;
+ALTER TABLE mate_agent_connector ADD COLUMN visibility VARCHAR(24) NOT NULL DEFAULT 'OWNER';
+ALTER TABLE mate_agent_connector ADD COLUMN group_ids_json TEXT;
+ALTER TABLE mate_agent_connector ADD COLUMN owner_user_id VARCHAR(64) DEFAULT NULL;
+ALTER TABLE mate_agent_connector ADD COLUMN avatar_icon VARCHAR(128) DEFAULT NULL;
+ALTER TABLE mate_agent_connector ADD COLUMN spec_fingerprint VARCHAR(64) DEFAULT NULL;
+ALTER TABLE mate_agent_connector ADD COLUMN cached_tool_count INT NOT NULL DEFAULT 0;
+ALTER TABLE mate_agent_connector ADD COLUMN cached_tools_json TEXT;
+ALTER TABLE mate_agent_connector ADD COLUMN auth_status VARCHAR(24) NOT NULL DEFAULT 'OK';
+ALTER TABLE mate_agent_connector ADD COLUMN timeout_ms INT NOT NULL DEFAULT 15000;
+ALTER TABLE mate_agent_connector ADD COLUMN max_concurrency INT NOT NULL DEFAULT 8;
+ALTER TABLE mate_agent_connector ADD COLUMN rate_limit_qps INT NOT NULL DEFAULT 20;
+ALTER TABLE mate_agent_connector ADD COLUMN last_probe_at TIMESTAMP NULL;
+
+CREATE INDEX idx_mate_agent_connector_vis ON mate_agent_connector (tenant_id, visibility, enabled);

@@ -81,7 +81,10 @@ import vip.mate.agent.types.enums.BridgePeerStatus;
 import vip.mate.agent.types.enums.BrowserActionType;
 import vip.mate.agent.types.enums.BrowserSessionStatus;
 import vip.mate.agent.types.enums.ConnectorAuthKind;
+import vip.mate.agent.types.enums.ConnectorAuthStatus;
 import vip.mate.agent.types.enums.ConnectorMcpMode;
+import vip.mate.agent.types.enums.ConnectorTransportType;
+import vip.mate.agent.types.enums.ConnectorVisibility;
 import vip.mate.agent.types.enums.ControlOpStatus;
 import vip.mate.agent.types.enums.DelegationStatus;
 import vip.mate.agent.types.enums.DevicePlatform;
@@ -341,10 +344,19 @@ public interface AgentInfraConvertor {
     default ResourceShareScope toResourceShareScope(String v) { return v == null ? null : ResourceShareScope.valueOf(v); }
 
     default String fromConnectorAuthKind(ConnectorAuthKind v) { return v == null ? null : v.name(); }
-    default ConnectorAuthKind toConnectorAuthKind(String v) { return v == null ? null : ConnectorAuthKind.valueOf(v); }
+    default ConnectorAuthKind toConnectorAuthKind(String v) { return v == null || v.isBlank() ? null : ConnectorAuthKind.valueOf(v); }
 
     default String fromConnectorMcpMode(ConnectorMcpMode v) { return v == null ? null : v.name(); }
-    default ConnectorMcpMode toConnectorMcpMode(String v) { return v == null ? null : ConnectorMcpMode.valueOf(v); }
+    default ConnectorMcpMode toConnectorMcpMode(String v) { return v == null || v.isBlank() ? null : ConnectorMcpMode.valueOf(v); }
+
+    default String fromConnectorTransportType(ConnectorTransportType v) { return v == null ? null : v.name(); }
+    default ConnectorTransportType toConnectorTransportType(String v) { return v == null || v.isBlank() ? null : ConnectorTransportType.valueOf(v); }
+
+    default String fromConnectorVisibility(ConnectorVisibility v) { return v == null ? null : v.name(); }
+    default ConnectorVisibility toConnectorVisibility(String v) { return v == null || v.isBlank() ? null : ConnectorVisibility.valueOf(v); }
+
+    default String fromConnectorAuthStatus(ConnectorAuthStatus v) { return v == null ? null : v.name(); }
+    default ConnectorAuthStatus toConnectorAuthStatus(String v) { return v == null || v.isBlank() ? null : ConnectorAuthStatus.valueOf(v); }
 
     default String fromBridgePeerStatus(BridgePeerStatus v) { return v == null ? null : v.name(); }
     default BridgePeerStatus toBridgePeerStatus(String v) { return v == null ? null : BridgePeerStatus.valueOf(v); }

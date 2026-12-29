@@ -26,11 +26,32 @@ public class ConnectorInstanceRepositoryImpl implements IConnectorInstanceReposi
 
     @Override
     public List<ConnectorInstanceAggregate> findByTenant(String tenantId) {
-        String resolved = tenantId == null || tenantId.isBlank() ? "0" : tenantId;
+        String resolved = normalizeTenant(tenantId);
         return dao.selectList(new LambdaQueryWrapper<ConnectorInstancePO>()
                         .eq(ConnectorInstancePO::getTenantId, resolved)
                         .orderByDesc(ConnectorInstancePO::getCreatedAt))
                 .stream().map(convertor::toConnectorDomain).toList();
+    }
+
+    @Override
+    public List<ConnectorInstanceAggregate> findByTenantAndKind(String tenantId, String kind) {
+        String resolved = normalizeTenant(tenantId);
+        return dao.selectList(new LambdaQueryWrapper<ConnectorInstancePO>()
+                        .eq(ConnectorInstancePO::getTenantId, resolved)
+                        .eq(ConnectorInstancePO::getKind, kind)
+                        .orderByDesc(ConnectorInstancePO::getCreatedAt))
+                .stream().map(convertor::toConnectorDomain).toList();
+    }
+
+    @Override
+    public Optional<ConnectorInstanceAggregate> findCustomByTenantAndName(String tenantId, String name) {
+        String resolved = normalizeTenant(tenantId);
+        ConnectorInstancePO po = dao.selectOne(new LambdaQueryWrapper<ConnectorInstancePO>()
+                .eq(ConnectorInstancePO::getTenantId, resolved)
+                .eq(ConnectorInstancePO::getKind, ConnectorInstanceAggregate.CUSTOM_MCP_KIND)
+                .eq(ConnectorInstancePO::getName, name)
+                .last("LIMIT 1"));
+        return Optional.ofNullable(po).map(convertor::toConnectorDomain);
     }
 
     @Override
@@ -48,5 +69,9 @@ public class ConnectorInstanceRepositoryImpl implements IConnectorInstanceReposi
     @Override
     public void deleteById(String id) {
         dao.deleteById(id);
+    }
+
+    private String normalizeTenant(String tenantId) {
+        return tenantId == null || tenantId.isBlank() ? "0" : tenantId;
     }
 }
