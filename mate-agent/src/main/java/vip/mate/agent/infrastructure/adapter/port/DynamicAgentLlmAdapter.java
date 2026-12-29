@@ -20,6 +20,8 @@ import vip.mate.agent.domain.model.valobj.LlmChatResult;
 import vip.mate.agent.domain.model.valobj.LlmCompletionResult;
 import vip.mate.agent.domain.model.valobj.LlmFailureKind;
 import vip.mate.agent.domain.model.valobj.LlmModelItem;
+import vip.mate.agent.domain.model.valobj.LlmToolCall;
+import vip.mate.agent.domain.model.valobj.LlmToolDefinition;
 import vip.mate.agent.domain.service.LlmHealthRegistry;
 import vip.mate.agent.domain.service.LlmModelCapabilityClassifier;
 import vip.mate.agent.domain.service.LlmProviderCatalogDomainService;
@@ -161,9 +163,17 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
     @Override
     public LlmChatResult chat(AgentProfileAggregate profile, String overrideModelCode,
                               String extraSystemContext, List<LlmChatMessage> messages) {
+        return chatWithTools(profile, overrideModelCode, extraSystemContext, messages, List.of());
+    }
+
+    @Override
+    public LlmChatResult chatWithTools(AgentProfileAggregate profile, String overrideModelCode,
+                                       String extraSystemContext, List<LlmChatMessage> messages,
+                                       List<LlmToolDefinition> tools) {
         String system = mergeSystemContext(enrichPrompt(profile), extraSystemContext);
         String modelRef = firstNonBlank(overrideModelCode, profile.getModelCode());
         List<LlmChatMessage> safeMessages = messages == null ? List.of() : messages;
+        List<LlmToolDefinition> safeTools = tools == null ? List.of() : tools;
         List<ResolvedTarget> candidates = resolveCandidateChain(AgentAuthContext.currentTenantId(), modelRef);
         if (candidates.isEmpty()) {
             return new LlmChatResult("builtin", "",
@@ -175,12 +185,25 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         for (int i = 0; i < attempts; i++) {
             ResolvedTarget target = candidates.get(i);
             try {
-                LlmChatResult res = callLiveChat(target.provider(), target.model(),
-                        system, safeMessages, 0.5, 4096);
+                LlmChatResult res = callLiveChatWithTools(target.provider(), target.model(),
+                        system, safeMessages, safeTools, 0.5, 4096);
                 healthRegistry.recordSuccess(target.provider().getProviderCode(), target.model());
                 recordChatUsageSafe(profile.getCode(), res);
                 return res;
             } catch (Exception e) {
+                if (!safeTools.isEmpty() && isToolsUnsupportedError(e)) {
+                    log.info("[mate-agent-llm] provider {}/{} rejected native tools, retrying plain chat",
+                            target.provider().getProviderCode(), target.model());
+                    try {
+                        LlmChatResult fallback = callLiveChatWithTools(target.provider(), target.model(),
+                                system, safeMessages, List.of(), 0.5, 4096);
+                        healthRegistry.recordSuccess(target.provider().getProviderCode(), target.model());
+                        recordChatUsageSafe(profile.getCode(), fallback);
+                        return fallback;
+                    } catch (Exception inner) {
+                        e = inner;
+                    }
+                }
                 lastError = e;
                 LlmFailureKind kind = recordFailure(target, e);
                 log.warn("[mate-agent-llm] live chat failed on {}/{} ({}), attempt {}/{}: {}",
@@ -199,6 +222,13 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
     public LlmChatResult callLiveChat(LlmProviderAggregate provider, String model,
                                       String systemPrompt, List<LlmChatMessage> messages,
                                       double temperature, int maxTokens) {
+        return callLiveChatWithTools(provider, model, systemPrompt, messages, List.of(), temperature, maxTokens);
+    }
+
+    public LlmChatResult callLiveChatWithTools(LlmProviderAggregate provider, String model,
+                                               String systemPrompt, List<LlmChatMessage> messages,
+                                               List<LlmToolDefinition> tools,
+                                               double temperature, int maxTokens) {
         String safeBase = catalogService.validateBaseUrl(provider.getBaseUrl(), provider.getProtocol());
         String apiKey = provider.hasApiKey() ? cryptoService.decrypt(provider.getEncryptedApiKey()) : "";
         String resolvedModel = (model == null || model.isBlank()) ? resolveDefaultModel(provider) : model.trim();
@@ -209,8 +239,8 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         long start = System.currentTimeMillis();
         try {
             return provider.getProtocol() == LlmProtocol.ANTHROPIC
-                    ? callAnthropicMessages(provider.getProviderCode(), safeBase, apiKey, resolvedModel, systemPrompt, messages, temperature, maxTokens, start)
-                    : callOpenAiCompatMessages(provider.getProviderCode(), provider.getProtocol(), safeBase, apiKey, resolvedModel, systemPrompt, messages, temperature, maxTokens, start);
+                    ? callAnthropicMessages(provider.getProviderCode(), safeBase, apiKey, resolvedModel, systemPrompt, messages, tools, temperature, maxTokens, start)
+                    : callOpenAiCompatMessages(provider.getProviderCode(), provider.getProtocol(), safeBase, apiKey, resolvedModel, systemPrompt, messages, tools, temperature, maxTokens, start);
         } catch (BizException ex) {
             throw ex;
         } catch (Exception e) {
@@ -499,7 +529,7 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
                                                  String systemPrompt, String userPrompt,
                                                  double temperature, int maxTokens, long startMs) throws Exception {
         LlmChatResult res = callOpenAiCompatMessages(providerCode, protocol, baseUrl, apiKey, model,
-                systemPrompt, List.of(new LlmChatMessage("user", userPrompt)), temperature, maxTokens, startMs);
+                systemPrompt, List.of(new LlmChatMessage("user", userPrompt)), List.of(), temperature, maxTokens, startMs);
         return new LlmCompletionResult(res.providerCode(), res.model(), res.content(),
                 res.promptTokens(), res.completionTokens(), res.totalTokens(), res.latencyMs(), res.live());
     }
@@ -507,14 +537,43 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
     private LlmChatResult callOpenAiCompatMessages(String providerCode, LlmProtocol protocol,
                                                    String baseUrl, String apiKey, String model,
                                                    String systemPrompt, List<LlmChatMessage> rawMessages,
+                                                   List<LlmToolDefinition> tools,
                                                    double temperature, int maxTokens, long startMs) throws Exception {
         String url = catalogService.normalizeChatCompletionsUrl(baseUrl, protocol);
-        List<Map<String, String>> messages = new ArrayList<>();
+        List<Map<String, Object>> messages = new ArrayList<>();
         if (systemPrompt != null && !systemPrompt.isBlank()) {
             messages.add(Map.of("role", "system", "content", systemPrompt));
         }
         for (LlmChatMessage m : rawMessages) {
-            if (m == null || m.content() == null || m.content().isBlank()) continue;
+            if (m == null) continue;
+            if ("tool".equalsIgnoreCase(m.role())) {
+                Map<String, Object> tm = new LinkedHashMap<>();
+                tm.put("role", "tool");
+                tm.put("tool_call_id", m.toolCallId() == null ? "call_0" : m.toolCallId());
+                if (m.name() != null && !m.name().isBlank()) {
+                    tm.put("name", m.name());
+                }
+                tm.put("content", m.content() == null ? "" : m.content());
+                messages.add(tm);
+                continue;
+            }
+            if ("assistant".equalsIgnoreCase(m.role()) && !m.toolCalls().isEmpty()) {
+                Map<String, Object> am = new LinkedHashMap<>();
+                am.put("role", "assistant");
+                am.put("content", m.content() == null ? "" : m.content());
+                List<Map<String, Object>> tcList = new ArrayList<>();
+                for (LlmToolCall tc : m.toolCalls()) {
+                    tcList.add(Map.of(
+                            "id", tc.id(),
+                            "type", "function",
+                            "function", Map.of("name", tc.name(), "arguments", tc.argumentsJson())
+                    ));
+                }
+                am.put("tool_calls", tcList);
+                messages.add(am);
+                continue;
+            }
+            if (m.content() == null || m.content().isBlank()) continue;
             String role = normalizeOpenAiRole(m.role());
             messages.add(Map.of("role", role, "content", m.content()));
         }
@@ -528,6 +587,21 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         payload.put("temperature", temperature);
         if (maxTokens > 0) {
             payload.put("max_tokens", maxTokens);
+        }
+        if (tools != null && !tools.isEmpty()) {
+            List<Map<String, Object>> openAiTools = new ArrayList<>();
+            for (LlmToolDefinition td : tools) {
+                openAiTools.add(Map.of(
+                        "type", "function",
+                        "function", Map.of(
+                                "name", td.name(),
+                                "description", td.description(),
+                                "parameters", parseSchemaMap(td.inputSchemaJson())
+                        )
+                ));
+            }
+            payload.put("tools", openAiTools);
+            payload.put("tool_choice", "auto");
         }
 
         HttpRequest.Builder req = HttpRequest.newBuilder()
@@ -545,9 +619,13 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
             throw new LlmHttpException(resp.statusCode(),
                     "HTTP " + resp.statusCode() + " from " + url + ": " + truncate(resp.body(), 280));
         }
-        JsonNode root = objectMapper.readTree(resp.body());
+        return parseOpenAiChatResponse(providerCode, model, resp.body(), latency);
+    }
+
+    public LlmChatResult parseOpenAiChatResponse(String providerCode, String model, String jsonBody, long latencyMs) throws Exception {
+        JsonNode root = objectMapper.readTree(jsonBody);
         JsonNode msg = root.path("choices").path(0).path("message");
-        String content = msg.path("content").asText("");
+        String content = msg.path("content").isNull() ? "" : msg.path("content").asText("");
         String reasoning = msg.path("reasoning_content").asText("");
         if (content.contains("<think>") && content.contains("</think>")) {
             int s = content.indexOf("<think>");
@@ -558,27 +636,42 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
                 content = (content.substring(0, s) + content.substring(e + 8)).trim();
             }
         }
-        if (content.isBlank() && !reasoning.isBlank()) {
+        List<LlmToolCall> toolCalls = new ArrayList<>();
+        JsonNode tcNode = msg.path("tool_calls");
+        if (tcNode.isArray()) {
+            for (int i = 0; i < tcNode.size(); i++) {
+                JsonNode tc = tcNode.get(i);
+                JsonNode fn = tc.path("function");
+                String fnName = fn.path("name").asText("");
+                if (fnName.isBlank()) continue;
+                String id = tc.path("id").asText("call_" + i);
+                JsonNode argsNode = fn.path("arguments");
+                String argsJson = argsNode.isTextual() ? argsNode.asText("{}") : objectMapper.writeValueAsString(argsNode);
+                toolCalls.add(new LlmToolCall(id, fnName, argsJson));
+            }
+        }
+        if (content.isBlank() && toolCalls.isEmpty() && !reasoning.isBlank()) {
             content = reasoning;
             reasoning = "";
         }
         long promptTok = root.path("usage").path("prompt_tokens").asLong(0);
         long compTok = root.path("usage").path("completion_tokens").asLong(0);
         long totalTok = root.path("usage").path("total_tokens").asLong(promptTok + compTok);
-        return new LlmChatResult(providerCode, model, content, reasoning, promptTok, compTok, totalTok, latency, true);
+        return new LlmChatResult(providerCode, model, content, reasoning, promptTok, compTok, totalTok, latencyMs, true, toolCalls);
     }
 
     private LlmCompletionResult callAnthropic(String providerCode, String baseUrl, String apiKey,
                                               String model, String systemPrompt, String userPrompt,
                                               double temperature, int maxTokens, long startMs) throws Exception {
         LlmChatResult res = callAnthropicMessages(providerCode, baseUrl, apiKey, model,
-                systemPrompt, List.of(new LlmChatMessage("user", userPrompt)), temperature, maxTokens, startMs);
+                systemPrompt, List.of(new LlmChatMessage("user", userPrompt)), List.of(), temperature, maxTokens, startMs);
         return new LlmCompletionResult(res.providerCode(), res.model(), res.content(),
                 res.promptTokens(), res.completionTokens(), res.totalTokens(), res.latencyMs(), res.live());
     }
 
     private LlmChatResult callAnthropicMessages(String providerCode, String baseUrl, String apiKey,
                                                 String model, String systemPrompt, List<LlmChatMessage> rawMessages,
+                                                List<LlmToolDefinition> tools,
                                                 double temperature, int maxTokens, long startMs) throws Exception {
         String url = catalogService.normalizeChatCompletionsUrl(baseUrl, LlmProtocol.ANTHROPIC);
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -588,13 +681,58 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
         if (systemPrompt != null && !systemPrompt.isBlank()) {
             payload.put("system", systemPrompt);
         }
-        List<Map<String, String>> messages = new ArrayList<>();
+        if (tools != null && !tools.isEmpty()) {
+            List<Map<String, Object>> anthropicTools = new ArrayList<>();
+            for (LlmToolDefinition td : tools) {
+                anthropicTools.add(Map.of(
+                        "name", td.name(),
+                        "description", td.description(),
+                        "input_schema", parseSchemaMap(td.inputSchemaJson())
+                ));
+            }
+            payload.put("tools", anthropicTools);
+        }
+        List<Map<String, Object>> messages = new ArrayList<>();
         for (LlmChatMessage m : rawMessages) {
-            if (m == null || m.content() == null || m.content().isBlank()) continue;
+            if (m == null) continue;
+            if ("tool".equalsIgnoreCase(m.role())) {
+                Map<String, Object> block = new LinkedHashMap<>();
+                block.put("type", "tool_result");
+                block.put("tool_use_id", m.toolCallId() == null ? "call_0" : m.toolCallId());
+                block.put("content", m.content() == null ? "" : m.content());
+                // Merge consecutive tool_result blocks into a single user message per Anthropic Messages API spec
+                if (!messages.isEmpty() && "user".equals(messages.get(messages.size() - 1).get("role"))
+                        && messages.get(messages.size() - 1).get("content") instanceof List<?> prevList) {
+                    @SuppressWarnings("unchecked")
+                    List<Object> merged = new ArrayList<>((List<Object>) prevList);
+                    merged.add(block);
+                    messages.set(messages.size() - 1, Map.of("role", "user", "content", merged));
+                } else {
+                    messages.add(Map.of("role", "user", "content", List.of(block)));
+                }
+                continue;
+            }
+            if ("assistant".equalsIgnoreCase(m.role()) && !m.toolCalls().isEmpty()) {
+                List<Map<String, Object>> blocks = new ArrayList<>();
+                if (m.content() != null && !m.content().isBlank()) {
+                    blocks.add(Map.of("type", "text", "text", m.content()));
+                }
+                for (LlmToolCall tc : m.toolCalls()) {
+                    blocks.add(Map.of(
+                            "type", "tool_use",
+                            "id", tc.id(),
+                            "name", tc.name(),
+                            "input", parseSchemaMap(tc.argumentsJson())
+                    ));
+                }
+                messages.add(Map.of("role", "assistant", "content", blocks));
+                continue;
+            }
+            if (m.content() == null || m.content().isBlank()) continue;
             String role = "assistant".equalsIgnoreCase(m.role()) ? "assistant" : "user";
-            if (!messages.isEmpty() && role.equals(messages.get(messages.size() - 1).get("role"))) {
-                Map<String, String> prev = messages.get(messages.size() - 1);
-                messages.set(messages.size() - 1, Map.of("role", role, "content", prev.get("content") + "\n\n" + m.content()));
+            if (!messages.isEmpty() && role.equals(messages.get(messages.size() - 1).get("role"))
+                    && messages.get(messages.size() - 1).get("content") instanceof String prevText) {
+                messages.set(messages.size() - 1, Map.of("role", role, "content", prevText + "\n\n" + m.content()));
             } else {
                 messages.add(Map.of("role", role, "content", m.content()));
             }
@@ -620,22 +758,54 @@ public class DynamicAgentLlmAdapter implements AgentLlmPort {
             throw new LlmHttpException(resp.statusCode(),
                     "Anthropic HTTP " + resp.statusCode() + ": " + truncate(resp.body(), 280));
         }
-        JsonNode root = objectMapper.readTree(resp.body());
+        return parseAnthropicChatResponse(providerCode, model, resp.body(), latency);
+    }
+
+    public LlmChatResult parseAnthropicChatResponse(String providerCode, String model, String jsonBody, long latencyMs) throws Exception {
+        JsonNode root = objectMapper.readTree(jsonBody);
         StringBuilder text = new StringBuilder();
         StringBuilder thinking = new StringBuilder();
+        List<LlmToolCall> toolCalls = new ArrayList<>();
         for (JsonNode block : root.path("content")) {
             String type = block.path("type").asText();
             if ("text".equals(type)) {
                 text.append(block.path("text").asText(""));
             } else if ("thinking".equals(type)) {
-                if (thinking.length() > 0) thinking.append("\n");
+                if (!thinking.isEmpty()) thinking.append("\n");
                 thinking.append(block.path("thinking").asText(""));
+            } else if ("tool_use".equals(type)) {
+                String id = block.path("id").asText("toolu_" + toolCalls.size());
+                String name = block.path("name").asText("");
+                if (!name.isBlank()) {
+                    String inputJson = objectMapper.writeValueAsString(block.path("input"));
+                    toolCalls.add(new LlmToolCall(id, name, inputJson));
+                }
             }
         }
         long inTok = root.path("usage").path("input_tokens").asLong(0);
         long outTok = root.path("usage").path("output_tokens").asLong(0);
         return new LlmChatResult(providerCode, model, text.toString(), thinking.toString(),
-                inTok, outTok, inTok + outTok, latency, true);
+                inTok, outTok, inTok + outTok, latencyMs, true, toolCalls);
+    }
+
+    private Map<String, Object> parseSchemaMap(String json) {
+        if (json == null || json.isBlank()) {
+            return Map.of("type", "object", "properties", Map.of());
+        }
+        try {
+            Map<String, Object> m = objectMapper.readValue(json, new TypeReference<>() {});
+            return m == null ? Map.of("type", "object", "properties", Map.of()) : m;
+        } catch (Exception e) {
+            return Map.of("type", "object", "properties", Map.of());
+        }
+    }
+
+    private boolean isToolsUnsupportedError(Exception e) {
+        if (!(e instanceof LlmHttpException he) || he.getHttpStatus() != 400) {
+            return false;
+        }
+        String msg = e.getMessage() == null ? "" : e.getMessage().toLowerCase();
+        return msg.contains("tool") && (msg.contains("not support") || msg.contains("unsupported") || msg.contains("unknown field"));
     }
 
     private String normalizeOpenAiRole(String role) {

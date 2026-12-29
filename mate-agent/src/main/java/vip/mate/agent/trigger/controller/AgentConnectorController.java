@@ -98,6 +98,12 @@ public class AgentConnectorController {
         return Result.ok(service.updateVisibility(id, cmd));
     }
 
+    @PatchMapping("/{id}/allowed-tools")
+    @SaCheckPermission("agent:expert:edit")
+    public Result<ConnectorInstanceView> allowedTools(@PathVariable String id, @RequestBody List<String> allowedTools) {
+        return Result.ok(service.updateAllowedTools(id, allowedTools));
+    }
+
     @PostMapping("/{id}/probe")
     @SaCheckPermission("agent:expert:list")
     public Result<ConnectorProbeResult> probe(@PathVariable String id) {

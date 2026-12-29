@@ -3,11 +3,13 @@ package vip.mate.agent.domain.adapter.port;
 import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
 import vip.mate.agent.domain.model.valobj.LlmChatMessage;
 import vip.mate.agent.domain.model.valobj.LlmChatResult;
+import vip.mate.agent.domain.model.valobj.LlmToolDefinition;
 
 import java.util.List;
 
 public interface AgentLlmPort {
     String generatePlan(AgentProfileAggregate profile, String goal);
+
     String summarizeEvidence(AgentProfileAggregate profile, String goal, String evidenceSummary);
 
     default String generatePlan(AgentProfileAggregate profile, String overrideModelCode,
@@ -35,5 +37,11 @@ public interface AgentLlmPort {
         String text = summarizeEvidence(profile, lastUser, "");
         return new LlmChatResult("builtin", overrideModelCode == null ? "" : overrideModelCode,
                 text, "", 0L, 0L, 0L, 0L, false);
+    }
+
+    default LlmChatResult chatWithTools(AgentProfileAggregate profile, String overrideModelCode,
+                                        String extraSystemContext, List<LlmChatMessage> messages,
+                                        List<LlmToolDefinition> tools) {
+        return chat(profile, overrideModelCode, extraSystemContext, messages);
     }
 }

@@ -32,6 +32,8 @@ import vip.mate.agent.domain.model.valobj.AgentStreamEvent;
 import vip.mate.agent.domain.model.valobj.ImApprovalNotification;
 import vip.mate.agent.domain.model.valobj.LlmChatMessage;
 import vip.mate.agent.domain.model.valobj.LlmChatResult;
+import vip.mate.agent.domain.model.valobj.LlmToolCall;
+import vip.mate.agent.domain.model.valobj.LlmToolDefinition;
 import vip.mate.agent.domain.model.valobj.OffloadedPayload;
 import vip.mate.agent.domain.model.valobj.ToolDescriptor;
 import vip.mate.agent.domain.model.valobj.ToolExecutionResult;
@@ -787,10 +789,61 @@ public class AgentTaskCommandService {
                     + "## 本轮平台只读诊断证据\n" + String.join("\n", evidence);
         }
 
+        // Build native LLM tool definitions for all allowlisted MCP connector tools
+        List<LlmToolDefinition> nativeTools = new ArrayList<>();
+        Map<String, String[]> toolAliasMap = new LinkedHashMap<>();
+        int aliasIdx = 0;
+        for (var ac : ctx.activeConnectors()) {
+            for (var td : ac.toolDescriptors()) {
+                if (nativeTools.size() >= 64) break;
+                String safeName = buildSafeToolAlias(ac.kind(), td.name(), aliasIdx++);
+                if (toolAliasMap.containsKey(safeName)) {
+                    String suffix = "_" + aliasIdx;
+                    safeName = (safeName.length() + suffix.length() <= 64 ? safeName : safeName.substring(0, 64 - suffix.length())) + suffix;
+                }
+                toolAliasMap.put(safeName, new String[]{ac.id(), td.name()});
+                nativeTools.add(new LlmToolDefinition(
+                        safeName,
+                        "[" + ac.name() + " | " + td.riskLevel() + "] " + td.description(),
+                        td.inputSchemaJson()
+                ));
+            }
+        }
+
         List<LlmChatMessage> history = new ArrayList<>(buildChatHistory(task.getId(), profile, ctx.attachmentUserPrompt()));
-        LlmChatResult res = llmPort.chat(profile, opts.modelCode(), extraContext, history);
-        int maxMcpHops = ctx.activeConnectors().isEmpty() ? 0 : 3;
+        LlmChatResult res = nativeTools.isEmpty()
+                ? llmPort.chat(profile, opts.modelCode(), extraContext, history)
+                : llmPort.chatWithTools(profile, opts.modelCode(), extraContext, history, nativeTools);
+        int maxMcpHops = ctx.activeConnectors().isEmpty() ? 0 : 5;
         for (int hop = 0; hop < maxMcpHops; hop++) {
+            if (res.hasToolCalls()) {
+                history.add(LlmChatMessage.assistantToolCalls(res.content(), res.toolCalls()));
+                for (LlmToolCall tc : res.toolCalls()) {
+                    String[] mapped = toolAliasMap.get(tc.name());
+                    String connId = mapped != null ? mapped[0] : "";
+                    String remoteTool = mapped != null ? mapped[1] : tc.name();
+                    if (connId.isBlank()) {
+                        history.add(LlmChatMessage.toolResult(tc.id(), tc.name(),
+                                "Error: unknown MCP tool alias " + tc.name()));
+                        continue;
+                    }
+                    Map<String, Object> toolArgs = parseJsonMap(tc.argumentsJson());
+                    publishTaskEvent(task, "mcp.tool.start", profile.getId(), profile.getName(),
+                            Map.of("toolCallId", tc.id(), "connectorId", connId, "toolName", remoteTool));
+                    ToolInvocationOutcome outcome = invokeMcpToolWithGovernance(task, profile, connId, remoteTool, toolArgs);
+                    publishTaskEvent(task, "mcp.tool.finish", profile.getId(), profile.getName(),
+                            Map.of("toolCallId", tc.id(), "connectorId", connId, "toolName", remoteTool,
+                                    "status", outcome.status()));
+                    if ("WAITING_APPROVAL".equals(outcome.status())) {
+                        return;
+                    }
+                    String outputText = outcome.step() == null ? "" : outcome.step().getContentSummary();
+                    history.add(LlmChatMessage.toolResult(tc.id(), tc.name(), outputText));
+                }
+                res = llmPort.chatWithTools(profile, opts.modelCode(), extraContext, history, nativeTools);
+                continue;
+            }
+            // Fallback compatibility for models returning fenced ```mcp_call JSON blocks
             Matcher m = MCP_CALL_BLOCK.matcher(res.content() == null ? "" : res.content());
             if (!m.find()) {
                 break;
@@ -804,7 +857,11 @@ public class AgentTaskCommandService {
             @SuppressWarnings("unchecked")
             Map<String, Object> toolArgs = callSpec.get("arguments") instanceof Map<?, ?> rawMap
                     ? (Map<String, Object>) rawMap : Map.of();
+            publishTaskEvent(task, "mcp.tool.start", profile.getId(), profile.getName(),
+                    Map.of("connectorId", connId, "toolName", remoteTool));
             ToolInvocationOutcome outcome = invokeMcpToolWithGovernance(task, profile, connId, remoteTool, toolArgs);
+            publishTaskEvent(task, "mcp.tool.finish", profile.getId(), profile.getName(),
+                    Map.of("connectorId", connId, "toolName", remoteTool, "status", outcome.status()));
             if ("WAITING_APPROVAL".equals(outcome.status())) {
                 return;
             }
@@ -813,7 +870,9 @@ public class AgentTaskCommandService {
                     "[MCP 工具返回 `" + remoteTool + "`]:\n"
                             + (outcome.step() == null ? "" : outcome.step().getContentSummary())
                             + "\n请基于以上真实工具结果继续作答，不要重复调用同一工具。"));
-            res = llmPort.chat(profile, opts.modelCode(), extraContext, history);
+            res = nativeTools.isEmpty()
+                    ? llmPort.chat(profile, opts.modelCode(), extraContext, history)
+                    : llmPort.chatWithTools(profile, opts.modelCode(), extraContext, history, nativeTools);
         }
         if (res.reasoning() != null && !res.reasoning().isBlank()) {
             appendStep(task, profile.getId(), profile.getName(), StepKind.THOUGHT,
@@ -864,6 +923,14 @@ public class AgentTaskCommandService {
             }
         }
         return recent;
+    }
+
+    private String buildSafeToolAlias(String kind, String toolName, int idx) {
+        String raw = (kind + "__" + toolName).replaceAll("[^A-Za-z0-9_-]", "_");
+        if (raw.length() <= 60) {
+            return raw;
+        }
+        return raw.substring(0, 52) + "_" + idx;
     }
 
     private boolean handleMcpSlashCommand(AgentTaskAggregate task, AgentProfileAggregate profile, String body) {

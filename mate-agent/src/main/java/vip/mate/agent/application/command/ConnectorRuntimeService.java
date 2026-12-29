@@ -45,6 +45,20 @@ public class ConnectorRuntimeService {
         return tools;
     }
 
+    public List<ConnectorToolDescriptor> listAllowedTools(ConnectorInstanceAggregate agg) {
+        List<ConnectorToolDescriptor> all = listCachedToolsFast(agg);
+        List<String> allowlist = connectorService.allowedToolsFor(agg);
+        if (allowlist.isEmpty()) {
+            return all;
+        }
+        return all.stream().filter(t -> allowlist.contains(t.name())).toList();
+    }
+
+    public boolean isToolAllowed(ConnectorInstanceAggregate agg, String toolName) {
+        List<String> allowlist = connectorService.allowedToolsFor(agg);
+        return allowlist.isEmpty() || allowlist.contains(toolName);
+    }
+
     public List<ConnectorToolDescriptor> listCachedToolsFast(ConnectorInstanceAggregate agg) {
         ConnectorSpec spec = connectorService.buildRuntimeSpec(agg);
         List<ConnectorToolDescriptor> cached = toolCacheService.getCachedOnly(spec);
@@ -67,6 +81,10 @@ public class ConnectorRuntimeService {
         ConnectorInstanceAggregate agg = connectorService.mustRead(connectorId);
         if (!agg.isEnabled()) {
             throw new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(), "连接器已停用，无法执行工具");
+        }
+        if (!isToolAllowed(agg, toolName)) {
+            throw new BizException(AgentErrorCode.CONNECTOR_POLICY_DENIED.getCode(),
+                    "工具 [" + toolName + "] 未在连接器允许白名单内，已拒绝调用");
         }
         if (!healthPort.isAvailable(agg.getTenantId(), agg.getId())) {
             long rem = healthPort.cooldownRemainingSec(agg.getTenantId(), agg.getId());

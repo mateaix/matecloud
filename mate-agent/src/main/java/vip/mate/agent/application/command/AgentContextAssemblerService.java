@@ -75,8 +75,14 @@ public class AgentContextAssemblerService {
             String transportType,
             boolean defaultOpen,
             int toolCount,
-            List<String> toolNames
-    ) {}
+            List<String> toolNames,
+            List<ConnectorToolDescriptor> toolDescriptors
+    ) {
+        public ActiveConnectorSummary(String id, String name, String kind, String transportType,
+                                      boolean defaultOpen, int toolCount, List<String> toolNames) {
+            this(id, name, kind, transportType, defaultOpen, toolCount, toolNames, List.of());
+        }
+    }
 
     public record AssembledContext(
             String extraSystemContext,
@@ -234,12 +240,16 @@ public class AgentContextAssemblerService {
                 for (ConnectorInstanceAggregate c : matched.values()) {
                     String display = (c.getDisplayName() == null || c.getDisplayName().isBlank()) ? c.getName() : c.getDisplayName();
                     activeConnectorNames.add(display);
-                    List<ConnectorToolDescriptor> tools = resolveCachedTools(c);
+                    List<ConnectorToolDescriptor> allTools = resolveCachedTools(c);
+                    List<String> allowlist = connectorService.allowedToolsFor(c);
+                    List<ConnectorToolDescriptor> tools = allowlist.isEmpty()
+                            ? allTools
+                            : allTools.stream().filter(t -> allowlist.contains(t.name())).toList();
                     List<String> toolNames = tools.stream().map(ConnectorToolDescriptor::name).toList();
                     activeConnectors.add(new ActiveConnectorSummary(
                             c.getId(), display, c.getKind(),
                             c.getTransportType() == null ? "" : c.getTransportType().name(),
-                            c.isDefaultOpen(), tools.size(), toolNames
+                            c.isDefaultOpen(), tools.size(), toolNames, tools
                     ));
                     sys.append("### ").append(display).append(" (`id=").append(c.getId())
                             .append("`, `kind=").append(c.getKind())

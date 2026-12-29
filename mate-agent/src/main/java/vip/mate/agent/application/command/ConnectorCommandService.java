@@ -252,9 +252,10 @@ public class ConnectorCommandService {
     public List<ConnectorInstanceView> listInstances() {
         String tenantId = AgentAuthContext.currentTenantId();
         String userId = AgentAuthContext.currentUserId();
-        boolean isAdmin = isAdminUser();
+        List<String> groups = AgentAuthContext.currentGroupIds();
+        boolean isAdmin = AgentAuthContext.isAdmin();
         return repository.findByTenant(tenantId).stream()
-                .filter(c -> c.canBeAccessedBy(userId, List.of(), isAdmin))
+                .filter(c -> c.canBeAccessedBy(userId, groups, isAdmin))
                 .map(this::toMaskedView)
                 .toList();
     }
@@ -262,9 +263,10 @@ public class ConnectorCommandService {
     public List<ConnectorInstanceView> listCustomMcps() {
         String tenantId = AgentAuthContext.currentTenantId();
         String userId = AgentAuthContext.currentUserId();
-        boolean isAdmin = isAdminUser();
+        List<String> groups = AgentAuthContext.currentGroupIds();
+        boolean isAdmin = AgentAuthContext.isAdmin();
         return repository.findByTenantAndKind(tenantId, ConnectorInstanceAggregate.CUSTOM_MCP_KIND).stream()
-                .filter(c -> c.canBeAccessedBy(userId, List.of(), isAdmin))
+                .filter(c -> c.canBeAccessedBy(userId, groups, isAdmin))
                 .map(this::toMaskedView)
                 .toList();
     }
@@ -565,6 +567,24 @@ public class ConnectorCommandService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    public ConnectorInstanceView updateAllowedTools(String id, List<String> allowedTools) {
+        ConnectorInstanceAggregate agg = mustMutate(id);
+        List<String> cleaned = sanitizeArgs(allowedTools);
+        agg.updateConfig(null, null, null, null, null, null, null, null, null, null,
+                null, null, null, writeJson(cleaned, "[]"), null, null, null, null, null);
+        repository.update(agg);
+        broadcastEvict(agg, "ALLOWLIST_UPDATED");
+        return toMaskedView(agg);
+    }
+
+    public List<String> allowedToolsFor(ConnectorInstanceAggregate agg) {
+        if (agg == null || agg.getAllowedToolsJson() == null || agg.getAllowedToolsJson().isBlank()) {
+            return List.of();
+        }
+        return readList(agg.getAllowedToolsJson());
+    }
+
+    @Transactional(rollbackFor = Exception.class)
     public ConnectorProbeResult probe(String id) {
         long start = System.currentTimeMillis();
         ConnectorInstanceAggregate agg = mustRead(id);
@@ -674,7 +694,7 @@ public class ConnectorCommandService {
         if (agg.getTenantId() != null && !agg.getTenantId().equals(tenantId)) {
             throw new BizException(AgentErrorCode.CONNECTOR_ACCESS_DENIED);
         }
-        if (!agg.canBeAccessedBy(AgentAuthContext.currentUserId(), List.of(), isAdminUser())) {
+        if (!agg.canBeAccessedBy(AgentAuthContext.currentUserId(), AgentAuthContext.currentGroupIds(), AgentAuthContext.isAdmin())) {
             throw new BizException(AgentErrorCode.CONNECTOR_ACCESS_DENIED);
         }
         return agg;
@@ -687,7 +707,7 @@ public class ConnectorCommandService {
         if (agg.getTenantId() != null && !agg.getTenantId().equals(tenantId)) {
             throw new BizException(AgentErrorCode.CONNECTOR_ACCESS_DENIED);
         }
-        if (!agg.canBeMutatedBy(AgentAuthContext.currentUserId(), isAdminUser())) {
+        if (!agg.canBeMutatedBy(AgentAuthContext.currentUserId(), AgentAuthContext.isAdmin())) {
             throw new BizException(AgentErrorCode.CONNECTOR_ACCESS_DENIED);
         }
         return agg;
@@ -696,9 +716,10 @@ public class ConnectorCommandService {
     public List<ConnectorInstanceAggregate> listAccessibleAggregates() {
         String tenantId = AgentAuthContext.currentTenantId();
         String userId = AgentAuthContext.currentUserId();
-        boolean isAdmin = isAdminUser();
+        List<String> groups = AgentAuthContext.currentGroupIds();
+        boolean isAdmin = AgentAuthContext.isAdmin();
         return repository.findByTenant(tenantId).stream()
-                .filter(c -> c.canBeAccessedBy(userId, List.of(), isAdmin))
+                .filter(c -> c.canBeAccessedBy(userId, groups, isAdmin))
                 .toList();
     }
 
@@ -903,16 +924,7 @@ public class ConnectorCommandService {
     }
 
     private boolean isAdminUser() {
-        var req = AgentAuthContext.currentRequest();
-        if (req == null) {
-            return true;
-        }
-        String roles = req.getHeader("X-User-Roles");
-        if (roles != null && (roles.contains("admin") || roles.contains("ADMIN") || roles.contains("super"))) {
-            return true;
-        }
-        String userId = AgentAuthContext.currentUserId();
-        return "1".equals(userId);
+        return AgentAuthContext.isAdmin();
     }
 
     public ConnectorInstanceView toMaskedView(ConnectorInstanceAggregate c) {
