@@ -168,6 +168,12 @@ public final class ModelProviderDescriptors {
                         .build(),
                 List.of(ModelType.LLM));
 
+        register(ModelVendor.AIMLAPI, ProviderDescriptor.builder("AIMLAPI", "AI/ML API")
+                        .secret("apiKey", "API Key", true)
+                        .text("baseUrl", "Base URL", false, "https://api.aimlapi.com/v1")
+                        .build(),
+                List.of(ModelType.LLM));
+
         register(ModelVendor.ZHIPU, ProviderDescriptor.builder("ZHIPU", "智谱 GLM")
                         .secret("apiKey", "API Key", true)
                         .text("baseUrl", "Base URL", false, "https://open.bigmodel.cn/api/paas/v4")

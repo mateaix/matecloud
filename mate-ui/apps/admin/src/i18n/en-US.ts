@@ -777,7 +777,7 @@ export default {
       COSYVOICE: 'CosyVoice', FLUX: 'FLUX', KLING: 'Kling', LUMA: 'Luma',
       GATEWAY: 'AI Gateway', CUSTOM: 'Custom (OpenAI-compatible)',
       ANTHROPIC: 'Anthropic Claude', GEMINI: 'Google Gemini', GROK: 'xAI Grok',
-      MISTRAL: 'Mistral AI', GROQ: 'Groq', OPENROUTER: 'OpenRouter',
+      MISTRAL: 'Mistral AI', GROQ: 'Groq', OPENROUTER: 'OpenRouter', AIMLAPI: 'AI/ML API',
       ZHIPU: 'Zhipu GLM', MOONSHOT: 'Moonshot', MINIMAX: 'MiniMax',
       BAICHUAN: 'Baichuan', WENXIN: 'Baidu ERNIE', SPARK: 'iFlytek Spark',
       HUNYUAN: 'Tencent Hunyuan', STEPFUN: 'StepFun', SILICONFLOW: 'SiliconFlow',

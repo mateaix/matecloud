@@ -30,6 +30,7 @@ public enum ModelVendor {
     MISTRAL,
     GROQ,
     OPENROUTER,
+    AIMLAPI,
     DEEPSEEK,
     QWEN,
     ZHIPU,

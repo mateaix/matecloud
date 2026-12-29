@@ -93,6 +93,15 @@ public class LlmProviderCatalogDomainService {
                             new LlmModelItem("anthropic/claude-sonnet-4", "Claude Sonnet 4", true, 200000, 8192, true, false),
                             new LlmModelItem("openai/gpt-4o-mini", "GPT-4o mini", true, 128000, 16384, false, false)
                     )),
+            new LlmProviderPreset("aimlapi", "AI/ML API", "AI/ML API 聚合", "cloud",
+                    LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "https://api.aimlapi.com/v1", true, "",
+                    "OpenAI 兼容接口统一接入 GPT / Claude / Gemini / DeepSeek 等多厂商模型",
+                    List.of(
+                            new LlmModelItem("openai/gpt-4o-mini", "GPT-4o mini", true, 128000, 16384, false, false, true, true, false, List.of("text", "image"), "chat_completions"),
+                            new LlmModelItem("anthropic/claude-sonnet-4.6", "Claude Sonnet 4.6", true, 200000, 64000, true, false, true, true, false, List.of("text", "image"), "chat_completions"),
+                            new LlmModelItem("google/gemini-2.5-flash", "Gemini 2.5 Flash", true, 1000000, 65536, true, false, true, true, false, List.of("text", "image"), "chat_completions"),
+                            new LlmModelItem("deepseek/deepseek-chat", "DeepSeek Chat", true, 1048576, 8192, false, false)
+                    )),
             new LlmProviderPreset("volces", "Volcengine Ark", "火山引擎豆包", "cloud-cn",
                     LlmProtocol.OPENAI_COMPAT, LlmPurpose.CHAT, "https://ark.cn-beijing.volces.com/api/v3", true, "",
                     "字节跳动火山方舟（豆包 / DeepSeek R1 托管接入）",

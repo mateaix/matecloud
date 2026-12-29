@@ -30,6 +30,10 @@ All notable changes to this project are documented here. The format is based on
   CLI, frontend, AI, and deployment.
 - Open-source governance: `LICENSE` (Apache 2.0), `CONTRIBUTING.md`,
   `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue / PR templates, this changelog.
+- **AI/ML API provider preset** (`aimlapi`) — OpenAI-compatible chat preset in
+  `mate-agent` (`https://api.aimlapi.com/v1`) plus an `AIMLAPI` vendor
+  descriptor in model config; listed next to OpenRouter, nothing changes for
+  existing providers.
 
 ### Changed
 - **mate-admin merged into mate-system** (RFC-049) — single service on port 9030

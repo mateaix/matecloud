@@ -75,7 +75,7 @@ faq:
 这是一次非常关键的 **双轨解耦决策**：
 
 - **静态工程集成（`mate-ai-starter`）**：利用 Spring AI 2.1.1 的 `@Tool` 生态，用 **`static @Bean AiToolRegistry`**（避免 `BeanPostProcessor` 过早实例化告警）把业务方法一键变成可调用工具，适合轻嵌入。
-- **动态多租户模型池（`mate-agent`）**：企业平台需要在**运行时**动态新增/切换 22 个预设（18 大对话厂商 + 4 个向量/重排预设）、自动识别能力维度、通过 `LlmHealthRegistry` 执行供应商/模型级健康熔断与指数冷却故障转移、加密存储 API Key（`AES-256-GCM`）、兼容 `OPENAI_COMPAT` / `ANTHROPIC` 原生 thinking / `OLLAMA` 内网 HTTP 并严格拦截 SSRF 云元数据——这些场景由独立的 `DynamicAgentLlmAdapter` 承担，**不让单一启动时环境变量模型限制业务灵活性**。
+- **动态多租户模型池（`mate-agent`）**：企业平台需要在**运行时**动态新增/切换 23 个预设（19 大对话厂商 + 4 个向量/重排预设）、自动识别能力维度、通过 `LlmHealthRegistry` 执行供应商/模型级健康熔断与指数冷却故障转移、加密存储 API Key（`AES-256-GCM`）、兼容 `OPENAI_COMPAT` / `ANTHROPIC` 原生 thinking / `OLLAMA` 内网 HTTP 并严格拦截 SSRF 云元数据——这些场景由独立的 `DynamicAgentLlmAdapter` 承担，**不让单一启动时环境变量模型限制业务灵活性**。
 
 ## 7. Smart-Doc 3.0.9 vs Swagger / OpenAPI 注解
 

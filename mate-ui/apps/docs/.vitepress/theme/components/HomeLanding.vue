@@ -262,7 +262,7 @@
             <span class="ml-access-tag">MateDive · MateOne</span>
           </div>
           <div class="ml-access-cell">
-            <span class="ml-access-k">自备 18 大厂商 API Key</span>
+            <span class="ml-access-k">自备 19 大厂商 API Key</span>
             <p>DeepSeek、通义、智谱、MiniMax、OpenAI、Anthropic 等统一加密纳管。</p>
             <span class="ml-access-tag">mate-agent · :9070</span>
           </div>
@@ -565,7 +565,7 @@ const PREVIEWS = [
     label: '18+ 模型池',
     badge: 'MULTI-PROTOCOL',
     title: '多协议模型供应商管理与加密密钥池',
-    desc: '内置 OpenAI、Anthropic、DeepSeek、通义千问、智谱 GLM、MiniMax、Kimi、Gemini 与本地 Ollama 等 18 大厂商预设。',
+    desc: '内置 OpenAI、Anthropic、DeepSeek、通义千问、智谱 GLM、MiniMax、Kimi、Gemini 与本地 Ollama 等 19 大厂商预设。',
     caption: '模型管理：默认模型池、密钥 AES-256-GCM 加密与品牌图标',
     src: '/screenshots/agent-models.png',
     docLink: '/agent/models',
@@ -835,7 +835,7 @@ const FAQS = [
   },
   {
     q: '与早期 mate-ai 模块有什么区别？',
-    a: '早期耦合在业务库中的 mate-ai 已经移除，升级为独立微服务 mate-agent（:9070），具备 18 大厂商多协议模型池、真实多轮对话、Team-as-Agent 并行协作、知识库 RAG、三层记忆与完整治理面板。',
+    a: '早期耦合在业务库中的 mate-ai 已经移除，升级为独立微服务 mate-agent（:9070），具备 19 大厂商多协议模型池、真实多轮对话、Team-as-Agent 并行协作、知识库 RAG、三层记忆与完整治理面板。',
   },
   {
     q: '什么时候应该升级到太一智能体商业版？',

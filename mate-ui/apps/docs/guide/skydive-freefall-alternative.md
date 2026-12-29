@@ -101,7 +101,7 @@ faq:
 如果你要的不是一个独立工具，而是要把 AI 原生能力写进自家 SaaS、中台与微服务集群——这就是你正在浏览的 **[MateCloud](https://github.com/mateaix/matecloud)**。
 
 - **Spring Boot 4.2.1 + Spring Cloud 2026.0.1 + Dubbo 3.3.8 + Spring AI 2.1.1**，42 个 Maven 模块、27 个即插即用 Starter，微服务与 `mate-monolith` 单体一键切换；
-- 内置独立智能体微服务 **`mate-agent`（`:9070`）**：**18 大主流厂商模型池**（AES-256-GCM 加密 + SSRF 防护）、Team-as-Agent 多专家并行协作、RAG、三层记忆与 **L0 / L1 / L2 风险分级审批门禁**；
+- 内置独立智能体微服务 **`mate-agent`（`:9070`）**：**19 大主流厂商模型池**（AES-256-GCM 加密 + SSRF 防护）、Team-as-Agent 多专家并行协作、RAG、三层记忆与 **L0 / L1 / L2 风险分级审批门禁**；
 - **`mate --mcp` 原生闭环**：把脚手架、服务巡检、RPC 调试与业务 `@Tool` 直接暴露为 MCP 工具——让 **MateDive / MateOne / MateClaw** 都能安全地观察并操作你的集群。
 
 ---

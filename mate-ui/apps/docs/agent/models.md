@@ -23,17 +23,17 @@ image: /screenshots/agent-models.png
 
 | 协议枚举 | 说明 | 适用厂商示例 |
 | --- | --- | --- |
-| `OPENAI_COMPAT` | OpenAI Chat Completions 兼容协议 | OpenAI、DeepSeek、通义千问、智谱 GLM、MiniMax、月之暗面、Gemini、火山引擎、腾讯混元、讯飞星火、Groq、魔搭、硅基流动、OpenRouter、LiteLLM / New-API / vLLM |
+| `OPENAI_COMPAT` | OpenAI Chat Completions 兼容协议 | OpenAI、DeepSeek、通义千问、智谱 GLM、MiniMax、月之暗面、Gemini、火山引擎、腾讯混元、讯飞星火、Groq、魔搭、硅基流动、OpenRouter、AI/ML API、LiteLLM / New-API / vLLM |
 | `ANTHROPIC` | Anthropic 原生 Messages API | Anthropic Claude（自动支持 `thinking` 推理块解析与交替角色合并） |
 | `OLLAMA` | 本地/内网 Ollama 服务 | 本地自托管 Qwen、Llama、DeepSeek 蒸馏模型（免 API Key） |
 
-## 内置 22 个预设模板（18 大对话厂商 + 4 个向量/重排预设）
+## 内置 23 个预设模板（19 大对话厂商 + 4 个向量/重排预设）
 
 预设均配备对应品牌图标（`mate-ui/apps/admin/src/assets/model-icons/`），在默认模型池横幅、预设卡片、配置抽屉、专家绑定下拉框与工作台顶栏统一展示：
 
 | 分组 | 厂商预设编码 | 默认 Base URL / 用途 |
 | --- | --- | --- |
-| **国际云厂商（5）** | `openai`、`anthropic`、`gemini`、`groq`、`openrouter` | `https://api.openai.com/v1` 等官方 HTTPS 端点 |
+| **国际云厂商（6）** | `openai`、`anthropic`、`gemini`、`groq`、`openrouter`、`aimlapi` | `https://api.openai.com/v1` 等官方 HTTPS 端点 |
 | **国内云厂商（11）** | `deepseek`、`qwen`、`zhipu`、`minimax`、`moonshot`、`volces`、`hunyuan`、`spark`、`siliconflow`、`modelscope`、`mimo` | 对应官方 OpenAI 兼容 HTTPS 端点 |
 | **本地与自定义（2）** | `ollama`、`custom-openai` | 支持本地 / 局域网 / Docker 服务名 HTTP 端点 |
 | **向量与重排（4）** | `openai-embedding`、`siliconflow-embedding`、`qwen-embedding`、`ollama-embedding` | 专用于 RAG 知识库向量化与重排（Rerank）链路 |

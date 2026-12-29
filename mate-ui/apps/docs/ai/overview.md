@@ -3,7 +3,7 @@
 MateCloud 的 AI 能力分为两层：
 
 - **底层能力 Starter（本文档）**：`mate-ai-starter`（位于 `mate-starters-contrib`），基于 Spring AI 2.1.1，提供 `@Tool` 自动发现、基础会话记忆与 MCP Server 桥接。
-- **独立智能体平台（推荐业务使用）**：`mate-agent` 微服务（`:9070`），提供可视化多轮对话、18 大主流厂商模型管理、多专家 Team-as-Agent 协作、知识库 RAG、三层记忆、技能包、连接器、HITL 审批与 DLP 安全审计，详见 [智能体平台总览](/agent/overview) 与 [模型管理与大模型接入](/agent/models)。
+- **独立智能体平台（推荐业务使用）**：`mate-agent` 微服务（`:9070`），提供可视化多轮对话、19 大主流厂商模型管理、多专家 Team-as-Agent 协作、知识库 RAG、三层记忆、技能包、连接器、HITL 审批与 DLP 安全审计，详见 [智能体平台总览](/agent/overview) 与 [模型管理与大模型接入](/agent/models)。
 
 ## 三大能力
 

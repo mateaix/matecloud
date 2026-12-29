@@ -17,7 +17,7 @@ class LlmProviderCatalogDomainServiceTest {
     void exposesPresetsValidatesUrlsAndNormalizesEndpoints() {
         long chatPresets = service.listPresets().stream().filter(p -> p.purpose() == vip.mate.agent.types.enums.LlmPurpose.CHAT).count();
         long embedPresets = service.listPresets().stream().filter(p -> p.purpose() == vip.mate.agent.types.enums.LlmPurpose.EMBEDDING).count();
-        assertEquals(18, chatPresets);
+        assertEquals(19, chatPresets);
         assertEquals(4, embedPresets);
         assertTrue(service.findPreset("deepseek").isPresent());
         assertTrue(service.findPreset("openai-embedding").isPresent());

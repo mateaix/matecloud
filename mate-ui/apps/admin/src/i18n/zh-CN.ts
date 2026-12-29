@@ -777,7 +777,7 @@ export default {
       COSYVOICE: 'CosyVoice', FLUX: 'FLUX', KLING: '可灵 Kling', LUMA: 'Luma',
       GATEWAY: 'AI 网关', CUSTOM: '自定义(OpenAI 兼容)',
       ANTHROPIC: 'Anthropic Claude', GEMINI: 'Google Gemini', GROK: 'xAI Grok',
-      MISTRAL: 'Mistral AI', GROQ: 'Groq', OPENROUTER: 'OpenRouter',
+      MISTRAL: 'Mistral AI', GROQ: 'Groq', OPENROUTER: 'OpenRouter', AIMLAPI: 'AI/ML API',
       ZHIPU: '智谱 GLM', MOONSHOT: '月之暗面 Moonshot', MINIMAX: 'MiniMax',
       BAICHUAN: '百川 Baichuan', WENXIN: '百度文心一言', SPARK: '讯飞星火',
       HUNYUAN: '腾讯混元', STEPFUN: '阶跃星辰 StepFun', SILICONFLOW: '硅基流动',
