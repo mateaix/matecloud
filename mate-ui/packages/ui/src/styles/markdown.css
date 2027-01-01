@@ -1,0 +1,190 @@
+/* Shared Markdown rendering styles — strictly mapped to real --mc-* tokens */
+
+.markdown-body {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--mc-text-primary);
+  word-break: break-word;
+}
+
+.markdown-body > *:first-child {
+  margin-top: 0;
+}
+
+.markdown-body > *:last-child {
+  margin-bottom: 0;
+}
+
+.markdown-body p {
+  margin: 0.45em 0;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  margin: 0.4em 0;
+  padding-left: 1.4em;
+}
+
+.markdown-body li {
+  margin: 0.2em 0;
+}
+
+.markdown-body a {
+  color: var(--mc-primary);
+  text-decoration: none;
+}
+
+.markdown-body a:hover {
+  color: var(--mc-primary-hover);
+  text-decoration: underline;
+}
+
+.markdown-body .md-h {
+  margin: 0.75em 0 0.35em;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--mc-text-primary);
+}
+
+.markdown-body h1.md-h { font-size: 1.3em; }
+.markdown-body h2.md-h { font-size: 1.16em; }
+.markdown-body h3.md-h { font-size: 1.05em; }
+
+.markdown-body .md-quote {
+  margin: 0.5em 0;
+  padding: 6px 12px;
+  border-left: 3px solid var(--mc-primary-light-3);
+  background: var(--mc-bg-soft);
+  color: var(--mc-text-secondary);
+  border-radius: 0 var(--mc-radius-sm) var(--mc-radius-sm) 0;
+}
+
+.markdown-body .md-hr {
+  margin: 0.9em 0;
+  border: 0;
+  border-top: 1px solid var(--mc-border);
+}
+
+.markdown-body .md-inline {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: var(--mc-radius-sm);
+  background: var(--mc-fill);
+  color: var(--mc-text-primary);
+  border: 1px solid var(--mc-border-light);
+}
+
+.markdown-body .md-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 0.6em 0;
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius);
+}
+
+.markdown-body .md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.markdown-body .md-table th,
+.markdown-body .md-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--mc-border-light);
+  border-right: 1px solid var(--mc-border-light);
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown-body .md-table th:last-child,
+.markdown-body .md-table td:last-child {
+  border-right: none;
+}
+
+.markdown-body .md-table tr:last-child td {
+  border-bottom: none;
+}
+
+.markdown-body .md-table th {
+  background: var(--mc-bg-soft);
+  color: var(--mc-text-secondary);
+  font-weight: 600;
+}
+
+.markdown-body .md-code {
+  margin: 0.6em 0;
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius);
+  overflow: hidden;
+  background: var(--mc-bg-soft);
+}
+
+.markdown-body .md-code__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  background: var(--mc-fill);
+  border-bottom: 1px solid var(--mc-border);
+  font-size: 11px;
+  color: var(--mc-text-muted);
+}
+
+.markdown-body .md-code__lang {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+.markdown-body .md-code__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--mc-text-secondary);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: var(--mc-radius-sm);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.markdown-body .md-code__copy:hover {
+  background: var(--mc-state-hover);
+  color: var(--mc-primary);
+  border-color: var(--mc-border-hover);
+}
+
+.markdown-body .md-code__copy:focus-visible {
+  outline: 2px solid var(--mc-primary);
+  outline-offset: 1px;
+}
+
+.markdown-body .md-code__copy.is-copied {
+  color: var(--mc-success-strong);
+  background: var(--mc-success-soft);
+}
+
+.markdown-body .md-code__pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  background: var(--mc-bg-elevated);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--mc-text-primary);
+}
+
+.markdown-body .md-code__pre code.hljs {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+html.dark .markdown-body .md-code__pre {
+  background: var(--mc-bg);
+}

@@ -1,6 +1,7 @@
 // MateCloud UI — global styles + components
 import './styles/element-override.css'
 import './styles/action-btn.css'
+import './styles/markdown.css'
 import 'katex/dist/katex.min.css'
 import 'highlight.js/styles/github-dark.css'
 import './base/base.css'
@@ -103,6 +104,17 @@ export { default as AiConnectorToolList }   from './AiConnectorToolList/AiConnec
 export type { AiConnectorToolItem, AiConnectorToolRunResult } from './AiConnectorToolList/AiConnectorToolList.vue'
 export { default as AiConnectorHealthBar }  from './AiConnectorHealthBar/AiConnectorHealthBar.vue'
 export type { AiConnectorHealthSummary }    from './AiConnectorHealthBar/AiConnectorHealthBar.vue'
+
+// ---- mate-ai (Turn rendering & process summary suite) ----
+export { default as AiThinkingPanel }       from './AiThinkingPanel/AiThinkingPanel.vue'
+export { default as AiProcessSummary }      from './AiProcessSummary/AiProcessSummary.vue'
+export type { AiProcessItem, AiProcessItemKind } from './AiProcessSummary/AiProcessSummary.vue'
+export { default as AiTrajectoryTimeline }  from './AiTrajectoryTimeline/AiTrajectoryTimeline.vue'
+export type { AiTrajectoryItem }            from './AiTrajectoryTimeline/AiTrajectoryTimeline.vue'
+export { default as AiTurnStatusBanner }    from './AiTurnStatusBanner/AiTurnStatusBanner.vue'
+export type { AiTurnBannerStatus }          from './AiTurnStatusBanner/AiTurnStatusBanner.vue'
+export { default as AiTurnView }            from './AiTurnView/AiTurnView.vue'
+export type { AiTurnData, AiLiveToolItem }  from './AiTurnView/AiTurnView.vue'
 
 // ---- 共享 Markdown 渲染内核 ----
 export { renderMarkdown, escapeHtml, preprocessLatex } from './markdown/render'
