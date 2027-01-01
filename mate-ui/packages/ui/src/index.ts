@@ -133,6 +133,14 @@ export { default as AiHitlApprovalCard }    from './AiHitlApprovalCard/AiHitlApp
 export type { AiHitlApprovalProps }         from './AiHitlApprovalCard/AiHitlApprovalCard.vue'
 export { default as AiAskQuestionCard }     from './AiAskQuestionCard/AiAskQuestionCard.vue'
 
+// ---- mate-ai (Split Dock, Global Search & DLP Share dialogs) ----
+export { default as AiDockWorkspace }       from './AiDockWorkspace/AiDockWorkspace.vue'
+export type { AiDockTab, AiDockAddOption }  from './AiDockWorkspace/AiDockWorkspace.vue'
+export { default as AiGlobalSearchModal }   from './AiGlobalSearchModal/AiGlobalSearchModal.vue'
+export type { AiSearchHitItem }             from './AiGlobalSearchModal/AiGlobalSearchModal.vue'
+export { default as AiShareDialog }         from './AiShareDialog/AiShareDialog.vue'
+export type { AiShareLinkItem }             from './AiShareDialog/AiShareDialog.vue'
+
 // ---- 共享 Markdown 渲染内核 ----
 export { renderMarkdown, escapeHtml, preprocessLatex } from './markdown/render'
 

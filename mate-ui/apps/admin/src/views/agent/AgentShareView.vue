@@ -21,21 +21,18 @@
       </div>
       <template v-else-if="snapshot">
         <h1 class="share-title">{{ snapshot.title }}</h1>
-        <p class="share-notice">内容已由平台 DLP 引擎自动脱敏，仅展示公开对话消息与思考摘要，不包含内部工具原始载荷。</p>
+        <p class="share-notice">
+          内容已由平台 DLP 引擎自动脱敏，仅展示公开对话消息与思考摘要，不包含内部工具原始载荷。
+        </p>
 
-        <div class="share-messages">
-          <div
-            v-for="msg in snapshot.messages"
-            :key="msg.id"
-            class="share-msg"
-            :class="[msg.role === 'user' ? 'is-user' : 'is-assistant', msg.kind === 'THOUGHT' ? 'is-thought' : '']"
-          >
-            <div class="share-msg-head">
-              <strong>{{ msg.kind === 'THOUGHT' ? `${msg.speaker} · 思考过程` : msg.speaker }}</strong>
-              <span v-if="msg.createdAt">{{ formatTime(msg.createdAt) }}</span>
-            </div>
-            <div class="share-msg-body markdown-body" v-html="renderSafe(msg.content)" />
-          </div>
+        <div class="share-turns">
+          <AiTurnView
+            v-for="turn in readonlyTurns"
+            :key="turn.id"
+            :turn="turn"
+            readonly
+            @copy="copyText"
+          />
         </div>
       </template>
     </main>
@@ -43,9 +40,9 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { renderMarkdown } from '@matecloud/ui'
+import { AiTurnView, MateMessage, type AiTurnData } from '@matecloud/ui'
 import { agentApi, type SharedTaskSnapshot } from '@matecloud/core'
 
 defineOptions({ name: 'AgentShareView' })
@@ -55,8 +52,61 @@ const loading = ref(true)
 const errorMsg = ref('')
 const snapshot = ref<SharedTaskSnapshot | null>(null)
 
-function renderSafe(text: string): string {
-  return renderMarkdown(text || '')
+const readonlyTurns = computed<AiTurnData[]>(() => {
+  if (!snapshot.value) return []
+  const turns: AiTurnData[] = []
+  let current: AiTurnData | null = null
+
+  for (const msg of snapshot.value.messages) {
+    if (msg.role === 'user') {
+      current = {
+        id: `share-${msg.id}`,
+        userSpeaker: msg.speaker || '用户',
+        userText: msg.content,
+        thoughtText: '',
+        processItems: [],
+        answerText: '',
+        speakerName: snapshot.value.agentName || 'Assistant',
+        totalLatencyMs: 0,
+        status: 'completed',
+      }
+      turns.push(current)
+      continue
+    }
+
+    if (!current) {
+      current = {
+        id: `share-lead-${msg.id}`,
+        thoughtText: '',
+        processItems: [],
+        answerText: '',
+        speakerName: msg.speaker || snapshot.value.agentName || 'Assistant',
+        totalLatencyMs: 0,
+        status: 'completed',
+      }
+      turns.push(current)
+    }
+
+    if (msg.kind === 'THOUGHT') {
+      current.thoughtText = current.thoughtText
+        ? `${current.thoughtText}\n\n${msg.content}`
+        : msg.content
+    } else {
+      current.answerText = current.answerText
+        ? `${current.answerText}\n\n${msg.content}`
+        : msg.content
+    }
+  }
+  return turns
+})
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    MateMessage.success('已复制到剪贴板')
+  } catch {
+    MateMessage.warning('当前浏览器不支持自动复制')
+  }
 }
 
 function formatTime(raw?: string | null): string {
@@ -78,8 +128,8 @@ onMounted(async () => {
     } else {
       errorMsg.value = res?.msg || '分享链接不存在、已过期或已被撤销'
     }
-  } catch (e: any) {
-    errorMsg.value = e?.message || '加载分享快照失败'
+  } catch (e: unknown) {
+    errorMsg.value = e instanceof Error ? e.message : '加载分享快照失败'
   } finally {
     loading.value = false
   }
@@ -89,11 +139,12 @@ onMounted(async () => {
 <style scoped>
 .share-page {
   min-height: 100vh;
-  background: var(--mc-bg-soft, #f9fafb);
-  color: var(--mc-text-primary, #101828);
+  background: var(--mc-bg-soft);
+  color: var(--mc-text-primary);
   display: flex;
   flex-direction: column;
 }
+
 .share-header {
   display: flex;
   align-items: center;
@@ -101,96 +152,72 @@ onMounted(async () => {
   gap: 12px;
   flex-wrap: wrap;
   padding: 14px 24px;
-  border-bottom: 1px solid var(--mc-border, #eaecf0);
-  background: var(--mc-bg-elevated, #ffffff);
+  border-bottom: 1px solid var(--mc-border);
+  background: var(--mc-bg-elevated);
 }
+
 .share-brand {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 14px;
 }
+
 .share-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--mc-primary, #155aef);
+  background: var(--mc-primary);
 }
+
 .share-meta {
   display: flex;
   align-items: center;
   gap: 14px;
   font-size: 12px;
-  color: var(--mc-text-muted, #676f83);
+  color: var(--mc-text-muted);
 }
+
 .share-main {
   width: 100%;
   max-width: 860px;
   margin: 0 auto;
   padding: 28px 20px 60px;
 }
+
 .share-state {
   text-align: center;
   padding: 64px 20px;
-  border-radius: 12px;
-  border: 1px solid var(--mc-border, #eaecf0);
-  background: var(--mc-bg-elevated, #ffffff);
-  color: var(--mc-text-secondary, #354052);
+  border-radius: var(--mc-radius-lg);
+  border: 1px solid var(--mc-border);
+  background: var(--mc-bg-elevated);
+  color: var(--mc-text-secondary);
 }
+
 .share-state.is-error {
-  color: var(--mc-danger-strong, #b42318);
-  background: var(--mc-danger-soft, #fef3f2);
+  color: var(--mc-danger-strong);
+  background: var(--mc-danger-soft);
 }
+
 .share-title {
   margin: 0 0 8px;
   font-size: 22px;
   font-weight: 700;
 }
+
 .share-notice {
   margin: 0 0 22px;
   font-size: 12.5px;
-  color: var(--mc-text-muted, #676f83);
+  color: var(--mc-text-secondary);
   padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--mc-primary-light-5, #eff4ff);
+  border-radius: var(--mc-radius);
+  background: var(--mc-primary-light-5);
+  border: 1px solid color-mix(in srgb, var(--mc-primary) 24%, var(--mc-border));
 }
-.share-messages {
+
+.share-turns {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-.share-msg {
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--mc-border, #eaecf0);
-  background: var(--mc-bg-elevated, #ffffff);
-}
-.share-msg.is-user {
-  border-color: color-mix(in srgb, var(--mc-primary, #155aef) 35%, var(--mc-border, #eaecf0));
-}
-.share-msg.is-thought {
-  background: var(--mc-bg-soft, #f9fafb);
-  border-style: dashed;
-  font-size: 13px;
-}
-.share-msg-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--mc-text-muted, #676f83);
-  margin-bottom: 8px;
-}
-.share-msg-body {
-  font-size: 14px;
-  line-height: 1.65;
-  overflow-x: auto;
-}
-.share-msg-body :deep(pre) {
-  background: var(--mc-bg-soft, #f9fafb);
-  border: 1px solid var(--mc-border, #eaecf0);
-  border-radius: 8px;
-  padding: 10px 12px;
-  overflow-x: auto;
 }
 </style>
