@@ -13,7 +13,51 @@ import java.util.Set;
 
 public final class AgentAuthContext {
 
+    public record AuthSnapshot(
+            String tenantId,
+            String userId,
+            String userName,
+            String deptId,
+            String workspaceId,
+            List<String> roles,
+            List<String> groupIds,
+            boolean admin
+    ) {}
+
+    private static final ThreadLocal<AuthSnapshot> OVERRIDE = new ThreadLocal<>();
+
     private AgentAuthContext() {}
+
+    public static AuthSnapshot capture() {
+        return new AuthSnapshot(
+                currentTenantId(),
+                currentUserId(),
+                currentUserName(),
+                currentDeptId(),
+                currentWorkspaceId(),
+                currentRoles(),
+                currentGroupIds(),
+                isAdmin()
+        );
+    }
+
+    public static void runWithSnapshot(AuthSnapshot snapshot, Runnable action) {
+        if (snapshot == null) {
+            action.run();
+            return;
+        }
+        AuthSnapshot prev = OVERRIDE.get();
+        OVERRIDE.set(snapshot);
+        try {
+            action.run();
+        } finally {
+            if (prev == null) {
+                OVERRIDE.remove();
+            } else {
+                OVERRIDE.set(prev);
+            }
+        }
+    }
 
     public static HttpServletRequest currentRequest() {
         ServletRequestAttributes attrs =
@@ -22,32 +66,44 @@ public final class AgentAuthContext {
     }
 
     public static String currentUserId() {
+        AuthSnapshot snap = OVERRIDE.get();
+        if (snap != null) return snap.userId();
         HttpServletRequest req = currentRequest();
         return req == null ? null : req.getHeader(AuthHeaders.USER_ID);
     }
 
     public static String currentUserName() {
+        AuthSnapshot snap = OVERRIDE.get();
+        if (snap != null) return snap.userName();
         HttpServletRequest req = currentRequest();
         return req == null ? null : req.getHeader(AuthHeaders.USER_NAME);
     }
 
     public static String currentTenantId() {
+        AuthSnapshot snap = OVERRIDE.get();
+        if (snap != null) return (snap.tenantId() == null || snap.tenantId().isBlank()) ? "0" : snap.tenantId();
         HttpServletRequest req = currentRequest();
         String tenant = req == null ? null : req.getHeader(AuthHeaders.TENANT_ID);
         return (tenant == null || tenant.isBlank()) ? "0" : tenant;
     }
 
     public static String currentDeptId() {
+        AuthSnapshot snap = OVERRIDE.get();
+        if (snap != null) return snap.deptId();
         HttpServletRequest req = currentRequest();
         return req == null ? null : req.getHeader(AuthHeaders.DEPT_ID);
     }
 
     public static String currentWorkspaceId() {
+        AuthSnapshot snap = OVERRIDE.get();
+        if (snap != null) return snap.workspaceId();
         HttpServletRequest req = currentRequest();
         return req == null ? null : req.getHeader(AuthHeaders.WORKSPACE_ID);
     }
 
     public static List<String> currentRoles() {
+        AuthSnapshot snap = OVERRIDE.get();
+        if (snap != null) return snap.roles() == null ? List.of() : snap.roles();
         HttpServletRequest req = currentRequest();
         if (req == null) {
             return List.of();
@@ -60,6 +116,8 @@ public final class AgentAuthContext {
     }
 
     public static List<String> currentGroupIds() {
+        AuthSnapshot snap = OVERRIDE.get();
+        if (snap != null) return snap.groupIds() == null ? List.of() : snap.groupIds();
         HttpServletRequest req = currentRequest();
         if (req == null) {
             return List.of();
@@ -79,6 +137,8 @@ public final class AgentAuthContext {
     }
 
     public static boolean isAdmin() {
+        AuthSnapshot snap = OVERRIDE.get();
+        if (snap != null) return snap.admin();
         HttpServletRequest req = currentRequest();
         if (req == null) {
             // Internal / scheduled / background context without HTTP request

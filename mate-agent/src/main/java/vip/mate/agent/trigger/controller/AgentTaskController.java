@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -104,24 +105,37 @@ public class AgentTaskController {
 
     @PostMapping
     @SaCheckPermission("agent:chat:view")
-    public Result<AgentTaskDetailView> create(@RequestBody CreateTaskRequest req) {
-        var task = commandService.createTask(req.toCommand(), req.toOptions());
+    public Result<AgentTaskDetailView> create(@RequestBody CreateTaskRequest req,
+                                              @RequestParam(defaultValue = "false") boolean async) {
+        var task = async
+                ? commandService.createTaskAsync(req.toCommand(), req.toOptions())
+                : commandService.createTask(req.toCommand(), req.toOptions());
         return Result.ok(queryService.detail(task.getId()));
     }
 
     @PostMapping("/{id}/messages")
     @SaCheckPermission("agent:chat:view")
     public Result<AgentTaskDetailView> postMessage(@PathVariable String id,
-                                                   @RequestBody PostMessageRequest req) {
-        commandService.postMessage(id, req.message(), req.toOptions());
+                                                   @RequestBody PostMessageRequest req,
+                                                   @RequestParam(defaultValue = "false") boolean async) {
+        if (async) {
+            commandService.postMessageAsync(id, req.message(), req.toOptions());
+        } else {
+            commandService.postMessage(id, req.message(), req.toOptions());
+        }
         return Result.ok(queryService.detail(id));
     }
 
     @PostMapping("/{id}/regenerate")
     @SaCheckPermission("agent:chat:view")
     public Result<AgentTaskDetailView> regenerate(@PathVariable String id,
-                                                  @RequestBody(required = false) TurnContextOptions options) {
-        commandService.regenerateLastTurn(id, options);
+                                                  @RequestBody(required = false) TurnContextOptions options,
+                                                  @RequestParam(defaultValue = "false") boolean async) {
+        if (async) {
+            commandService.regenerateLastTurnAsync(id, options);
+        } else {
+            commandService.regenerateLastTurn(id, options);
+        }
         return Result.ok(queryService.detail(id));
     }
 
@@ -178,9 +192,20 @@ public class AgentTaskController {
 
     @GetMapping(value = "/{id}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @SaCheckPermission("agent:chat:view")
-    public SseEmitter stream(@PathVariable String id) {
+    public SseEmitter stream(@PathVariable String id,
+                             @RequestHeader(value = "Last-Event-ID", required = false) String lastEventIdHeader,
+                             @RequestParam(required = false) Long lastEventId) {
         // Verify ownership before opening the stream.
         commandService.mustOwn(id);
-        return eventPublisher.subscribe(id);
+        long afterSeq = 0L;
+        if (lastEventId != null && lastEventId > 0) {
+            afterSeq = lastEventId;
+        } else if (lastEventIdHeader != null && !lastEventIdHeader.isBlank()) {
+            try {
+                afterSeq = Math.max(0L, Long.parseLong(lastEventIdHeader.trim()));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return eventPublisher.subscribe(id, afterSeq);
     }
 }

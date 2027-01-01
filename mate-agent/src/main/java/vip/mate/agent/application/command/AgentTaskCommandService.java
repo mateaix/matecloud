@@ -2,12 +2,15 @@ package vip.mate.agent.application.command;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vip.mate.agent.application.command.AgentContextAssemblerService.AssembledContext;
 import vip.mate.agent.application.command.AgentContextAssemblerService.TurnContextOptions;
 import vip.mate.agent.application.command.AgentMemoryCommandService.CreateMemoryCommand;
@@ -15,6 +18,7 @@ import vip.mate.agent.application.command.ControlPlaneCommandService.ControlExec
 import vip.mate.agent.domain.adapter.port.AgentEventPublisherPort;
 import vip.mate.agent.domain.adapter.port.AgentLlmPort;
 import vip.mate.agent.domain.adapter.port.ImApprovalNotifierPort;
+import vip.mate.agent.domain.adapter.port.LlmStreamListener;
 import vip.mate.agent.domain.adapter.port.PlatformToolPort;
 import vip.mate.agent.domain.adapter.repository.IAgentProfileRepository;
 import vip.mate.agent.domain.adapter.repository.IAgentStepRepository;
@@ -41,6 +45,7 @@ import vip.mate.agent.domain.service.PayloadOffloadDomainService;
 import vip.mate.agent.domain.service.ToolGovernanceDomainService;
 import vip.mate.agent.infrastructure.support.AgentAuthContext;
 import vip.mate.agent.infrastructure.support.ImCallbackTokenSigner;
+import vip.mate.agent.infrastructure.support.TaskCancellationRegistry;
 import vip.mate.agent.types.enums.AcpBackendType;
 import vip.mate.agent.types.enums.AgentRoleType;
 import vip.mate.agent.types.enums.ApprovalStatus;
@@ -60,6 +65,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -105,6 +113,24 @@ public class AgentTaskCommandService {
 
     @Autowired(required = false)
     private ConnectorRuntimeService connectorRuntimeService;
+
+    @Autowired(required = false)
+    private TaskCancellationRegistry cancellationRegistry;
+
+    private final ExecutorService asyncExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    @PreDestroy
+    public void shutdownExecutor() {
+        asyncExecutor.shutdown();
+        try {
+            if (!asyncExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
+                asyncExecutor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            asyncExecutor.shutdownNow();
+        }
+    }
 
     private static final Pattern HASH_TAG = Pattern.compile("#([\\p{L}0-9_-]{1,24})");
     private static final Pattern MCP_CALL_BLOCK = Pattern.compile("```mcp_call\\s*([\\s\\S]*?)```", Pattern.CASE_INSENSITIVE);
@@ -427,8 +453,217 @@ public class AgentTaskCommandService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate createTaskAsync(CreateTaskCommand cmd, TurnContextOptions options) {
+        if (cmd.goal() == null || cmd.goal().isBlank()) {
+            throw new BizException(AgentErrorCode.EMPTY_MESSAGE);
+        }
+        AgentProfileAggregate profile = profileRepository.findByCode(cmd.agentCode())
+                .orElseThrow(() -> new BizException(AgentErrorCode.PROFILE_NOT_FOUND));
+        String taskId = SnowflakeUtil.newSnowflakeId();
+        AgentTaskAggregate task = AgentTaskAggregate.create(
+                taskId,
+                AgentAuthContext.currentTenantId(),
+                AgentAuthContext.currentUserId(),
+                AgentAuthContext.currentUserName(),
+                profile,
+                cmd.title(),
+                cmd.goal().trim(),
+                cmd.mode(),
+                cmd.hitlPolicy()
+        );
+        if (knowledgeAndQuotaService != null) {
+            knowledgeAndQuotaService.recordTaskCreated(task.getTenantId());
+        }
+        taskRepository.save(task);
+        String goalText = cmd.goal().trim();
+        appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
+                null, "用户目标：" + goalText, null, "SUCCEEDED", 0L, 40);
+
+        TurnContextOptions opts = options == null ? TurnContextOptions.empty() : options;
+        if (handleSlashCommand(task, profile, goalText, opts)) {
+            return task;
+        }
+        AgentAuthContext.AuthSnapshot snap = AgentAuthContext.capture();
+        publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
+                Map.of("status", task.getStatus().name()));
+        runAfterCommit(() -> asyncExecutor.submit(() -> executeTurnInBackground(taskId, profile.getId(), goalText, opts, snap)));
+        return task;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate postMessageAsync(String taskId, String message, TurnContextOptions options) {
+        if (message == null || message.isBlank()) {
+            throw new BizException(AgentErrorCode.EMPTY_MESSAGE);
+        }
+        AgentTaskAggregate task = mustOwn(taskId);
+        AgentProfileAggregate profile = profileRepository.findById(task.getAgentId())
+                .orElseThrow(() -> new BizException(AgentErrorCode.PROFILE_NOT_FOUND));
+        if (task.getStatus() == TaskStatus.SUCCEEDED) {
+            task.reopenForFollowUp();
+            taskRepository.update(task);
+        } else if (task.getStatus().isTerminal()) {
+            throw new BizException(AgentErrorCode.INVALID_TASK_STATE.getCode(), "Task is already finished: " + task.getStatus());
+        }
+        String text = message.trim();
+        appendStep(task, AgentAuthContext.currentUserId(),
+                AgentAuthContext.currentUserName() == null ? "User" : AgentAuthContext.currentUserName(),
+                StepKind.MESSAGE, null, null, null, text, null, "SUCCEEDED", 0L, 30);
+
+        TurnContextOptions opts = options == null ? TurnContextOptions.empty() : options;
+        if (handleSlashCommand(task, profile, text, opts)) {
+            return task;
+        }
+        String lower = text.toLowerCase();
+        boolean governedTrigger = lower.contains("灰度") || lower.contains("gray") || lower.contains("切流")
+                || lower.contains("限流") || lower.contains("ratelimit")
+                || lower.contains("超时") || lower.contains("timeout");
+        if (governedTrigger || task.getStatus() == TaskStatus.WAITING_APPROVAL || task.getMode() != TaskMode.CHAT) {
+            // Keep governed L2 demo triggers, waiting-approval notices, and AUTO diagnostics inline
+            return postMessageTail(task, profile, text, opts);
+        }
+        AgentAuthContext.AuthSnapshot snap = AgentAuthContext.capture();
+        publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
+                Map.of("status", task.getStatus().name()));
+        runAfterCommit(() -> asyncExecutor.submit(() -> executeTurnInBackground(taskId, profile.getId(), text, opts, snap)));
+        return task;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AgentTaskAggregate regenerateLastTurnAsync(String taskId, TurnContextOptions options) {
+        AgentTaskAggregate task = mustOwn(taskId);
+        AgentProfileAggregate profile = profileRepository.findById(task.getAgentId())
+                .orElseThrow(() -> new BizException(AgentErrorCode.PROFILE_NOT_FOUND));
+        String lastUserMsg = findLastUserMessage(task, profile);
+        return postMessageAsync(taskId, lastUserMsg, options);
+    }
+
+    private void executeTurnInBackground(String taskId, String profileId, String text,
+                                         TurnContextOptions opts, AgentAuthContext.AuthSnapshot snap) {
+        AgentAuthContext.runWithSnapshot(snap, () -> {
+            if (cancellationRegistry != null) {
+                cancellationRegistry.register(taskId);
+            }
+            try {
+                AgentTaskAggregate task = taskRepository.findById(taskId).orElse(null);
+                AgentProfileAggregate profile = profileRepository.findById(profileId).orElse(null);
+                if (task == null || profile == null || task.getStatus().isTerminal()) {
+                    return;
+                }
+                AssembledContext ctx = assembleAndRecordContext(task, profile, text, opts);
+                if (task.getStatus() == TaskStatus.PLANNING) {
+                    String plan = llmPort.generatePlan(profile, opts.modelCode(), ctx.extraSystemContext(), task.getGoal());
+                    task.proposePlan(plan);
+                    taskRepository.update(task);
+                    appendStep(task, profile.getId(), profile.getName(), StepKind.PLAN, null, ToolRiskLevel.L0,
+                            null, plan, null, "WAITING_APPROVAL", 120L, 180);
+                    publishTaskEvent(task, "plan.ready", profile.getId(), profile.getName(),
+                            Map.of("planMarkdown", plan, "status", task.getStatus().name()));
+                } else if (task.getMode() == TaskMode.CHAT) {
+                    executeChatTurn(task, profile, text, opts, ctx);
+                } else {
+                    runDiagnosticSequence(task, profile, text, opts.modelCode(), ctx.extraSystemContext());
+                }
+            } catch (Exception e) {
+                log.warn("[mate-agent-stream] background turn failed for {}: {}", taskId, e.getMessage());
+                taskRepository.findById(taskId).ifPresent(t -> {
+                    if (!t.getStatus().isTerminal()) {
+                        t.fail(e.getMessage() == null ? "Execution failed" : e.getMessage());
+                        taskRepository.update(t);
+                        publishTaskEvent(t, "task.status", t.getAgentId(), t.getAgentCode(),
+                                Map.of("status", t.getStatus().name(), "error", t.getErrorMessage()));
+                    }
+                });
+            } finally {
+                if (cancellationRegistry != null) {
+                    cancellationRegistry.clear(taskId);
+                }
+            }
+        });
+    }
+
+    protected void runAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
+    }
+
+    private String findLastUserMessage(AgentTaskAggregate task, AgentProfileAggregate profile) {
+        List<AgentStepEntity> steps = stepRepository.findByTaskId(task.getId());
+        for (int i = steps.size() - 1; i >= 0; i--) {
+            AgentStepEntity s = steps.get(i);
+            if (s.getKind() == StepKind.MESSAGE && isUserMessage(s, profile)) {
+                String content = s.getContentSummary() == null ? "" : s.getContentSummary();
+                return content.startsWith("用户目标：")
+                        ? content.substring("用户目标：".length()).trim()
+                        : content.trim();
+            }
+        }
+        return task.getGoal();
+    }
+
+    private AgentTaskAggregate postMessageTail(AgentTaskAggregate task, AgentProfileAggregate profile,
+                                               String text, TurnContextOptions opts) {
+        String lower = text.toLowerCase();
+        boolean grayTrigger = lower.contains("灰度") || lower.contains("gray") || lower.contains("切流");
+        boolean rateLimitTrigger = lower.contains("限流") || lower.contains("ratelimit");
+        boolean timeoutTrigger = lower.contains("超时") || lower.contains("timeout");
+        boolean governedTrigger = grayTrigger || rateLimitTrigger || timeoutTrigger;
+        if (task.getStatus() == TaskStatus.WAITING_APPROVAL) {
+            boolean hasPendingApproval = approvalRepository.findByTaskId(task.getId()).stream()
+                    .anyMatch(g -> g.getStatus() == ApprovalStatus.PENDING);
+            if (hasPendingApproval || !governedTrigger) {
+                publishTaskEvent(task, "message.queued", profile.getId(), profile.getName(),
+                        Map.of("content", hasPendingApproval
+                                ? "当前任务存在待处理审批门禁，消息已记录。"
+                                : "当前任务等待计划审批，消息已记录。"));
+                return task;
+            }
+            task.approvePlan();
+            taskRepository.update(task);
+        }
+        if (governedTrigger) {
+            AgentProfileAggregate executor = profile.isTeam()
+                    ? resolveTeamMember(profile, AgentRoleType.DEPLOYER, AgentRoleType.OPS)
+                    : profile;
+            if (grayTrigger) {
+                invokeGovernedTool(task, executor, "gateway_gray_apply",
+                        Map.of("service", "mate-system", "version", "canary", "weight", 10),
+                        "将 mate-system 的 10% 流量切至 canary 版本",
+                        "将 mate-system canary 权重立即回退为 0%，并保留旧稳定副本 10 分钟");
+            } else if (rateLimitTrigger) {
+                invokeGovernedTool(task, executor, "gateway_ratelimit_apply",
+                        Map.of("service", "mate-system", "key", "IP", "rate", 100, "interval", 1),
+                        "为 mate-system 应用网关限流规则（IP 100 req/s）",
+                        "关闭 mate-system 限流覆盖规则并恢复默认阈值");
+            } else {
+                invokeGovernedTool(task, executor, "gateway_timeout_apply",
+                        Map.of("service", "mate-system", "connectTimeoutMs", 3000, "responseTimeoutMs", 15000),
+                        "为 mate-system 应用网关超时覆盖规则（connect=3s, response=15s）",
+                        "恢复 mate-system 网关全局默认超时配置");
+            }
+            return task;
+        }
+        AssembledContext ctx = assembleAndRecordContext(task, profile, text, opts);
+        if (task.getMode() == TaskMode.CHAT) {
+            executeChatTurn(task, profile, text, opts, ctx);
+        } else {
+            runDiagnosticSequence(task, profile, text, opts.modelCode(), ctx.extraSystemContext());
+        }
+        return task;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
     public AgentTaskAggregate cancel(String taskId) {
         AgentTaskAggregate task = mustOwn(taskId);
+        if (cancellationRegistry != null) {
+            cancellationRegistry.cancel(taskId);
+        }
         task.cancel();
         taskRepository.update(task);
         publishTaskEvent(task, "task.status", task.getAgentId(), task.getAgentCode(),
@@ -811,11 +1046,21 @@ public class AgentTaskCommandService {
         }
 
         List<LlmChatMessage> history = new ArrayList<>(buildChatHistory(task.getId(), profile, ctx.attachmentUserPrompt()));
+        StreamDeltaEmitter deltaEmitter = new StreamDeltaEmitter(task, profile);
         LlmChatResult res = nativeTools.isEmpty()
-                ? llmPort.chat(profile, opts.modelCode(), extraContext, history)
-                : llmPort.chatWithTools(profile, opts.modelCode(), extraContext, history, nativeTools);
+                ? llmPort.chatWithToolsStream(profile, opts.modelCode(), extraContext, history, List.of(), deltaEmitter)
+                : llmPort.chatWithToolsStream(profile, opts.modelCode(), extraContext, history, nativeTools, deltaEmitter);
+        deltaEmitter.flush();
+        if (isTaskCancelled(task.getId())) {
+            finishCancelledTurn(task, profile, res.content(), res.reasoning());
+            return;
+        }
         int maxMcpHops = ctx.activeConnectors().isEmpty() ? 0 : 5;
         for (int hop = 0; hop < maxMcpHops; hop++) {
+            if (isTaskCancelled(task.getId())) {
+                finishCancelledTurn(task, profile, res.content(), res.reasoning());
+                return;
+            }
             if (res.hasToolCalls()) {
                 history.add(LlmChatMessage.assistantToolCalls(res.content(), res.toolCalls()));
                 for (LlmToolCall tc : res.toolCalls()) {
@@ -840,7 +1085,13 @@ public class AgentTaskCommandService {
                     String outputText = outcome.step() == null ? "" : outcome.step().getContentSummary();
                     history.add(LlmChatMessage.toolResult(tc.id(), tc.name(), outputText));
                 }
-                res = llmPort.chatWithTools(profile, opts.modelCode(), extraContext, history, nativeTools);
+                deltaEmitter.resetBuffers();
+                res = llmPort.chatWithToolsStream(profile, opts.modelCode(), extraContext, history, nativeTools, deltaEmitter);
+                deltaEmitter.flush();
+                if (isTaskCancelled(task.getId())) {
+                    finishCancelledTurn(task, profile, res.content(), res.reasoning());
+                    return;
+                }
                 continue;
             }
             // Fallback compatibility for models returning fenced ```mcp_call JSON blocks
@@ -870,9 +1121,15 @@ public class AgentTaskCommandService {
                     "[MCP 工具返回 `" + remoteTool + "`]:\n"
                             + (outcome.step() == null ? "" : outcome.step().getContentSummary())
                             + "\n请基于以上真实工具结果继续作答，不要重复调用同一工具。"));
+            deltaEmitter.resetBuffers();
             res = nativeTools.isEmpty()
-                    ? llmPort.chat(profile, opts.modelCode(), extraContext, history)
-                    : llmPort.chatWithTools(profile, opts.modelCode(), extraContext, history, nativeTools);
+                    ? llmPort.chatWithToolsStream(profile, opts.modelCode(), extraContext, history, List.of(), deltaEmitter)
+                    : llmPort.chatWithToolsStream(profile, opts.modelCode(), extraContext, history, nativeTools, deltaEmitter);
+            deltaEmitter.flush();
+            if (isTaskCancelled(task.getId())) {
+                finishCancelledTurn(task, profile, res.content(), res.reasoning());
+                return;
+            }
         }
         if (res.reasoning() != null && !res.reasoning().isBlank()) {
             appendStep(task, profile.getId(), profile.getName(), StepKind.THOUGHT,
@@ -894,6 +1151,100 @@ public class AgentTaskCommandService {
         taskRepository.update(task);
         publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
                 Map.of("status", task.getStatus().name(), "summary", res.content()));
+    }
+
+    private boolean isTaskCancelled(String taskId) {
+        return cancellationRegistry != null && cancellationRegistry.isCancelled(taskId);
+    }
+
+    private void finishCancelledTurn(AgentTaskAggregate task, AgentProfileAggregate profile,
+                                     String partialContent, String partialReasoning) {
+        if (partialReasoning != null && !partialReasoning.isBlank()) {
+            appendStep(task, profile.getId(), profile.getName(), StepKind.THOUGHT,
+                    "cancelled", ToolRiskLevel.L0, null, partialReasoning, null, "CANCELLED", 0L, 0);
+        }
+        String text = (partialContent == null || partialContent.isBlank())
+                ? "> *[已中止生成]*"
+                : partialContent + "\n\n> *[已中止生成]*";
+        appendStep(task, profile.getId(), profile.getName(), StepKind.MESSAGE, null, null,
+                toJson(Map.of("cancelled", true)), text, null, "CANCELLED", 0L, 0);
+        if (task.getStatus() != TaskStatus.CANCELLED && !task.getStatus().isTerminal()) {
+            task.cancel();
+            taskRepository.update(task);
+        }
+        publishTaskEvent(task, "task.status", profile.getId(), profile.getName(),
+                Map.of("status", TaskStatus.CANCELLED.name()));
+    }
+
+    private final class StreamDeltaEmitter implements LlmStreamListener {
+        private static final int BATCH_CHARS = 24;
+        private static final long BATCH_MS = 35L;
+
+        private final AgentTaskAggregate task;
+        private final AgentProfileAggregate profile;
+        private final StringBuilder thoughtBuf = new StringBuilder();
+        private final StringBuilder contentBuf = new StringBuilder();
+        private long lastThoughtFlush = System.currentTimeMillis();
+        private long lastContentFlush = System.currentTimeMillis();
+
+        StreamDeltaEmitter(AgentTaskAggregate task, AgentProfileAggregate profile) {
+            this.task = task;
+            this.profile = profile;
+        }
+
+        @Override
+        public synchronized void onReasoningDelta(String delta) {
+            if (delta == null || delta.isEmpty()) return;
+            thoughtBuf.append(delta);
+            long now = System.currentTimeMillis();
+            if (thoughtBuf.length() >= BATCH_CHARS || now - lastThoughtFlush >= BATCH_MS) {
+                flushThought(now);
+            }
+        }
+
+        @Override
+        public synchronized void onContentDelta(String delta) {
+            if (delta == null || delta.isEmpty()) return;
+            if (!thoughtBuf.isEmpty()) {
+                flushThought(System.currentTimeMillis());
+            }
+            contentBuf.append(delta);
+            long now = System.currentTimeMillis();
+            if (contentBuf.length() >= BATCH_CHARS || now - lastContentFlush >= BATCH_MS) {
+                flushContent(now);
+            }
+        }
+
+        @Override
+        public boolean isCancelled() {
+            return isTaskCancelled(task.getId());
+        }
+
+        synchronized void flush() {
+            long now = System.currentTimeMillis();
+            flushThought(now);
+            flushContent(now);
+        }
+
+        synchronized void resetBuffers() {
+            flush();
+        }
+
+        private void flushThought(long now) {
+            if (thoughtBuf.isEmpty()) return;
+            String chunk = thoughtBuf.toString();
+            thoughtBuf.setLength(0);
+            lastThoughtFlush = now;
+            publishTaskEvent(task, "thought.delta", profile.getId(), profile.getName(), Map.of("delta", chunk));
+        }
+
+        private void flushContent(long now) {
+            if (contentBuf.isEmpty()) return;
+            String chunk = contentBuf.toString();
+            contentBuf.setLength(0);
+            lastContentFlush = now;
+            publishTaskEvent(task, "message.delta", profile.getId(), profile.getName(), Map.of("delta", chunk));
+        }
     }
 
     private List<LlmChatMessage> buildChatHistory(String taskId, AgentProfileAggregate profile,

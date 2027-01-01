@@ -44,4 +44,19 @@ public interface AgentLlmPort {
                                         List<LlmToolDefinition> tools) {
         return chat(profile, overrideModelCode, extraSystemContext, messages);
     }
+
+    default LlmChatResult chatWithToolsStream(AgentProfileAggregate profile, String overrideModelCode,
+                                              String extraSystemContext, List<LlmChatMessage> messages,
+                                              List<LlmToolDefinition> tools, LlmStreamListener listener) {
+        LlmChatResult res = chatWithTools(profile, overrideModelCode, extraSystemContext, messages, tools);
+        if (listener != null && res != null) {
+            if (res.reasoning() != null && !res.reasoning().isBlank()) {
+                listener.onReasoningDelta(res.reasoning());
+            }
+            if (res.content() != null && !res.content().isBlank()) {
+                listener.onContentDelta(res.content());
+            }
+        }
+        return res;
+    }
 }
