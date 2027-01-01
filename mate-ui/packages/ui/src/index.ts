@@ -116,6 +116,23 @@ export type { AiTurnBannerStatus }          from './AiTurnStatusBanner/AiTurnSta
 export { default as AiTurnView }            from './AiTurnView/AiTurnView.vue'
 export type { AiTurnData, AiLiveToolItem }  from './AiTurnView/AiTurnView.vue'
 
+// ---- mate-ai (Shell, nav, modular composer & HITL governance cards) ----
+export { default as AiChatShell }           from './AiChatShell/AiChatShell.vue'
+export { default as AiScopeTabs }           from './AiScopeTabs/AiScopeTabs.vue'
+export type { AiScopeTabOption }            from './AiScopeTabs/AiScopeTabs.vue'
+export { default as AiSessionGroupList }    from './AiSessionGroupList/AiSessionGroupList.vue'
+export type { AiSessionGroupEntry }         from './AiSessionGroupList/AiSessionGroupList.vue'
+export { default as AiContextWindowRing }   from './AiContextWindowRing/AiContextWindowRing.vue'
+export { default as AiQueuedMessagesBar }   from './AiQueuedMessagesBar/AiQueuedMessagesBar.vue'
+export type { AiQueuedItem }                from './AiQueuedMessagesBar/AiQueuedMessagesBar.vue'
+export { default as AiComposerBody }        from './AiComposerBody/AiComposerBody.vue'
+export type { AiComposerAttachment, AiSlashOption } from './AiComposerBody/AiComposerBody.vue'
+export { default as AiComposerToolbar }     from './AiComposerToolbar/AiComposerToolbar.vue'
+export { default as AiComposerShell }       from './AiComposerShell/AiComposerShell.vue'
+export { default as AiHitlApprovalCard }    from './AiHitlApprovalCard/AiHitlApprovalCard.vue'
+export type { AiHitlApprovalProps }         from './AiHitlApprovalCard/AiHitlApprovalCard.vue'
+export { default as AiAskQuestionCard }     from './AiAskQuestionCard/AiAskQuestionCard.vue'
+
 // ---- 共享 Markdown 渲染内核 ----
 export { renderMarkdown, escapeHtml, preprocessLatex } from './markdown/render'
 
