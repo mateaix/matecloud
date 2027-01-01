@@ -26,34 +26,37 @@
       @pointerdown="startResizeSidebar"
     />
 
-    <!-- Center main column -->
-    <div class="ai-shell__main">
-      <!-- Mobile compact top bar -->
-      <div class="ai-shell__mobile-bar">
-        <button
-          type="button"
-          class="ai-shell__icon-btn"
-          aria-label="打开会话导航"
-          @click="mobileNavOpen = true"
-        >
-          <Menu :size="16" />
-        </button>
-        <div class="ai-shell__mobile-brand">
-          <slot name="brand">MateCloud</slot>
+    <!-- Stage: main column + split dock (horizontal row or vertical column) -->
+    <div class="ai-shell__stage" :class="{ 'is-vertical': dockOrientation === 'vertical' }">
+      <!-- Center main column -->
+      <div class="ai-shell__main">
+        <!-- Mobile compact top bar -->
+        <div class="ai-shell__mobile-bar">
+          <button
+            type="button"
+            class="ai-shell__icon-btn"
+            aria-label="打开会话导航"
+            @click="mobileNavOpen = true"
+          >
+            <Menu :size="16" />
+          </button>
+          <div class="ai-shell__mobile-brand">
+            <slot name="brand">MateCloud</slot>
+          </div>
+          <slot name="mobile-actions" />
         </div>
-        <slot name="mobile-actions" />
+
+        <slot name="header" />
+        <div class="ai-shell__body">
+          <slot />
+        </div>
+        <slot name="composer" />
       </div>
 
-      <slot name="header" />
-      <div class="ai-shell__body">
-        <slot />
+      <!-- Dock slot (horizontal right or vertical bottom) -->
+      <div v-if="dockOpen" class="ai-shell__dock">
+        <slot name="dock" />
       </div>
-      <slot name="composer" />
-    </div>
-
-    <!-- Dock slot (horizontal right or vertical bottom) -->
-    <div v-if="dockOpen" class="ai-shell__dock">
-      <slot name="dock" />
     </div>
 
     <!-- Mobile slide-out drawer for sidebar -->
@@ -187,10 +190,6 @@ defineExpose({
   background: var(--mc-bg-elevated);
 }
 
-.ai-shell.is-dock-vertical .ai-shell__main {
-  min-width: 0;
-}
-
 .ai-shell__sidebar {
   flex-shrink: 0;
   min-width: 0;
@@ -213,6 +212,19 @@ defineExpose({
 
 .ai-shell__resizer:hover {
   background: color-mix(in srgb, var(--mc-primary) 40%, transparent);
+}
+
+.ai-shell__stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+}
+
+.ai-shell__stage.is-vertical {
+  flex-direction: column;
 }
 
 .ai-shell__main {

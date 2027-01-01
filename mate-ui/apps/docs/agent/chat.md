@@ -19,13 +19,40 @@ image: /screenshots/agent-chat.png
   ]"
 />
 
+## 三层组件化架构
+
+会话工作台严格遵循三层解耦设计，杜绝单文件上帝组件，同时支持管理后台、独立门户与只读分享页共同复用：
+
+1. **原子展示层（`mate-ui/packages/ui/src/Ai*`）**：纯 Props / Emits / Slots 与 `tokens.css` 语义 CSS 变量，零业务 API / 路由 / Store 依赖。
+   - **壳层与导航**：`AiChatShell`（可拖拽三栏分栏 + 移动端抽屉适配）、`AiScopeTabs`（全部/专家/团队/项目键盘无障碍切换）、`AiSessionGroupList`（已置顶/今天/近 7 天/更早分组 + 未读徽标 + 置顶/重命名/分叉/导出/删除）
+   - **回合与轨迹渲染**：`AiTurnView`（完整回合容器、`content-visibility: auto` 防长对话重排、超长正文折叠、代码块复制委托、模型/Token/TTFT/降级治理条）、`AiThinkingPanel`（流式深度思考计时 + 完成后自动折叠）、`AiProcessSummary`（工具/MCP/RAG/记忆/技能/连接器汇总与耗时统计）、`AiTrajectoryTimeline`（顺序/耗时双模式泳道时间轴）、`AiTurnStatusBanner`（完成/中止/失败/Token 达上限状态条 + 一键断点续跑）
+   - **模块化输入器**：`AiComposerShell`、`AiComposerBody`（自适应高度、IME 安全回车、粘贴/拖拽附件预览、`/` 与 `@` 自动补全）、`AiComposerToolbar`（Context 开关、智能发送/排队/停止主按钮）、`AiQueuedMessagesBar`（排队消息重排/撤回编辑/移除/清空）、`AiContextWindowRing`
+   - **多页签可分屏 Dock 与治理卡**：`AiDockWorkspace`（Keep-Alive 多页签、左右/上下分屏、拖拽调宽调高、最大化、动态新增页签）、`AiHitlApprovalCard`（风险徽标、可折叠参数预览、回滚预案、L2 禁止会话级放行、断线状态持久化）、`AiAskQuestionCard`（单选/多选 + 自定义补充）、`AiGlobalSearchModal`（`⌘K` 跨会话检索 + XSS 安全高亮）、`AiShareDialog`（DLP 脱敏只读分享链接管理）
+2. **纯状态机与流控组合层（`mate-ui/packages/hooks/src/chat/`）**：
+   - 纯 TS 状态机（零 Vue/DOM 副作用，Node 22 原生 `node --test` 毫秒级单测）：`generatingGate`、`sseFrameParser`、`scrollAnchor`、`composerState`、`dockState`、`turnModel`
+   - Vue 3 Composables：`useChatStreamSession`（`Last-Event-ID` 断点回放、rAF 高频 token 合批、指数退避重连、刷新恢复）、`useChatScroll`（上滑不抢占与 prepend 零跳动）、`useChatComposer`（草稿持久化、SHA-256 附件去重校验、自动入队/出队）、`useChatDock`（分屏方向与尺寸持久化）
+3. **双模式业务容器层（`mate-ui/apps/admin/src/views/agent/`）**：
+   - `ClassicChatView`：经典对话模式（日常问答、专家协作、MCP 连接器、团队并行派工）
+   - `ProjectChatView`：项目工作区模式（绑定项目仓库与隔离 Git Worktree、直达链接复制、文件树/Diff/终端分屏联动、人工接管状态条）
+   - `AgentChatView`：轻量双模式路由入口壳；`AgentShareView`：复用 `AiTurnView` 的 DLP 脱敏只读快照视图。
+
+### 前端单元测试与性能基线
+
+```bash
+# 运行纯状态机单测与长对话/高频 SSE 性能基准测试
+pnpm --dir mate-ui --filter @matecloud/hooks test
+
+# 管理端类型检查与生产构建
+pnpm --dir mate-ui --filter @matecloud/admin build
+```
+
 ## 三栏界面结构
 
 | 区域 | 核心能力 |
 | --- | --- |
-| **左侧导航栏（`AgentSessionSidebar`）** | `全部 / 专家 / 团队 / 项目` 范围切换、会话标题/编码实时搜索、悬浮重命名与删除会话 |
-| **中央对话流（`AgentMessageBubble`）** | 顶栏实时模型切换器（`AiModelPicker` + 厂商品牌图标，可一键跳转 `/agent/models`）、场景欢迎卡片、深度思考折叠卡（`ThinkingBubble`）、知识库引用条（`KnowledgeCitationsStrip`）、HITL 审批卡片、技能注入轨迹（`skill_inject`）、消息底部操作栏（`AiMessageActions`：复制 / 重试 / 原地编辑重发 / 存入记忆） |
-| **右侧 Dock 与交互抽屉** | `AgentDockPanel` 五个页签（`产物`、`文件 & Diff`、`终端`、`接管`、`轨迹`），并配 **技能抽屉（`ChatSkillDrawer`）** 与 **记忆抽屉（`ChatMemoryDrawer`）**，随时启停技能或检视/沉淀记忆 |
+| **左侧导航栏（`AiChatShell` + `AiScopeTabs` + `AiSessionGroupList`）** | `全部 / 专家 / 团队 / 项目` 范围切换、置顶与时间分组、未读徽标、会话标题实时搜索、置顶/重命名/分叉/导出/删除 |
+| **中央对话流（`AiTurnView`）** | 顶栏实时模型切换器（`AiModelPicker` + 厂商品牌图标，可一键跳转 `/agent/models`）、经典/项目模式切换、场景欢迎卡片、流式深度思考面板（`AiThinkingPanel`）、过程汇总条（`AiProcessSummary`）、知识库引用条（`KnowledgeCitationsStrip`）、HITL 审批卡（`AiHitlApprovalCard`）、追问卡（`AiAskQuestionCard`）、底部治理指标与操作栏 |
+| **右侧/底部可分屏 Dock（`AiDockWorkspace` + `AgentDockContent`）** | 五个 Keep-Alive 页签（`产物`、`文件 & Diff`、`终端`、`接管`、`执行轨迹`），支持左右/上下分屏切换、拖拽调尺寸、最大化与点击轨迹节点联动产物预览 |
 
 ### 会话效率能力
 
