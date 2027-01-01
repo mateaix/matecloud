@@ -25,6 +25,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: false },
   },
   {
+    path: '/share/:token',
+    name: 'AgentShare',
+    component: () => import('@/views/agent/AgentShareView.vue'),
+    meta: { requiresAuth: false },
+  },
+  {
     path: '/',
     name: 'Layout',
     component: () => import('@/layouts/DefaultLayout.vue'),

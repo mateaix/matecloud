@@ -73,16 +73,29 @@ image: /screenshots/agent-chat.png
 - 若已配置真实大模型，各成员会结合自身角色与只读工具输出真实作答，最终由主持人汇总输出。
 - 若输入包含「灰度」「限流」「超时」等高风险变更词，会自动暂停并弹出带回滚预案的 L2 审批卡片。
 
+## 真流式生成、断线重连、审批续跑与只读分享
+
+- **逐 Token 真流式输出**：`DynamicAgentLlmAdapter.chatWithToolsStream` 原生解析 OpenAI 兼容 / Ollama / Anthropic SSE 流（支持 `reasoning_content` 与 `<think>...</think>` 分流），通过批量节流通道推送 `thought.delta` 与 `message.delta`。
+- **分布式 SSE 回放与断线续传**：`SseAgentEventPublisher` 为每条事件分配单调序号 `seq` 并写入 Redis/Caffeine 回放缓冲（`200` 条 / `10m`），配合 Redisson `RTopic("mate:agent:stream:events")` 跨副本广播与 `20s` 心跳；前端重连时自动携带 `Last-Event-ID` 补齐缺失事件。
+- **跨副本协同中止**：点击「停止」通过 `TaskCancellationRegistry`（Redisson `RTopic("mate:agent:stream:cancel")`）立即中止上游 HTTP 流，保留已生成的半段内容并标记 `[已中止生成]`。
+- **审批后自动续跑**：`CHAT` 模式或 `mcp:` 高危工具在人工审批通过后，后端自动执行工具并将真实结果喂回流式 LLM 循环继续作答，不再停留在静态提示。
+- **全局检索（`⌘K`）**：调用 `GET /api/v1/agent/tasks/search` 跨会话标题、目标、摘要与历史消息步骤检索并返回上下文摘录。
+- **DLP 脱敏只读分享**：通过 `/share/:token`（后端 `GET /api/v1/agent/public/shares/{token}`）分享只读快照，自动剔除内部 `TOOL_RESULT` / `APPROVAL` 载荷并全量执行 DLP 脱敏，支持有效期与随时撤销。
+
 ## 相关接口
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `POST` | `/api/v1/agent/tasks` | 创建对话或任务（支持携带上下文接线参数） |
-| `POST` | `/api/v1/agent/tasks/{id}/messages` | 多轮追问（已完成会话自动重开） |
-| `POST` | `/api/v1/agent/tasks/{id}/regenerate` | 支持换模型重新生成上一轮 |
+| `POST` | `/api/v1/agent/tasks?async=true` | 创建对话或任务（`async=true` 立即返回并走真流式 SSE） |
+| `POST` | `/api/v1/agent/tasks/{id}/messages?async=true` | 多轮追问（已完成会话自动重开，支持异步流式） |
+| `POST` | `/api/v1/agent/tasks/{id}/regenerate?async=true` | 支持换模型重新生成上一轮 |
+| `GET` | `/api/v1/agent/tasks/search?q=...` | 全局会话与消息检索 |
+| `POST` / `GET` | `/api/v1/agent/tasks/{id}/share` / `shares` | 生成或查看当前会话的只读分享链接 |
+| `DELETE` | `/api/v1/agent/tasks/shares/{shareId}` | 撤销分享链接 |
+| `GET` | `/api/v1/agent/public/shares/{token}` | 免登录访问 DLP 脱敏只读分享快照 |
 | `POST` | `/api/v1/agent/tasks/{id}/fork` | 从当前会话分叉创建新会话 |
 | `POST` | `/api/v1/agent/tasks/{id}/steps/{stepId}/edit` | 原地编辑历史消息步骤并重发 |
 | `GET` | `/api/v1/agent/tasks/{id}/export` | 导出会话为 Markdown 文档 |
 | `PATCH` | `/api/v1/agent/tasks/{id}/title` | 重命名会话标题 |
 | `DELETE` | `/api/v1/agent/tasks/{id}` | 删除会话 |
-| `GET` | `/api/v1/agent/tasks/{id}/stream` | SSE 实时事件流 |
+| `GET` | `/api/v1/agent/tasks/{id}/stream` | SSE 实时事件流（支持 `Last-Event-ID` 断点回放） |

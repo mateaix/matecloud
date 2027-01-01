@@ -753,6 +753,46 @@ export interface AgentTaskCreate extends TurnContextOptions {
   hitlPolicy?: HitlPolicy
 }
 
+export interface TaskSearchHit {
+  taskId: string
+  taskTitle: string
+  agentCode: string
+  status: string
+  matchedStepId?: string | null
+  snippet: string
+  updatedAt?: string
+}
+
+export interface TaskShareView {
+  id: string
+  taskId: string
+  shareToken: string
+  title: string
+  expiresAt?: string | null
+  revoked: boolean
+  viewCount: number
+  createdAt?: string
+}
+
+export interface SharedTaskMessage {
+  id: string
+  role: 'user' | 'assistant' | string
+  speaker: string
+  kind: 'MESSAGE' | 'THOUGHT' | string
+  content: string
+  createdAt?: string
+}
+
+export interface SharedTaskSnapshot {
+  title: string
+  agentName: string
+  status: string
+  createdAt?: string
+  expiresAt?: string | null
+  viewCount: number
+  messages: SharedTaskMessage[]
+}
+
 export const agentApi = {
   listProfiles(params?: { kind?: AgentKind; enabledOnly?: boolean }) {
     return client.get<any, Result<AgentProfileView[]>>('/agent/profiles', { params })
@@ -782,20 +822,41 @@ export const agentApi = {
   listTasks(params?: { status?: TaskStatus; limit?: number }) {
     return client.get<any, Result<AgentTaskView[]>>('/agent/tasks', { params })
   },
+  searchTasks(q: string, limit = 20) {
+    return client.get<any, Result<TaskSearchHit[]>>('/agent/tasks/search', { params: { q, limit } })
+  },
+  createTaskShare(taskId: string, expireHours = 168) {
+    return client.post<any, Result<TaskShareView>>(`/agent/tasks/${encodeURIComponent(taskId)}/share`, { expireHours })
+  },
+  listTaskShares(taskId: string) {
+    return client.get<any, Result<TaskShareView[]>>(`/agent/tasks/${encodeURIComponent(taskId)}/shares`)
+  },
+  revokeTaskShare(shareId: string) {
+    return client.delete<any, Result<void>>(`/agent/tasks/shares/${encodeURIComponent(shareId)}`)
+  },
+  async getPublicShare(token: string): Promise<Result<SharedTaskSnapshot>> {
+    const resp = await fetch(`/api/v1/agent/public/shares/${encodeURIComponent(token)}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    })
+    return resp.json()
+  },
   getTask(id: string) {
     return client.get<any, Result<AgentTaskDetailView>>(`/agent/tasks/${id}`)
   },
-  createTask(body: AgentTaskCreate) {
-    return client.post<any, Result<AgentTaskDetailView>>('/agent/tasks', body)
+  createTask(body: AgentTaskCreate, async = false) {
+    return client.post<any, Result<AgentTaskDetailView>>('/agent/tasks', body, { params: async ? { async: true } : undefined })
   },
-  postMessage(id: string, message: string, options?: TurnContextOptions) {
+  postMessage(id: string, message: string, options?: TurnContextOptions, async = false) {
     return client.post<any, Result<AgentTaskDetailView>>(`/agent/tasks/${id}/messages`, {
       message,
       ...(options || {}),
-    })
+    }, { params: async ? { async: true } : undefined })
   },
-  regenerateTask(id: string, options?: TurnContextOptions) {
-    return client.post<any, Result<AgentTaskDetailView>>(`/agent/tasks/${id}/regenerate`, options || {})
+  regenerateTask(id: string, options?: TurnContextOptions, async = false) {
+    return client.post<any, Result<AgentTaskDetailView>>(`/agent/tasks/${id}/regenerate`, options || {}, {
+      params: async ? { async: true } : undefined,
+    })
   },
   renameTask(id: string, title: string) {
     return client.patch<any, Result<AgentTaskView>>(`/agent/tasks/${id}/title`, { title })

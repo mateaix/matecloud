@@ -47,11 +47,17 @@
             @manage="router.push('/agent/models')"
           />
 
+          <el-button size="small" plain title="全局检索 (⌘K)" @click="openSearchModal">
+            <Search :size="13" />
+          </el-button>
           <el-button size="small" plain @click="skillDrawerOpen = true">
             <Sparkles :size="13" /> 技能<span v-if="boundSkillCodes.length"> ({{ boundSkillCodes.length }})</span>
           </el-button>
           <el-button size="small" plain @click="memoryDrawerOpen = true">
             <Brain :size="13" /> 记忆<span v-if="expertMemories.length"> ({{ expertMemories.length }})</span>
+          </el-button>
+          <el-button v-if="activeTask" size="small" plain title="创建只读分享链接" @click="openShareModal">
+            <Share2 :size="13" />
           </el-button>
           <el-button v-if="activeTask" size="small" plain title="导出 Markdown 对话记录" @click="handleExportTask(activeTask.task)">
             <Download :size="13" />
@@ -215,8 +221,33 @@
               @answer="onQuickAnswer"
             />
 
+            <!-- Live Streaming Deltas & Tool Chips -->
+            <div v-if="streamingThought" class="msg-row is-assistant">
+              <ThinkingBubble :text="streamingThought" model="streaming" />
+            </div>
+
+            <div v-if="activeToolCallList.length" class="live-tool-strip">
+              <span v-for="tc in activeToolCallList" :key="tc.key" class="live-tool-chip" :class="tc.status.toLowerCase()">
+                <Plug :size="11" />
+                <code>{{ tc.toolName }}</code>
+                <span>{{ tc.status === 'RUNNING' ? '执行中...' : tc.status }}</span>
+              </span>
+            </div>
+
+            <div v-if="streamingContent" class="msg-row is-assistant">
+              <AgentMessageBubble
+                step-id="streaming-live"
+                role="assistant"
+                :speaker="selectedProfile?.name || 'Assistant'"
+                :content="streamingContent"
+                :model-label="overrideModelCode || modelPool?.activeChatModel || ''"
+                :busy="true"
+                @copy="copyText"
+              />
+            </div>
+
             <AiGeneratingIndicator
-              v-if="busy"
+              v-if="busy && !streamingContent"
               :stage="selectedProfile?.kind === 'TEAM' ? '团队协同推理中...' : '正在思考并生成回复...'"
               :model-label="overrideModelCode || modelPool?.activeChatModel || ''"
               @cancel="handleCancel"
@@ -302,13 +333,72 @@
       @update:selected-ids="(ids: string[]) => (selectedConnectorIds = ids)"
       @insert-command="(cmd: string) => (draft = cmd)"
     />
+
+    <!-- Global Search Dialog (⌘K) -->
+    <el-dialog v-model="searchModalOpen" title="全局对话与消息检索" width="600px" destroy-on-close>
+      <el-input
+        v-model="globalSearchQuery"
+        clearable
+        placeholder="输入关键词检索会话标题、目标与历史消息..."
+        @input="scheduleGlobalSearch"
+      />
+      <div v-loading="searchLoading" class="gsearch-list">
+        <div v-if="!searchHits.length" class="gsearch-empty">
+          {{ globalSearchQuery.trim() ? '未找到匹配的会话或消息' : '最近会话列表（输入关键词可跨消息全文检索）' }}
+        </div>
+        <button
+          v-for="hit in searchHits"
+          :key="`${hit.taskId}-${hit.matchedStepId || 't'}`"
+          type="button"
+          class="gsearch-item"
+          @click="selectSearchHit(hit)"
+        >
+          <div class="gsearch-item-head">
+            <strong>{{ hit.taskTitle }}</strong>
+            <span class="gsearch-meta">{{ hit.agentCode }} · {{ hit.status }}</span>
+          </div>
+          <p v-if="hit.snippet" class="gsearch-snippet">{{ hit.snippet }}</p>
+        </button>
+      </div>
+    </el-dialog>
+
+    <!-- Read-Only Share Links Dialog -->
+    <el-dialog v-model="shareModalOpen" title="分享对话（DLP 脱敏只读快照）" width="560px">
+      <div class="share-create-row">
+        <el-select v-model="shareExpireHours" size="small" style="width: 150px">
+          <el-option label="24 小时有效" :value="24" />
+          <el-option label="7 天有效" :value="168" />
+          <el-option label="30 天有效" :value="720" />
+          <el-option label="永久有效" :value="0" />
+        </el-select>
+        <el-button size="small" type="primary" :loading="shareCreating" @click="handleCreateShare">
+          生成只读分享链接
+        </el-button>
+      </div>
+      <div v-loading="shareLoading" class="share-list">
+        <div v-if="!shareItems.length" class="gsearch-empty">暂无分享链接，生成后支持免登录只读查看（自动脱敏密钥并隐藏原始工具载荷）。</div>
+        <div v-for="item in shareItems" :key="item.id" class="share-row" :class="{ revoked: item.revoked }">
+          <div class="share-row-info">
+            <div class="share-row-title">{{ item.title }}</div>
+            <div class="share-row-meta">
+              浏览 {{ item.viewCount }} 次 ·
+              {{ item.revoked ? '已撤销' : (item.expiresAt ? `至 ${item.expiresAt.replace('T', ' ').slice(0, 16)}` : '永久') }}
+            </div>
+          </div>
+          <div class="share-row-actions">
+            <el-button v-if="!item.revoked" size="small" link type="primary" @click="copyShareUrl(item)">复制链接</el-button>
+            <el-button v-if="!item.revoked" size="small" link type="danger" @click="handleRevokeShare(item)">撤销</el-button>
+          </div>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, Bot, Brain, Download, FolderGit2, PanelRight, Plug, Sparkles, Users } from 'lucide-vue-next'
+import { ArrowDown, Bot, Brain, Download, FolderGit2, PanelRight, Plug, Search, Share2, Sparkles, Users } from 'lucide-vue-next'
 import {
   AiGeneratingIndicator,
   AiMemoryStrip,
@@ -333,6 +423,8 @@ import {
   type KnowledgeDocView,
   type SkillPackageView,
   type TaskMode,
+  type TaskSearchHit,
+  type TaskShareView,
   type TaskStatus,
   type TurnContextOptions,
 } from '@matecloud/core'
@@ -447,6 +539,28 @@ const selectedSkillCodes = ref<string[]>([])
 const selectedConnectorIds = ref<string[]>([])
 const pendingAttachments = ref<ComposerAttachment[]>([])
 
+// Live streaming state
+const streamingThought = ref('')
+const streamingContent = ref('')
+const activeToolCalls = ref<Record<string, { connectorId: string; toolName: string; status: string }>>({})
+const activeToolCallList = computed(() =>
+  Object.entries(activeToolCalls.value).map(([key, v]) => ({ key, ...v })),
+)
+
+// Global Search (⌘K) state
+const searchModalOpen = ref(false)
+const globalSearchQuery = ref('')
+const searchLoading = ref(false)
+const searchHits = ref<TaskSearchHit[]>([])
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+// Read-only Share Links state
+const shareModalOpen = ref(false)
+const shareExpireHours = ref(168)
+const shareCreating = ref(false)
+const shareLoading = ref(false)
+const shareItems = ref<TaskShareView[]>([])
+
 const activeProject = computed(() =>
   projects.value.find((p) => p.projectCode === activeProjectCode.value) || null,
 )
@@ -508,6 +622,9 @@ const SSE_REFRESH_EVENTS = new Set([
 
 let streamAbort: AbortController | null = null
 let streamRefreshing = false
+let lastEventSeq = 0
+let streamReconnectAttempt = 0
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
 function isClosedWithoutFollowUp(status: TaskStatus) {
   return status === 'FAILED' || status === 'CANCELLED' || status === 'ROLLED_BACK'
@@ -698,10 +815,25 @@ function selectProject(proj: AgentProjectView) {
   MateMessage.success(`已切换协作项目：${proj.name}`)
 }
 
-function stopStream() {
+function resetStreamBuffers() {
+  streamingThought.value = ''
+  streamingContent.value = ''
+  activeToolCalls.value = {}
+}
+
+function stopStream(resetSeq = false) {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
   if (streamAbort) {
     streamAbort.abort()
     streamAbort = null
+  }
+  if (resetSeq) {
+    lastEventSeq = 0
+    streamReconnectAttempt = 0
+    resetStreamBuffers()
   }
 }
 
@@ -711,18 +843,26 @@ function buildAuthHeaders(): Record<string, string> {
   if (token) headers.Authorization = `Bearer ${token}`
   const tenantId = localStorage.getItem('mate_tenant_id')
   if (tenantId) headers['X-Tenant-Id'] = tenantId
+  if (lastEventSeq > 0) headers['Last-Event-ID'] = String(lastEventSeq)
   return headers
 }
 
-async function refreshTaskSnapshot(taskId: string, refreshList: boolean) {
+async function refreshTaskSnapshot(taskId: string, refreshList: boolean, clearLiveOnDone = false) {
   if (streamRefreshing) return
   streamRefreshing = true
   try {
     const res = await agentApi.getTask(taskId)
     if (activeTask.value?.task.id === taskId) {
       activeTask.value = res.data
-      if (isClosedWithoutFollowUp(res.data.task.status) || res.data.task.status === 'SUCCEEDED') {
-        stopStream()
+      const st = res.data.task.status
+      const done = isClosedWithoutFollowUp(st) || st === 'SUCCEEDED' || st === 'WAITING_APPROVAL'
+      if (done) {
+        if (clearLiveOnDone) resetStreamBuffers()
+        busy.value = false
+        if (isClosedWithoutFollowUp(st) || st === 'SUCCEEDED') {
+          stopStream(false)
+        }
+        drainQueuedIfIdle()
       }
       await scrollToBottom()
     }
@@ -737,8 +877,18 @@ async function refreshTaskSnapshot(taskId: string, refreshList: boolean) {
   }
 }
 
-function startStream(taskId: string) {
-  stopStream()
+function drainQueuedIfIdle() {
+  if (!busy.value && queuedMessages.value.length) {
+    const nextMsg = queuedMessages.value.shift() || ''
+    void nextTick().then(() => {
+      draft.value = nextMsg
+      void handleSend()
+    })
+  }
+}
+
+function startStream(taskId: string, isReconnect = false) {
+  stopStream(!isReconnect)
   const controller = new AbortController()
   streamAbort = controller
   void (async () => {
@@ -749,6 +899,7 @@ function startStream(taskId: string) {
         signal: controller.signal,
       })
       if (!res.ok || !res.body) return
+      streamReconnectAttempt = 0
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
       let buffer = ''
@@ -759,30 +910,96 @@ function startStream(taskId: string) {
         const frames = buffer.split('\n\n')
         buffer = frames.pop() || ''
         for (const frame of frames) {
+          if (!frame.trim() || frame.startsWith(':')) continue
+          let eventId = ''
           let eventType = ''
           let dataLine = ''
           for (const line of frame.split('\n')) {
-            if (line.startsWith('event:')) eventType = line.slice(6).trim()
+            if (line.startsWith('id:')) eventId = line.slice(3).trim()
+            else if (line.startsWith('event:')) eventType = line.slice(6).trim()
             else if (line.startsWith('data:')) dataLine += line.slice(5).trim()
           }
-          if (!eventType && dataLine) {
-            try {
-              eventType = JSON.parse(dataLine)?.type || ''
-            } catch {
-              // ignore non-JSON heartbeat payloads
+          if (eventId) {
+            const parsedId = Number(eventId)
+            if (Number.isFinite(parsedId) && parsedId > lastEventSeq) {
+              lastEventSeq = parsedId
             }
           }
+          let parsedData: any = null
+          if (dataLine) {
+            try {
+              parsedData = JSON.parse(dataLine)
+              if (!eventType && parsedData?.type) eventType = parsedData.type
+              if (typeof parsedData?.seq === 'number' && parsedData.seq > lastEventSeq) {
+                lastEventSeq = parsedData.seq
+              }
+            } catch {
+              // ignore non-JSON payloads
+            }
+          }
+          if (eventType === 'thought.delta') {
+            const d = parsedData?.payload?.delta
+            if (typeof d === 'string' && d) {
+              streamingThought.value += d
+              await scrollToBottom()
+            }
+            continue
+          }
+          if (eventType === 'message.delta') {
+            const d = parsedData?.payload?.delta
+            if (typeof d === 'string' && d) {
+              streamingContent.value += d
+              await scrollToBottom()
+            }
+            continue
+          }
+          if (eventType === 'mcp.tool.start') {
+            const p = parsedData?.payload || {}
+            const key = String(p.toolCallId || `${p.connectorId}:${p.toolName}`)
+            activeToolCalls.value = {
+              ...activeToolCalls.value,
+              [key]: { connectorId: String(p.connectorId || ''), toolName: String(p.toolName || ''), status: 'RUNNING' },
+            }
+            resetStreamBuffers()
+            await scrollToBottom()
+            continue
+          }
+          if (eventType === 'mcp.tool.finish') {
+            const p = parsedData?.payload || {}
+            const key = String(p.toolCallId || `${p.connectorId}:${p.toolName}`)
+            activeToolCalls.value = {
+              ...activeToolCalls.value,
+              [key]: { connectorId: String(p.connectorId || ''), toolName: String(p.toolName || ''), status: String(p.status || 'DONE') },
+            }
+            await refreshTaskSnapshot(taskId, false, false)
+            continue
+          }
           if (SSE_REFRESH_EVENTS.has(eventType)) {
-            await refreshTaskSnapshot(taskId, eventType !== 'tool.result')
+            const clearLive = eventType === 'task.status' || eventType === 'approval.required' || eventType === 'plan.ready'
+            await refreshTaskSnapshot(taskId, eventType !== 'tool.result', clearLive)
           }
         }
       }
+      if (!controller.signal.aborted && busy.value && activeTask.value?.task.id === taskId) {
+        scheduleReconnect(taskId)
+      }
     } catch (err: any) {
-      if (err?.name !== 'AbortError') {
-        // Ignore transient stream disconnects.
+      if (err?.name !== 'AbortError' && busy.value && activeTask.value?.task.id === taskId) {
+        scheduleReconnect(taskId)
       }
     }
   })()
+}
+
+function scheduleReconnect(taskId: string) {
+  if (streamReconnectAttempt >= 5) return
+  const delayMs = Math.min(4000, 1000 * Math.pow(2, streamReconnectAttempt))
+  streamReconnectAttempt++
+  reconnectTimer = setTimeout(() => {
+    if (activeTask.value?.task.id === taskId && busy.value) {
+      startStream(taskId, true)
+    }
+  }, delayMs)
 }
 
 function applyAgentCodeQuery(code: unknown) {
@@ -961,8 +1178,10 @@ async function handleSend() {
     return
   }
   busy.value = true
+  resetStreamBuffers()
   draft.value = ''
   const contextOptions = buildContextOptions()
+  let streamingActive = false
   try {
     if (!activeTask.value || isClosedWithoutFollowUp(activeTask.value.task.status)) {
       const res = await agentApi.createTask({
@@ -971,20 +1190,24 @@ async function handleSend() {
         mode: mode.value,
         hitlPolicy: hitlPolicy.value,
         ...contextOptions,
-      })
+      }, true)
       activeTask.value = res.data
-      if (!isClosedWithoutFollowUp(res.data.task.status) && res.data.task.status !== 'SUCCEEDED') {
+      const st = res.data.task.status
+      if (!isClosedWithoutFollowUp(st) && st !== 'SUCCEEDED' && st !== 'WAITING_APPROVAL') {
+        streamingActive = true
         startStream(res.data.task.id)
       } else {
-        stopStream()
+        stopStream(true)
       }
     } else {
-      const res = await agentApi.postMessage(activeTask.value.task.id, text, contextOptions)
+      const res = await agentApi.postMessage(activeTask.value.task.id, text, contextOptions, true)
       activeTask.value = res.data
-      if (isClosedWithoutFollowUp(res.data.task.status) || res.data.task.status === 'SUCCEEDED') {
-        stopStream()
-      } else {
+      const st = res.data.task.status
+      if (!isClosedWithoutFollowUp(st) && st !== 'SUCCEEDED' && st !== 'WAITING_APPROVAL') {
+        streamingActive = true
         startStream(res.data.task.id)
+      } else {
+        stopStream(true)
       }
     }
     pendingAttachments.value = []
@@ -995,12 +1218,9 @@ async function handleSend() {
     tasks.value = listRes.data || []
     await scrollToBottom()
   } finally {
-    busy.value = false
-    if (queuedMessages.value.length) {
-      const nextMsg = queuedMessages.value.shift() || ''
-      await nextTick()
-      draft.value = nextMsg
-      void handleSend()
+    if (!streamingActive) {
+      busy.value = false
+      drainQueuedIfIdle()
     }
   }
 }
@@ -1008,12 +1228,21 @@ async function handleSend() {
 async function handleRegenerate() {
   if (!activeTask.value || busy.value) return
   busy.value = true
+  resetStreamBuffers()
+  let streamingActive = false
   try {
-    const res = await agentApi.regenerateTask(activeTask.value.task.id, buildContextOptions())
+    const res = await agentApi.regenerateTask(activeTask.value.task.id, buildContextOptions(), true)
     activeTask.value = res.data
+    const st = res.data.task.status
+    if (!isClosedWithoutFollowUp(st) && st !== 'SUCCEEDED' && st !== 'WAITING_APPROVAL') {
+      streamingActive = true
+      startStream(res.data.task.id)
+    }
     await scrollToBottom()
   } finally {
-    busy.value = false
+    if (!streamingActive) {
+      busy.value = false
+    }
   }
 }
 
@@ -1032,14 +1261,115 @@ async function handleApprovePlan() {
 
 async function handleApproveGate(id: string, comment: string, sessionWide: boolean) {
   if (!activeTask.value) return
+  const taskId = activeTask.value.task.id
   busy.value = true
+  resetStreamBuffers()
+  let resuming = false
   try {
     await agentApi.approveGate(id, { comment, sessionWide })
-    await openTask(activeTask.value.task.id)
-    MateMessage.success('审批已通过')
+    const res = await agentApi.getTask(taskId)
+    activeTask.value = res.data
+    const st = res.data.task.status
+    if (st === 'RUNNING' || st === 'PLANNING') {
+      resuming = true
+      startStream(taskId)
+      MateMessage.success('审批已通过，正在自动续跑回复...')
+    } else {
+      MateMessage.success('审批已通过')
+    }
   } finally {
-    busy.value = false
+    if (!resuming) busy.value = false
   }
+}
+
+async function handleCancel() {
+  if (!activeTask.value) return
+  const res = await agentApi.cancelTask(activeTask.value.task.id)
+  activeTask.value = res.data
+  busy.value = false
+  stopStream(true)
+}
+
+async function openSearchModal() {
+  searchModalOpen.value = true
+  await runGlobalSearch()
+}
+
+function scheduleGlobalSearch() {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => { void runGlobalSearch() }, 220)
+}
+
+async function runGlobalSearch() {
+  searchLoading.value = true
+  try {
+    const res = await agentApi.searchTasks(globalSearchQuery.value.trim(), 20)
+    searchHits.value = res.data || []
+  } finally {
+    searchLoading.value = false
+  }
+}
+
+async function selectSearchHit(hit: TaskSearchHit) {
+  searchModalOpen.value = false
+  await openTask(hit.taskId)
+}
+
+async function openShareModal() {
+  if (!activeTask.value) return
+  shareModalOpen.value = true
+  await loadShareItems()
+}
+
+async function loadShareItems() {
+  if (!activeTask.value) return
+  shareLoading.value = true
+  try {
+    const res = await agentApi.listTaskShares(activeTask.value.task.id)
+    shareItems.value = res.data || []
+  } finally {
+    shareLoading.value = false
+  }
+}
+
+async function handleCreateShare() {
+  if (!activeTask.value) return
+  shareCreating.value = true
+  try {
+    const res = await agentApi.createTaskShare(activeTask.value.task.id, shareExpireHours.value)
+    await loadShareItems()
+    await copyShareUrl(res.data)
+  } finally {
+    shareCreating.value = false
+  }
+}
+
+async function copyShareUrl(item: TaskShareView) {
+  const url = `${window.location.origin}/share/${item.shareToken}`
+  try {
+    await navigator.clipboard.writeText(url)
+    MateMessage.success('已复制只读分享链接')
+  } catch {
+    MateMessage.info(`分享链接：${url}`)
+  }
+}
+
+async function handleRevokeShare(item: TaskShareView) {
+  await agentApi.revokeTaskShare(item.id)
+  MateMessage.success('分享链接已撤销')
+  await loadShareItems()
+}
+
+function onGlobalKeydown(e: KeyboardEvent) {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    void openSearchModal()
+  }
+}
+
+function onQuickAnswer(opt: string) {
+  if (opt.includes('执行')) void handleApprovePlan()
+  else draft.value = '补充 traceId：'
 }
 
 async function handleRejectGate(id: string, comment: string) {
@@ -1054,24 +1384,20 @@ async function handleRejectGate(id: string, comment: string) {
   }
 }
 
-async function handleCancel() {
-  if (!activeTask.value) return
-  const res = await agentApi.cancelTask(activeTask.value.task.id)
-  activeTask.value = res.data
-}
-
-function onQuickAnswer(opt: string) {
-  if (opt.includes('执行')) void handleApprovePlan()
-  else draft.value = '补充 traceId：'
-}
-
 watch(
   () => route.query.agentCode,
   (code) => applyAgentCodeQuery(code),
 )
 
-onMounted(loadBootstrap)
-onBeforeUnmount(stopStream)
+onMounted(() => {
+  void loadBootstrap()
+  window.addEventListener('keydown', onGlobalKeydown)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
+  if (searchTimer) clearTimeout(searchTimer)
+  stopStream(true)
+})
 </script>
 
 <style scoped>
@@ -1289,5 +1615,118 @@ onBeforeUnmount(stopStream)
   color: var(--mc-primary, #155aef);
   border: 1px solid color-mix(in srgb, var(--mc-primary, #155aef) 26%, transparent);
   cursor: pointer;
+}
+.live-tool-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+.live-tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  border: 1px solid var(--mc-border, #eaecf0);
+  background: var(--mc-bg-soft, #f9fafb);
+  color: var(--mc-text-secondary, #354052);
+}
+.live-tool-chip.running {
+  background: var(--mc-primary-light-5, #eff4ff);
+  color: var(--mc-primary, #155aef);
+}
+.live-tool-chip.succeeded {
+  background: var(--mc-success-soft, #ecfdf3);
+  color: var(--mc-success-strong, #067647);
+}
+.live-tool-chip.failed {
+  background: var(--mc-danger-soft, #fef3f2);
+  color: var(--mc-danger-strong, #b42318);
+}
+.gsearch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.gsearch-empty {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--mc-text-muted, #676f83);
+}
+.gsearch-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--mc-border, #eaecf0);
+  background: var(--mc-bg-elevated, #ffffff);
+  cursor: pointer;
+}
+.gsearch-item:hover {
+  border-color: var(--mc-primary, #155aef);
+}
+.gsearch-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--mc-text-primary, #101828);
+}
+.gsearch-meta {
+  font-size: 11px;
+  color: var(--mc-text-muted, #676f83);
+}
+.gsearch-snippet {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--mc-text-secondary, #354052);
+  line-height: 1.45;
+}
+.share-create-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.share-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.share-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--mc-border, #eaecf0);
+  background: var(--mc-bg-soft, #f9fafb);
+}
+.share-row.revoked {
+  opacity: 0.6;
+}
+.share-row-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mc-text-primary, #101828);
+}
+.share-row-meta {
+  font-size: 11.5px;
+  color: var(--mc-text-muted, #676f83);
+  margin-top: 2px;
+}
+.share-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 </style>

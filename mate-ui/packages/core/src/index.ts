@@ -234,6 +234,10 @@ export type {
   MemoryUpdateCommand,
   SkillSaveCommand,
   TurnContextOptions,
+  TaskSearchHit,
+  TaskShareView,
+  SharedTaskMessage,
+  SharedTaskSnapshot,
 } from './api/modules/agent'
 export type { TenantInfo, TenantPackageInfo, TenantCommand } from './api/modules/tenant'
 // Stores
