@@ -23,19 +23,18 @@
             </div>
           </div>
         </template>
-        <template v-else>
-          <div class="ai-turn__user-body markdown-body" v-html="renderedUserHtml" @click="onMarkdownClick" />
-          <div v-if="!readonly" class="ai-turn__user-actions">
-            <AiMessageActions
-              role="user"
-              :busy="busy"
-              :show-fork="Boolean(turn.userStepId)"
-              @copy="emit('copy', userText)"
-              @edit="startUserEdit"
-              @fork="turn.userStepId && emit('fork', turn.userStepId)"
-            />
-          </div>
-        </template>
+        <div v-else class="ai-turn__user-body markdown-body" v-html="renderedUserHtml" @click="onMarkdownClick" />
+      </div>
+
+      <div v-if="!readonly && !editingUser" class="ai-turn__user-actions">
+        <AiMessageActions
+          role="user"
+          :busy="busy"
+          :show-fork="Boolean(turn.userStepId)"
+          @copy="emit('copy', userText)"
+          @edit="startUserEdit"
+          @fork="turn.userStepId && emit('fork', turn.userStepId)"
+        />
       </div>
     </div>
 
@@ -355,7 +354,9 @@ onBeforeUnmount(() => {
 
 .ai-turn__user-row {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
 }
 
 .ai-turn__user {
@@ -369,18 +370,19 @@ onBeforeUnmount(() => {
 }
 
 .ai-turn__user-actions {
-  margin-top: 2px;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.14s ease;
 }
 
-.ai-turn__user:hover .ai-turn__user-actions,
-.ai-turn__user:focus-within .ai-turn__user-actions {
+.ai-turn__user-row:hover .ai-turn__user-actions,
+.ai-turn__user-row:focus-within .ai-turn__user-actions {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .ai-turn__user-actions :deep(.ai-msg-actions) {
-  margin-top: 2px;
+  margin-top: 0;
   padding-top: 0;
   border-top: none;
 }

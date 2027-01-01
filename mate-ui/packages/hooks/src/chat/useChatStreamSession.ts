@@ -78,6 +78,7 @@ export function useChatStreamSession(opts: UseChatStreamSessionOptions) {
   let activeStreamTaskId: string | null = null
   let refreshing = false
   let disposed = false
+  const lastSeqByTask = new Map<string, number>()
 
   const isBusy = computed(() => isGeneratingActive(gate.value.phase))
   const phase = computed(() => gate.value.phase)
@@ -261,18 +262,26 @@ export function useChatStreamSession(opts: UseChatStreamSessionOptions) {
   }
 
   function startStream(taskId: string, isReconnect = false) {
-    stopStream(!isReconnect)
+    const prevKnownSeq = lastSeqByTask.get(taskId) ?? 0
+    const resumeSeq = isReconnect ? Math.max(lastEventSeq.value, prevKnownSeq) : prevKnownSeq
+    // Stop prior emitter/timers without wiping per-task high-water mark so follow-up turns skip replayed deltas
+    stopStream(false)
+    if (!isReconnect) {
+      clearBuffers()
+      reconnectAttempt.value = 0
+    }
+    lastEventSeq.value = resumeSeq
     activeStreamTaskId = taskId
     const controller = new AbortController()
     abortCtrl = controller
-    const parser = createSseChunkParser(isReconnect ? lastEventSeq.value : 0)
+    const parser = createSseChunkParser(resumeSeq)
 
     void (async () => {
       try {
         const headerFn = opts.buildHeaders ?? defaultBuildHeaders
         const res = await fetch(opts.buildStreamUrl(taskId), {
           method: 'GET',
-          headers: headerFn(lastEventSeq.value),
+          headers: headerFn(resumeSeq),
           signal: controller.signal,
         })
         if (!res.ok || !res.body) {
@@ -291,7 +300,11 @@ export function useChatStreamSession(opts: UseChatStreamSessionOptions) {
           if (done) break
           const chunk = decoder.decode(value, { stream: true })
           const frames = parser.push(chunk)
-          lastEventSeq.value = Math.max(lastEventSeq.value, parser.getLastEventSeq())
+          const nextSeq = Math.max(lastEventSeq.value, parser.getLastEventSeq())
+          lastEventSeq.value = nextSeq
+          if (nextSeq > 0) {
+            lastSeqByTask.set(taskId, nextSeq)
+          }
 
           for (const frame of frames) {
             const payload = (
@@ -368,6 +381,23 @@ export function useChatStreamSession(opts: UseChatStreamSessionOptions) {
               await safeRefresh(taskId, true, true, frame.event)
               continue
             }
+            if (frame.event === 'task.status') {
+              const nextStatus = String(payload?.status || '').toUpperCase()
+              if (nextStatus === 'RUNNING' || nextStatus === 'PLANNING') {
+                // Drop any prior-turn replayed deltas emitted before this new turn boundary
+                clearBuffers()
+                gate.value = reduceGeneratingGate(gate.value, {
+                  type: 'turn_boundary_reset',
+                  now: Date.now(),
+                })
+                await safeRefresh(taskId, true, false, frame.event)
+                continue
+              }
+              if (isTerminalTaskStatus(nextStatus)) {
+                await safeRefresh(taskId, true, true, frame.event)
+                continue
+              }
+            }
             if (refreshEvents.has(frame.event)) {
               flushPendingDeltas()
               const clearLive =
@@ -381,7 +411,11 @@ export function useChatStreamSession(opts: UseChatStreamSessionOptions) {
 
         const tailFrames = parser.flush()
         if (tailFrames.length) {
-          lastEventSeq.value = Math.max(lastEventSeq.value, parser.getLastEventSeq())
+          const tailSeq = Math.max(lastEventSeq.value, parser.getLastEventSeq())
+          lastEventSeq.value = tailSeq
+          if (tailSeq > 0) {
+            lastSeqByTask.set(taskId, tailSeq)
+          }
         }
 
         if (!controller.signal.aborted && !disposed && isBusy.value && activeStreamTaskId === taskId) {

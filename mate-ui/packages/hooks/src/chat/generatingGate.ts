@@ -65,6 +65,7 @@ export type GeneratingGateEvent =
   | { type: 'task_aborted'; turnId?: string; now: number; reason?: string }
   | { type: 'task_error'; turnId?: string; now: number; message: string; resumable?: boolean }
   | { type: 'token_limit_reached'; turnId?: string; now: number; message?: string }
+  | { type: 'turn_boundary_reset'; now: number }
   | {
       type: 'hydrate_from_snapshot'
       taskId: string
@@ -327,6 +328,23 @@ export function reduceGeneratingGate(
         resumable: true,
       }
     }
+
+    case 'turn_boundary_reset':
+      return {
+        ...state,
+        phase: 'waiting_first_byte',
+        startedAt: event.now,
+        firstByteAt: null,
+        ttftMs: null,
+        thinkingStartedAt: null,
+        thinkingElapsedMs: 0,
+        thoughtBuffer: '',
+        contentBuffer: '',
+        activeTools: {},
+        errorMessage: null,
+        tokenLimitReached: false,
+        resumable: false,
+      }
 
     case 'hydrate_from_snapshot': {
       const st = (event.status || '').toUpperCase()

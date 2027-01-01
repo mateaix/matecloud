@@ -143,4 +143,32 @@ describe('generatingGate', () => {
     })
     assert.equal(waiting.phase, 'waiting_approval')
   })
+
+  it('clears prior-turn replayed buffers on turn_boundary_reset while preserving task/turn identity', () => {
+    let s = reduceGeneratingGate(createGeneratingGateState(), {
+      type: 'send_start',
+      taskId: 't-multi',
+      turnId: 'turn-2',
+      now: 100,
+    })
+    s = reduceGeneratingGate(s, { type: 'thought_delta', turnId: 'turn-2', delta: '旧思考', now: 120 })
+    s = reduceGeneratingGate(s, { type: 'content_delta', turnId: 'turn-2', delta: '上一轮回复', now: 140 })
+    s = reduceGeneratingGate(s, {
+      type: 'tool_start',
+      turnId: 'turn-2',
+      key: 'old-tool',
+      connectorId: 'ops',
+      toolName: 'status',
+      now: 150,
+    })
+
+    s = reduceGeneratingGate(s, { type: 'turn_boundary_reset', now: 200 })
+    assert.equal(s.phase, 'waiting_first_byte')
+    assert.equal(s.taskId, 't-multi')
+    assert.equal(s.turnId, 'turn-2')
+    assert.equal(s.thoughtBuffer, '')
+    assert.equal(s.contentBuffer, '')
+    assert.deepEqual(s.activeTools, {})
+    assert.equal(s.ttftMs, null)
+  })
 })
