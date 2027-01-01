@@ -83,19 +83,23 @@
     </template>
 
     <template #header>
-      <header class="cw-header">
-        <div class="cw-head-left">
-          <span class="cw-title">
-            {{ ws.activeTask.value ? ws.activeTask.value.task.title : (ws.selectedProfile.value?.name || '选择专家或团队') }}
-          </span>
-          <span v-if="ws.activeTask.value" class="cw-status">{{ ws.activeTask.value.task.status }}</span>
-          <span v-if="ws.selectedProfile.value?.kind === 'TEAM'" class="cw-tag">团队主持</span>
+      <AiChatHeader
+        :title="ws.activeTask.value ? ws.activeTask.value.task.title : (ws.selectedProfile.value?.name || '选择专家或团队')"
+        :status="ws.activeTask.value?.task.status"
+        :status-tone="headerStatusTone"
+        :editable="Boolean(ws.activeTask.value)"
+        :dock-open="ws.dock.isOpen.value"
+        @rename="renameActiveTask"
+        @toggle-dock="ws.dock.toggleDock('trajectory')"
+      >
+        <template #badges>
+          <span v-if="ws.selectedProfile.value?.kind === 'TEAM'" class="cw-tag">团队</span>
           <span v-if="ws.activeProject.value" class="cw-tag is-proj">
             <FolderGit2 :size="11" /> {{ ws.activeProject.value.name }}
           </span>
-        </div>
+        </template>
 
-        <div class="cw-head-right">
+        <template #actions>
           <AiModelPicker
             v-model="ws.overrideModelCode.value"
             :options="ws.modelPool.value?.chatModels || []"
@@ -108,38 +112,57 @@
             @manage="router.push('/agent/models')"
           />
 
-          <el-button size="small" plain title="切换至项目工作区模式" @click="ws.setWorkspaceMode('project')">
-            <FolderGit2 :size="13" /> 项目模式
-          </el-button>
-          <el-button size="small" plain title="全局检索 (⌘K)" @click="void ws.openSearchModal()">
-            <Search :size="13" />
-          </el-button>
-          <el-button size="small" plain @click="ws.skillDrawerOpen.value = true">
-            <Sparkles :size="13" /> 技能
-          </el-button>
-          <el-button size="small" plain @click="ws.memoryDrawerOpen.value = true">
-            <Brain :size="13" /> 记忆
-          </el-button>
-          <el-button v-if="ws.activeTask.value" size="small" plain title="创建只读分享" @click="void ws.openShareModal()">
-            <Share2 :size="13" />
-          </el-button>
-          <el-button
-            v-if="ws.activeTask.value"
-            size="small"
-            plain
-            title="导出 Markdown"
-            @click="void ws.handleExportTask(ws.activeTask.value.task.id, ws.activeTask.value.task.title)"
+          <button
+            type="button"
+            class="cw-head-pill"
+            title="切换至项目工作区模式"
+            @click="ws.setWorkspaceMode('project')"
           >
-            <Download :size="13" />
-          </el-button>
-          <el-button size="small" plain @click="ws.dock.toggleDock('trajectory')">
-            <PanelRight :size="14" /> Dock
-          </el-button>
-        </div>
-      </header>
+            <FolderGit2 :size="13" />
+            <span>项目</span>
+          </button>
+
+          <button
+            type="button"
+            class="cw-head-icon"
+            title="全局检索 (⌘K)"
+            aria-label="全局检索"
+            @click="void ws.openSearchModal()"
+          >
+            <Search :size="15" />
+          </button>
+
+          <el-dropdown trigger="click" @command="onHeaderCommand">
+            <button
+              type="button"
+              class="cw-head-icon"
+              title="更多操作"
+              aria-label="更多会话操作"
+            >
+              <MoreHorizontal :size="16" />
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="skills">
+                  <Sparkles :size="13" style="margin-right: 6px" /> 技能管理
+                </el-dropdown-item>
+                <el-dropdown-item command="memories">
+                  <Brain :size="13" style="margin-right: 6px" /> 记忆库
+                </el-dropdown-item>
+                <el-dropdown-item v-if="ws.activeTask.value" command="share" divided>
+                  <Share2 :size="13" style="margin-right: 6px" /> 生成只读分享
+                </el-dropdown-item>
+                <el-dropdown-item v-if="ws.activeTask.value" command="export">
+                  <Download :size="13" style="margin-right: 6px" /> 导出 Markdown
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </template>
+      </AiChatHeader>
     </template>
 
-    <!-- Stream Body -->
+    <!-- Centered reading column matching composer max-width -->
     <div ref="streamElRef" class="cw-stream" @scroll="() => ws.scroll.onScroll()">
       <div v-if="!ws.activeTask.value" class="cw-welcome">
         <div class="cw-welcome-head">
@@ -167,7 +190,7 @@
         </div>
       </div>
 
-      <template v-else>
+      <div v-else class="cw-stream-inner">
         <TeamDelegationStrip
           v-if="ws.activeTask.value.delegations?.length"
           :delegations="ws.activeTask.value.delegations"
@@ -252,13 +275,14 @@
           </template>
         </AiTurnView>
 
+        <!-- Only show first-byte waiting indicator; stop button lives solely in composer -->
         <AiGeneratingIndicator
-          v-if="ws.busy.value && !ws.stream.streamingContent.value"
-          :stage="ws.selectedProfile.value?.kind === 'TEAM' ? '团队协同推理中…' : '正在思考并生成回复…'"
+          v-if="isWaitingFirstByte"
+          :stage="ws.selectedProfile.value?.kind === 'TEAM' ? '团队协同推理中…' : '等待模型首包响应…'"
           :model-label="ws.overrideModelCode.value || ws.modelPool.value?.activeChatModel || ''"
-          @cancel="() => void ws.handleStop()"
+          :cancellable="false"
         />
-      </template>
+      </div>
     </div>
 
     <button
@@ -309,7 +333,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowDown,
@@ -317,7 +341,7 @@ import {
   Brain,
   Download,
   FolderGit2,
-  PanelRight,
+  MoreHorizontal,
   Plus,
   Search,
   Share2,
@@ -326,6 +350,7 @@ import {
 } from 'lucide-vue-next'
 import {
   AiAskQuestionCard,
+  AiChatHeader,
   AiChatShell,
   AiDockWorkspace,
   AiGeneratingIndicator,
@@ -335,7 +360,9 @@ import {
   AiScopeTabs,
   AiSessionGroupList,
   AiTurnView,
+  MateMessage,
 } from '@matecloud/ui'
+import { agentApi } from '@matecloud/core'
 import { getProviderLogo } from '@/utils/providerIcons'
 import { DOCK_ADD_OPTIONS, type AgentChatWorkspace } from './composables/useAgentChatWorkspace'
 import AgentComposerPane from './components/AgentComposerPane.vue'
@@ -350,6 +377,50 @@ const props = defineProps<{
 
 const router = useRouter()
 const streamElRef = ref<HTMLElement | null>(null)
+
+const isWaitingFirstByte = computed(
+  () =>
+    props.ws.busy.value
+    && !props.ws.stream.streamingThought.value
+    && !props.ws.stream.streamingContent.value
+    && props.ws.stream.activeToolCallList.value.length === 0,
+)
+
+const headerStatusTone = computed(() => {
+  const st = props.ws.activeTask.value?.task.status
+  if (st === 'SUCCEEDED') return 'success'
+  if (st === 'WAITING_APPROVAL') return 'warning'
+  if (st === 'FAILED' || st === 'ROLLED_BACK') return 'danger'
+  if (st === 'CANCELLED') return 'neutral'
+  return 'primary'
+})
+
+async function renameActiveTask(newTitle: string) {
+  const t = props.ws.activeTask.value?.task
+  if (!t) return
+  const updated = await agentApi.renameTask(t.id, newTitle)
+  const found = props.ws.tasks.value.find((item) => item.id === t.id)
+  if (found) found.title = updated.data.title
+  if (props.ws.activeTask.value?.task.id === t.id) {
+    props.ws.activeTask.value = {
+      ...props.ws.activeTask.value,
+      task: { ...props.ws.activeTask.value.task, title: updated.data.title },
+    }
+  }
+  MateMessage.success('会话已重命名')
+}
+
+function onHeaderCommand(cmd: string) {
+  if (cmd === 'skills') props.ws.skillDrawerOpen.value = true
+  else if (cmd === 'memories') props.ws.memoryDrawerOpen.value = true
+  else if (cmd === 'share') void props.ws.openShareModal()
+  else if (cmd === 'export' && props.ws.activeTask.value) {
+    void props.ws.handleExportTask(
+      props.ws.activeTask.value.task.id,
+      props.ws.activeTask.value.task.title,
+    )
+  }
+}
 
 onMounted(() => {
   props.ws.scroll.scrollElRef.value = streamElRef.value
@@ -403,7 +474,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  max-height: 180px;
+  max-height: 176px;
   overflow-y: auto;
 }
 
@@ -475,46 +546,6 @@ onMounted(() => {
   padding: 8px 4px;
 }
 
-.cw-header {
-  min-height: 46px;
-  padding: 4px 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--mc-divider-regular);
-  background: var(--mc-bg-elevated);
-}
-
-.cw-head-left,
-.cw-head-right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-.cw-title {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--mc-text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 240px;
-}
-
-.cw-status {
-  font-size: 10.5px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--mc-primary-light-5);
-  color: var(--mc-primary);
-  font-weight: 600;
-}
-
 .cw-tag {
   display: inline-flex;
   align-items: center;
@@ -524,6 +555,7 @@ onMounted(() => {
   border-radius: 999px;
   background: var(--mc-warning-soft);
   color: var(--mc-warning-strong);
+  flex-shrink: 0;
 }
 
 .cw-tag.is-proj {
@@ -532,27 +564,74 @@ onMounted(() => {
 }
 
 .cw-model-picker {
-  width: 196px;
+  width: 176px;
+}
+
+.cw-head-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--mc-border);
+  border-radius: 999px;
+  background: var(--mc-bg-soft);
+  color: var(--mc-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cw-head-pill:hover {
+  border-color: var(--mc-primary-light-3);
+  color: var(--mc-primary);
+}
+
+.cw-head-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: var(--mc-radius-sm);
+  background: transparent;
+  color: var(--mc-text-muted);
+  cursor: pointer;
+}
+
+.cw-head-icon:hover {
+  background: var(--mc-state-hover);
+  color: var(--mc-text-primary);
 }
 
 .cw-stream {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 20px;
+  padding: 18px 20px 10px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+}
+
+.cw-stream-inner {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-bottom: 12px;
 }
 
 .cw-scroll-btn {
   position: absolute;
-  right: 22px;
-  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 12px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 11px;
+  padding: 5px 12px;
   border-radius: 999px;
   border: 1px solid var(--mc-border);
   background: var(--mc-bg-elevated);

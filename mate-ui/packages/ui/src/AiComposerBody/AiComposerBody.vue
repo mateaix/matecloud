@@ -2,22 +2,28 @@
   <div class="ai-comp-body">
     <!-- Attachments preview strip -->
     <div v-if="attachments.length" class="ai-comp-body__atts">
-      <span v-for="(att, idx) in attachments" :key="att.id || `${att.name}-${idx}`" class="ai-comp-body__att">
-        <Paperclip :size="11" />
-        <span class="ai-comp-body__att-name">{{ att.name }}</span>
-        <span v-if="att.sizeBytes" class="ai-comp-body__att-size">{{ formatSize(att.sizeBytes) }}</span>
+      <div
+        v-for="(att, idx) in attachments"
+        :key="att.id || `${att.name}-${idx}`"
+        class="ai-comp-body__att"
+      >
+        <FileText :size="13" class="ai-comp-body__att-ico" />
+        <span class="ai-comp-body__att-meta">
+          <span class="ai-comp-body__att-name">{{ att.name }}</span>
+          <span v-if="att.sizeBytes" class="ai-comp-body__att-size">{{ formatSize(att.sizeBytes) }}</span>
+        </span>
         <button
           type="button"
           class="ai-comp-body__att-x"
           aria-label="移除附件"
           @click="emit('remove-attachment', idx)"
         >
-          ×
+          <X :size="11" />
         </button>
-      </span>
+      </div>
     </div>
 
-    <!-- Slash / @mention popup -->
+    <!-- Frameless textarea with slash / @mention autocomplete -->
     <div class="ai-comp-body__input-wrap">
       <AiSlashMentionMenu
         :visible="menuOpen"
@@ -32,10 +38,11 @@
       <textarea
         ref="textareaRef"
         :value="modelValue"
-        :placeholder="placeholder"
+        :placeholder="computedPlaceholder"
         :disabled="disabled"
         class="ai-comp-body__textarea"
-        rows="2"
+        :class="{ 'has-slash-badge': isSlashMode }"
+        rows="1"
         @input="onInput"
         @compositionstart="isComposing = true"
         @compositionend="onCompositionEnd"
@@ -43,13 +50,17 @@
         @paste="onPaste"
         @blur="onBlur"
       />
+
+      <span v-if="isSlashMode" class="ai-comp-body__slash-badge" aria-hidden="true">
+        /slash
+      </span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { Paperclip } from 'lucide-vue-next'
+import { FileText, X } from 'lucide-vue-next'
 import AiSlashMentionMenu, { type AiMentionItem } from '../AiSlashMentionMenu/AiSlashMentionMenu.vue'
 
 export interface AiComposerAttachment {
@@ -78,7 +89,7 @@ const props = withDefaults(
     mentionTargets?: string[]
   }>(),
   {
-    placeholder: '输入消息（支持 / 指令、@ 成员、拖拽或粘贴文本附件，Enter 发送 / Shift+Enter 换行）…',
+    placeholder: '发消息、输入 / 调用指令或 @ 点名成员…',
     disabled: false,
     busy: false,
     attachments: () => [],
@@ -103,6 +114,12 @@ const menuQuery = ref('')
 const menuActiveIndex = ref(0)
 const tokenStart = ref(0)
 let blurTimer: ReturnType<typeof setTimeout> | null = null
+
+const computedPlaceholder = computed(() =>
+  props.busy ? '继续输入以排队下一条消息…' : props.placeholder,
+)
+
+const isSlashMode = computed(() => /^\/[^\s]*/.test(props.modelValue.trimStart()))
 
 const menuItems = computed<AiMentionItem[]>(() => {
   const q = menuQuery.value.toLowerCase()
@@ -135,10 +152,9 @@ function autoResize() {
   const el = textareaRef.value
   if (!el) return
   el.style.height = 'auto'
-  const maxHeight = 168
-  const minHeight = 52
-  const next = Math.max(minHeight, Math.min(maxHeight, el.scrollHeight))
-  el.style.height = `${next}px`
+  const minHeight = 44
+  const maxHeight = 160
+  el.style.height = `${Math.max(minHeight, Math.min(maxHeight, el.scrollHeight))}px`
 }
 
 watch(
@@ -268,42 +284,67 @@ defineExpose({
 
 .ai-comp-body__atts {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
 }
 
 .ai-comp-body__att {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--mc-warning-soft);
-  border: 1px solid color-mix(in srgb, var(--mc-warning) 28%, var(--mc-border));
-  color: var(--mc-warning-strong);
-  font-size: 11px;
+  gap: 7px;
+  max-width: 220px;
+  padding: 5px 8px;
+  border-radius: var(--mc-radius);
+  border: 1px solid var(--mc-border);
+  background: var(--mc-bg-soft);
+  color: var(--mc-text-primary);
+  flex-shrink: 0;
+}
+
+.ai-comp-body__att-ico {
+  color: var(--mc-text-muted);
+  flex-shrink: 0;
+}
+
+.ai-comp-body__att-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
 }
 
 .ai-comp-body__att-name {
-  max-width: 180px;
+  font-size: 12px;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .ai-comp-body__att-size {
-  font-size: 10px;
-  opacity: 0.78;
+  font-size: 10.5px;
+  color: var(--mc-text-muted);
 }
 
 .ai-comp-body__att-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
   border: none;
-  background: transparent;
-  color: inherit;
+  border-radius: 999px;
+  background: var(--mc-fill);
+  color: var(--mc-text-muted);
   cursor: pointer;
-  padding: 0 2px;
-  font-size: 13px;
-  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ai-comp-body__att-x:hover {
+  background: var(--mc-state-active);
+  color: var(--mc-danger);
 }
 
 .ai-comp-body__input-wrap {
@@ -313,27 +354,39 @@ defineExpose({
 .ai-comp-body__textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--mc-border);
-  border-radius: var(--mc-radius-lg);
-  padding: 9px 12px;
-  font-size: 13px;
-  line-height: 1.5;
+  border: none;
+  background: transparent;
+  padding: 4px 4px 2px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
   resize: none;
   outline: none;
-  min-height: 52px;
-  max-height: 168px;
+  min-height: 44px;
+  max-height: 160px;
   overflow-y: auto;
-  background: var(--mc-bg-elevated);
   color: var(--mc-text-primary);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ai-comp-body__textarea.has-slash-badge {
+  padding-right: 54px;
 }
 
 .ai-comp-body__textarea::placeholder {
   color: var(--mc-text-disabled);
 }
 
-.ai-comp-body__textarea:focus {
-  border-color: var(--mc-primary);
-  box-shadow: 0 0 0 3px var(--mc-field-ring);
+.ai-comp-body__slash-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--mc-radius-sm);
+  background: var(--mc-fill);
+  color: var(--mc-text-secondary);
+  pointer-events: none;
 }
 </style>

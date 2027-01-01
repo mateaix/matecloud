@@ -118,6 +118,7 @@ export type { AiTurnData, AiLiveToolItem }  from './AiTurnView/AiTurnView.vue'
 
 // ---- mate-ai (Shell, nav, modular composer & HITL governance cards) ----
 export { default as AiChatShell }           from './AiChatShell/AiChatShell.vue'
+export { default as AiChatHeader }          from './AiChatHeader/AiChatHeader.vue'
 export { default as AiScopeTabs }           from './AiScopeTabs/AiScopeTabs.vue'
 export type { AiScopeTabOption }            from './AiScopeTabs/AiScopeTabs.vue'
 export { default as AiSessionGroupList }    from './AiSessionGroupList/AiSessionGroupList.vue'

@@ -58,16 +58,22 @@
     </template>
 
     <template #header>
-      <header class="pw-header">
-        <div class="pw-crumbs">
+      <AiChatHeader
+        :title="ws.activeTask.value ? ws.activeTask.value.task.title : '新工作区会话'"
+        :editable="Boolean(ws.activeTask.value)"
+        :dock-open="ws.dock.isOpen.value"
+        @rename="renameActiveTask"
+        @toggle-dock="ws.dock.toggleDock('files')"
+      >
+        <template #prefix>
           <button type="button" class="pw-crumb-btn" @click="ws.dock.openFiles()">
             <FolderGit2 :size="13" />
             <span>{{ ws.activeProject.value?.name || '未绑定项目' }}</span>
           </button>
           <span class="pw-slash">/</span>
-          <span class="pw-title">
-            {{ ws.activeTask.value ? ws.activeTask.value.task.title : '新工作区会话' }}
-          </span>
+        </template>
+
+        <template #badges>
           <button
             v-if="ws.activeTask.value?.workspace"
             type="button"
@@ -77,31 +83,49 @@
           >
             <GitBranch :size="11" />
             <span>{{ ws.activeTask.value.workspace.branchName }}</span>
-            <span v-if="ws.activeTask.value.workspace.handoffStatus === 'USER_CONTROL'">· 人工接管中</span>
+            <span v-if="ws.activeTask.value.workspace.handoffStatus === 'USER_CONTROL'">· 人工接管</span>
           </button>
-        </div>
+        </template>
 
-        <div class="pw-actions">
-          <el-button size="small" plain title="复制会话直达链接" @click="void ws.copyDirectLink()">
-            <Link2 :size="13" /> 直达链接
-          </el-button>
-          <el-button size="small" plain @click="ws.dock.openFiles()">
-            文件 / Diff
-          </el-button>
-          <el-button size="small" plain @click="ws.dock.openTerminal()">
-            <Terminal :size="13" /> 终端
-          </el-button>
-          <el-button size="small" plain @click="ws.dock.openHandoff()">
-            接管
-          </el-button>
-          <el-button size="small" plain @click="ws.setWorkspaceMode('classic')">
-            <MessageSquare :size="13" /> 经典对话
-          </el-button>
-          <el-button size="small" plain title="全局检索 (⌘K)" @click="void ws.openSearchModal()">
-            <Search :size="13" />
-          </el-button>
-        </div>
-      </header>
+        <template #actions>
+          <button
+            type="button"
+            class="pw-head-icon"
+            title="复制会话直达链接"
+            aria-label="复制会话直达链接"
+            @click="void ws.copyDirectLink()"
+          >
+            <Link2 :size="14" />
+          </button>
+          <button
+            type="button"
+            class="pw-head-icon"
+            title="打开沙箱终端"
+            aria-label="打开沙箱终端"
+            @click="ws.dock.openTerminal()"
+          >
+            <Terminal :size="15" />
+          </button>
+          <button
+            type="button"
+            class="pw-head-pill"
+            title="切换至经典对话模式"
+            @click="ws.setWorkspaceMode('classic')"
+          >
+            <MessageSquare :size="13" />
+            <span>对话</span>
+          </button>
+          <button
+            type="button"
+            class="pw-head-icon"
+            title="全局检索 (⌘K)"
+            aria-label="全局检索"
+            @click="void ws.openSearchModal()"
+          >
+            <Search :size="15" />
+          </button>
+        </template>
+      </AiChatHeader>
     </template>
 
     <!-- Project handoff banner -->
@@ -142,7 +166,7 @@
         </div>
       </div>
 
-      <template v-else>
+      <div v-else class="pw-stream-inner">
         <AiTurnView
           v-for="(item, idx) in ws.renderTurns.value"
           :key="item.turn.id"
@@ -184,12 +208,12 @@
         </AiTurnView>
 
         <AiGeneratingIndicator
-          v-if="ws.busy.value && !ws.stream.streamingContent.value"
-          stage="工作区协同执行中…"
+          v-if="isWaitingFirstByte"
+          stage="等待工作区响应…"
           :model-label="ws.overrideModelCode.value || ws.modelPool.value?.activeChatModel || ''"
-          @cancel="() => void ws.handleStop()"
+          :cancellable="false"
         />
-      </template>
+      </div>
     </div>
 
     <button
@@ -242,7 +266,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   ArrowDown,
   FolderGit2,
@@ -254,13 +278,16 @@ import {
   Terminal,
 } from 'lucide-vue-next'
 import {
+  AiChatHeader,
   AiChatShell,
   AiDockWorkspace,
   AiGeneratingIndicator,
   AiHitlApprovalCard,
   AiSessionGroupList,
   AiTurnView,
+  MateMessage,
 } from '@matecloud/ui'
+import { agentApi } from '@matecloud/core'
 import { getProviderLogo } from '@/utils/providerIcons'
 import { DOCK_ADD_OPTIONS, type AgentChatWorkspace } from './composables/useAgentChatWorkspace'
 import AgentComposerPane from './components/AgentComposerPane.vue'
@@ -271,6 +298,29 @@ const props = defineProps<{
 }>()
 
 const streamElRef = ref<HTMLElement | null>(null)
+
+const isWaitingFirstByte = computed(
+  () =>
+    props.ws.busy.value
+    && !props.ws.stream.streamingThought.value
+    && !props.ws.stream.streamingContent.value
+    && props.ws.stream.activeToolCallList.value.length === 0,
+)
+
+async function renameActiveTask(newTitle: string) {
+  const t = props.ws.activeTask.value?.task
+  if (!t) return
+  const updated = await agentApi.renameTask(t.id, newTitle)
+  const found = props.ws.tasks.value.find((item) => item.id === t.id)
+  if (found) found.title = updated.data.title
+  if (props.ws.activeTask.value?.task.id === t.id) {
+    props.ws.activeTask.value = {
+      ...props.ws.activeTask.value,
+      task: { ...props.ws.activeTask.value.task, title: updated.data.title },
+    }
+  }
+  MateMessage.success('会话已重命名')
+}
 
 onMounted(() => {
   props.ws.scroll.scrollElRef.value = streamElRef.value
@@ -377,27 +427,6 @@ onMounted(() => {
   padding: 8px 4px;
 }
 
-.pw-header {
-  min-height: 46px;
-  padding: 4px 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--mc-divider-regular);
-  background: var(--mc-bg-elevated);
-}
-
-.pw-crumbs,
-.pw-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
 .pw-crumb-btn {
   display: inline-flex;
   align-items: center;
@@ -409,6 +438,7 @@ onMounted(() => {
   color: var(--mc-text-secondary);
   font-size: 12.5px;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .pw-crumb-btn:hover {
@@ -418,16 +448,7 @@ onMounted(() => {
 
 .pw-slash {
   color: var(--mc-text-disabled);
-}
-
-.pw-title {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--mc-text-primary);
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .pw-ws-pill {
@@ -442,12 +463,50 @@ onMounted(() => {
   font-size: 11px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .pw-ws-pill.is-handoff {
   background: var(--mc-warning-soft);
   border-color: var(--mc-warning);
   color: var(--mc-warning-strong);
+}
+
+.pw-head-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--mc-border);
+  border-radius: 999px;
+  background: var(--mc-bg-soft);
+  color: var(--mc-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pw-head-pill:hover {
+  border-color: var(--mc-primary-light-3);
+  color: var(--mc-primary);
+}
+
+.pw-head-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: var(--mc-radius-sm);
+  background: transparent;
+  color: var(--mc-text-muted);
+  cursor: pointer;
+}
+
+.pw-head-icon:hover {
+  background: var(--mc-state-hover);
+  color: var(--mc-text-primary);
 }
 
 .pw-handoff-banner {
@@ -466,10 +525,19 @@ onMounted(() => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 20px;
+  padding: 18px 20px 10px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+}
+
+.pw-stream-inner {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-bottom: 12px;
 }
 
 .pw-welcome {
@@ -523,12 +591,13 @@ onMounted(() => {
 
 .pw-scroll-btn {
   position: absolute;
-  right: 22px;
-  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 12px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 11px;
+  padding: 5px 12px;
   border-radius: 999px;
   border: 1px solid var(--mc-border);
   background: var(--mc-bg-elevated);

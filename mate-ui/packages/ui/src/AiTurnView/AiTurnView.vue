@@ -1,157 +1,166 @@
 <template>
   <article class="ai-turn" :class="{ 'is-streaming': streaming, 'is-readonly': readonly }">
     <!-- User message row -->
-    <div v-if="userText" class="ai-turn__user">
-      <div class="ai-turn__speaker">{{ userSpeaker }}</div>
-      <template v-if="editingUser && !readonly">
-        <textarea
-          v-model="editDraft"
-          class="ai-turn__edit-area"
-          rows="3"
-          aria-label="编辑用户消息"
-          @keydown.enter.ctrl.prevent="submitUserEdit"
-          @keydown.enter.meta.prevent="submitUserEdit"
-          @keydown.esc="editingUser = false"
-        />
-        <div class="ai-turn__edit-foot">
-          <span class="ai-turn__edit-hint">保存将从此处分叉新会话并重新发送</span>
-          <div class="ai-turn__edit-btns">
-            <button type="button" class="ai-turn__btn" @click="editingUser = false">取消</button>
-            <button type="button" class="ai-turn__btn is-primary" :disabled="busy" @click="submitUserEdit">
-              保存并重发
-            </button>
+    <div v-if="userText" class="ai-turn__user-row">
+      <div class="ai-turn__user">
+        <template v-if="editingUser && !readonly">
+          <textarea
+            v-model="editDraft"
+            class="ai-turn__edit-area"
+            rows="3"
+            aria-label="编辑用户消息"
+            @keydown.enter.ctrl.prevent="submitUserEdit"
+            @keydown.enter.meta.prevent="submitUserEdit"
+            @keydown.esc="editingUser = false"
+          />
+          <div class="ai-turn__edit-foot">
+            <span class="ai-turn__edit-hint">保存将从此处分叉新会话并重新发送</span>
+            <div class="ai-turn__edit-btns">
+              <button type="button" class="ai-turn__btn" @click="editingUser = false">取消</button>
+              <button type="button" class="ai-turn__btn is-primary" :disabled="busy" @click="submitUserEdit">
+                保存并重发
+              </button>
+            </div>
           </div>
-        </div>
-      </template>
-      <template v-else>
-        <div class="ai-turn__user-body markdown-body" v-html="renderedUserHtml" @click="onMarkdownClick" />
-        <AiMessageActions
-          v-if="!readonly"
-          role="user"
-          :busy="busy"
-          :show-fork="Boolean(turn.userStepId)"
-          @copy="emit('copy', userText)"
-          @edit="startUserEdit"
-          @fork="turn.userStepId && emit('fork', turn.userStepId)"
-        />
-      </template>
+        </template>
+        <template v-else>
+          <div class="ai-turn__user-body markdown-body" v-html="renderedUserHtml" @click="onMarkdownClick" />
+          <div v-if="!readonly" class="ai-turn__user-actions">
+            <AiMessageActions
+              role="user"
+              :busy="busy"
+              :show-fork="Boolean(turn.userStepId)"
+              @copy="emit('copy', userText)"
+              @edit="startUserEdit"
+              @fork="turn.userStepId && emit('fork', turn.userStepId)"
+            />
+          </div>
+        </template>
+      </div>
     </div>
 
     <!-- Optional team delegation slot -->
     <slot name="delegations" />
 
-    <!-- Assistant section -->
+    <!-- Assistant section: clean editorial layout with left avatar slot -->
     <div v-if="hasAssistantContent" class="ai-turn__assistant">
-      <div class="ai-turn__assistant-head">
-        <span class="ai-turn__speaker">{{ turn.speakerName || 'Assistant' }}</span>
-        <span v-if="turn.providerCode || turn.modelLabel" class="ai-turn__model-chip" :class="{ 'is-fallback': turn.isFallback }">
-          <img v-if="providerLogo" :src="providerLogo" alt="" class="ai-turn__logo" />
-          <span>{{ turn.modelLabel || turn.providerCode }}</span>
-        </span>
-        <span v-if="turn.isFallback" class="ai-turn__fallback-tag">
-          已降级{{ turn.fallbackReason ? `：${turn.fallbackReason}` : '' }}
-        </span>
+      <div class="ai-turn__avatar" aria-hidden="true">
+        <img v-if="providerLogo" :src="providerLogo" alt="" class="ai-turn__avatar-img" />
+        <Sparkles v-else :size="15" />
       </div>
 
-      <!-- Thinking chain -->
-      <AiThinkingPanel
-        v-if="combinedThought"
-        :text="combinedThought"
-        :model="turn.modelLabel || undefined"
-        :streaming="Boolean(streaming && streamingThought)"
-        :elapsed-ms="turn.thinkingElapsedMs"
-      />
+      <div class="ai-turn__col">
+        <div class="ai-turn__assistant-head">
+          <span class="ai-turn__speaker">{{ turn.speakerName || 'Assistant' }}</span>
+          <span
+            v-if="turn.modelLabel || turn.providerCode"
+            class="ai-turn__model-chip"
+            :class="{ 'is-fallback': turn.isFallback }"
+          >
+            {{ turn.modelLabel || turn.providerCode }}
+          </span>
+          <span v-if="turn.isFallback" class="ai-turn__fallback-tag">
+            已降级{{ turn.fallbackReason ? `：${turn.fallbackReason}` : '' }}
+          </span>
+        </div>
 
-      <!-- Process summary (tools / MCP / RAG / memory / skill / connector) -->
-      <AiProcessSummary
-        v-if="turn.processItems.length > 0"
-        :items="turn.processItems"
-        :streaming="streaming"
-        :total-latency-ms="turn.processLatencyMs"
-        @inspect="(item) => emit('inspect-process', item)"
-      />
+        <!-- Thinking chain -->
+        <AiThinkingPanel
+          v-if="combinedThought"
+          :text="combinedThought"
+          :model="turn.modelLabel || undefined"
+          :streaming="Boolean(streaming && streamingThought)"
+          :elapsed-ms="turn.thinkingElapsedMs"
+        />
 
-      <!-- Live tool calls indicator -->
-      <div v-if="activeTools && activeTools.length" class="ai-turn__live-tools">
-        <span
-          v-for="tc in activeTools"
-          :key="tc.key"
-          class="ai-turn__live-tool"
-          :class="`st-${tc.status.toLowerCase()}`"
-        >
-          <code>{{ tc.toolName }}</code>
-          <span>{{ tc.status === 'RUNNING' ? '执行中…' : tc.status }}</span>
-        </span>
-      </div>
+        <!-- Process summary (tools / MCP / RAG / memory / skill / connector) -->
+        <AiProcessSummary
+          v-if="turn.processItems.length > 0"
+          :items="turn.processItems"
+          :streaming="streaming"
+          :total-latency-ms="turn.processLatencyMs"
+          @inspect="(item) => emit('inspect-process', item)"
+        />
 
-      <!-- Optional citations / memory / plan slots -->
-      <slot name="citations" />
+        <!-- Live tool calls indicator -->
+        <div v-if="activeTools && activeTools.length" class="ai-turn__live-tools">
+          <span
+            v-for="tc in activeTools"
+            :key="tc.key"
+            class="ai-turn__live-tool"
+            :class="`st-${tc.status.toLowerCase()}`"
+          >
+            <code>{{ tc.toolName }}</code>
+            <span>{{ tc.status === 'RUNNING' ? '执行中…' : tc.status }}</span>
+          </span>
+        </div>
 
-      <!-- Assistant body (collapsed if huge to protect scroll perf) -->
-      <div v-if="combinedAnswer" class="ai-turn__answer-wrap">
-        <div
-          v-if="isAnswerCollapsed"
-          class="ai-turn__collapsed"
-        >
-          <span>正文较长（{{ combinedAnswer.length.toLocaleString() }} 字符），已折叠以保障滚动流畅。</span>
-          <button type="button" class="ai-turn__btn is-primary" @click="largeExpanded = true">
-            展开全文
+        <!-- Optional citations / memory / plan slots -->
+        <slot name="citations" />
+
+        <!-- Assistant body (collapsed if huge to protect scroll perf) -->
+        <div v-if="combinedAnswer" class="ai-turn__answer-wrap">
+          <div v-if="isAnswerCollapsed" class="ai-turn__collapsed">
+            <span>正文较长（{{ combinedAnswer.length.toLocaleString() }} 字符），已折叠以保障滚动流畅。</span>
+            <button type="button" class="ai-turn__btn is-primary" @click="largeExpanded = true">
+              展开全文
+            </button>
+          </div>
+          <div
+            v-else
+            class="ai-turn__answer markdown-body"
+            v-html="renderedAnswerHtml"
+            @click="onMarkdownClick"
+          />
+        </div>
+
+        <!-- Optional approval / question / extra slots -->
+        <slot name="approvals" />
+        <slot name="questions" />
+        <slot name="extra" />
+
+        <!-- Status banner -->
+        <AiTurnStatusBanner
+          v-if="bannerStatus"
+          :status="bannerStatus"
+          :message="turn.errorMessage"
+          :resumable="Boolean(turn.resumable || bannerStatus === 'aborted' || bannerStatus === 'token_limit')"
+          :busy="busy"
+          @resume="emit('resume', turn.id)"
+          @retry="emit('retry', turn.id)"
+        />
+
+        <!-- Footer: hidden during active streaming to avoid half-baked noise -->
+        <div v-if="!streaming && (hasMetrics || combinedAnswer)" class="ai-turn__footer">
+          <div v-if="hasMetrics" class="ai-turn__metrics">
+            <span v-if="turn.ttftMs != null && turn.ttftMs > 0">TTFT {{ formatMs(turn.ttftMs) }}</span>
+            <span v-if="turn.totalLatencyMs > 0">{{ formatMs(turn.totalLatencyMs) }}</span>
+            <span v-if="turn.promptTokens || turn.completionTokens">
+              {{ turn.promptTokens }}↑ / {{ turn.completionTokens }}↓ ({{ turn.totalTokens }})
+            </span>
+            <span v-else-if="(turn.totalTokens ?? 0) > 0">{{ turn.totalTokens }} tok</span>
+          </div>
+
+          <AiMessageActions
+            v-if="combinedAnswer && !readonly"
+            role="assistant"
+            :busy="busy"
+            :show-fork="Boolean(turn.lastStepId)"
+            @copy="emit('copy', combinedAnswer)"
+            @regenerate="emit('regenerate', turn.id)"
+            @fork="turn.lastStepId && emit('fork', turn.lastStepId)"
+            @save-memory="emit('save-memory', combinedAnswer)"
+          />
+          <button
+            v-else-if="combinedAnswer && readonly"
+            type="button"
+            class="ai-turn__btn"
+            aria-label="复制回复内容"
+            @click="emit('copy', combinedAnswer)"
+          >
+            <Copy :size="12" /> 复制
           </button>
         </div>
-        <div
-          v-else
-          class="ai-turn__answer markdown-body"
-          v-html="renderedAnswerHtml"
-          @click="onMarkdownClick"
-        />
-      </div>
-
-      <!-- Optional approval / question / extra slots -->
-      <slot name="approvals" />
-      <slot name="questions" />
-      <slot name="extra" />
-
-      <!-- Status banner -->
-      <AiTurnStatusBanner
-        v-if="bannerStatus"
-        :status="bannerStatus"
-        :message="turn.errorMessage"
-        :resumable="Boolean(turn.resumable || bannerStatus === 'aborted' || bannerStatus === 'token_limit')"
-        :busy="busy"
-        @resume="emit('resume', turn.id)"
-        @retry="emit('retry', turn.id)"
-      />
-
-      <!-- Observability footer + actions -->
-      <div class="ai-turn__footer">
-        <div v-if="hasMetrics" class="ai-turn__metrics">
-          <span v-if="turn.ttftMs != null && turn.ttftMs > 0">TTFT {{ formatMs(turn.ttftMs) }}</span>
-          <span v-if="turn.totalLatencyMs > 0">总耗时 {{ formatMs(turn.totalLatencyMs) }}</span>
-          <span v-if="turn.promptTokens || turn.completionTokens">
-            Token {{ turn.promptTokens }}↑ / {{ turn.completionTokens }}↓ ({{ turn.totalTokens }})
-          </span>
-          <span v-else-if="(turn.totalTokens ?? 0) > 0">{{ turn.totalTokens }} tok</span>
-        </div>
-
-        <AiMessageActions
-          v-if="combinedAnswer && !readonly"
-          role="assistant"
-          :busy="busy"
-          :show-fork="Boolean(turn.lastStepId)"
-          @copy="emit('copy', combinedAnswer)"
-          @regenerate="emit('regenerate', turn.id)"
-          @fork="turn.lastStepId && emit('fork', turn.lastStepId)"
-          @save-memory="emit('save-memory', combinedAnswer)"
-        />
-        <button
-          v-else-if="combinedAnswer && readonly"
-          type="button"
-          class="ai-turn__btn"
-          aria-label="复制回复内容"
-          @click="emit('copy', combinedAnswer)"
-        >
-          <Copy :size="12" /> 复制
-        </button>
       </div>
     </div>
   </article>
@@ -159,7 +168,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { Copy } from 'lucide-vue-next'
+import { Copy, Sparkles } from 'lucide-vue-next'
 import AiMessageActions from '../AiMessageActions/AiMessageActions.vue'
 import AiProcessSummary, { type AiProcessItem } from '../AiProcessSummary/AiProcessSummary.vue'
 import AiThinkingPanel from '../AiThinkingPanel/AiThinkingPanel.vue'
@@ -235,7 +244,6 @@ const editDraft = ref('')
 const largeExpanded = ref(false)
 
 const userText = computed(() => (props.turn.userText || '').trim())
-const userSpeaker = computed(() => props.turn.userSpeaker || '我')
 
 const combinedThought = computed(() => {
   const base = props.turn.thoughtText || ''
@@ -336,82 +344,115 @@ onBeforeUnmount(() => {
 .ai-turn {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
   content-visibility: auto;
-  contain-intrinsic-size: 160px;
+  contain-intrinsic-size: 140px;
 }
 
 .ai-turn.is-streaming {
   content-visibility: visible;
 }
 
+.ai-turn__user-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .ai-turn__user {
-  align-self: flex-end;
-  max-width: 84%;
-  min-width: 200px;
-  padding: 10px 14px;
-  border-radius: var(--mc-radius-lg);
-  border: 1px solid color-mix(in srgb, var(--mc-primary) 28%, var(--mc-border));
+  max-width: 78%;
+  min-width: 80px;
+  padding: 9px 14px;
+  border-radius: 16px 16px 4px 16px;
   background: var(--mc-primary-light-5);
+  color: var(--mc-text-primary);
+  border: 1px solid color-mix(in srgb, var(--mc-primary) 18%, transparent);
+}
+
+.ai-turn__user-actions {
+  margin-top: 2px;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.ai-turn__user:hover .ai-turn__user-actions,
+.ai-turn__user:focus-within .ai-turn__user-actions {
+  opacity: 1;
+}
+
+.ai-turn__user-actions :deep(.ai-msg-actions) {
+  margin-top: 2px;
+  padding-top: 0;
+  border-top: none;
 }
 
 .ai-turn__assistant {
   display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ai-turn__avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mc-primary-light-5);
+  color: var(--mc-primary);
+  border: 1px solid color-mix(in srgb, var(--mc-primary) 18%, transparent);
+}
+
+.ai-turn__avatar-img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 4px;
+  background: var(--mc-logo-plate);
+  padding: 1px;
+}
+
+.ai-turn__col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--mc-radius-lg);
-  border: 1px solid var(--mc-border);
-  background: var(--mc-bg-elevated);
 }
 
 .ai-turn__assistant-head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   flex-wrap: wrap;
 }
 
 .ai-turn__speaker {
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--mc-text-muted);
-}
-
-.ai-turn__user .ai-turn__speaker {
-  margin-bottom: 4px;
+  color: var(--mc-text-primary);
 }
 
 .ai-turn__model-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 6px;
+  padding: 0 6px;
   border-radius: 999px;
-  border: 1px solid var(--mc-border);
-  background: var(--mc-bg-soft);
-  color: var(--mc-text-secondary);
+  background: var(--mc-fill);
+  color: var(--mc-text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 10.5px;
+  line-height: 18px;
 }
 
 .ai-turn__model-chip.is-fallback {
   background: var(--mc-warning-soft);
   color: var(--mc-warning-strong);
-  border-color: color-mix(in srgb, var(--mc-warning) 35%, var(--mc-border));
-}
-
-.ai-turn__logo {
-  width: 12px;
-  height: 12px;
-  object-fit: contain;
-  border-radius: 3px;
-  background: var(--mc-logo-plate);
-  padding: 1px;
 }
 
 .ai-turn__fallback-tag {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--mc-warning-strong);
 }
 
@@ -460,11 +501,12 @@ onBeforeUnmount(() => {
 
 .ai-turn__edit-area {
   width: 100%;
+  min-width: 240px;
   box-sizing: border-box;
   border: 1px solid var(--mc-primary);
   border-radius: var(--mc-radius);
   padding: 8px 10px;
-  font-size: 13px;
+  font-size: 13.5px;
   background: var(--mc-bg-elevated);
   color: var(--mc-text-primary);
   resize: vertical;
@@ -494,10 +536,16 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
-  padding-top: 4px;
-  border-top: 1px dashed var(--mc-divider-regular);
+  padding-top: 2px;
+  opacity: 0.72;
+  transition: opacity 0.14s ease;
+}
+
+.ai-turn:hover .ai-turn__footer,
+.ai-turn__footer:focus-within {
+  opacity: 1;
 }
 
 .ai-turn__metrics {
@@ -514,7 +562,6 @@ onBeforeUnmount(() => {
   margin-top: 0;
   padding-top: 0;
   border-top: none;
-  margin-left: auto;
 }
 
 .ai-turn__btn {

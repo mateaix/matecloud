@@ -1,20 +1,32 @@
 <template>
   <footer
-    class="ai-comp-shell"
-    :class="{ 'is-dragging': isDragging }"
+    class="ai-comp-dock"
     @dragenter.prevent="onDragEnter"
     @dragover.prevent="isDragging = true"
     @dragleave.prevent="onDragLeave"
     @drop.prevent="onDrop"
   >
-    <slot name="queue" />
-    <slot name="chips" />
-    <slot name="quick-insert" />
-    <slot name="body" />
-    <slot name="toolbar" />
+    <div class="ai-comp-card" :class="{ 'is-dragging': isDragging }">
+      <div v-if="$slots.queue" class="ai-comp-card__queue">
+        <slot name="queue" />
+      </div>
 
-    <div v-if="isDragging" class="ai-comp-shell__drop" aria-hidden="true">
-      {{ dropHint }}
+      <div v-if="$slots.preview || $slots.chips" class="ai-comp-card__preview">
+        <slot name="preview" />
+        <slot name="chips" />
+      </div>
+
+      <div class="ai-comp-card__body">
+        <slot name="body" />
+      </div>
+
+      <div class="ai-comp-card__toolbar">
+        <slot name="toolbar" />
+      </div>
+
+      <div v-if="isDragging" class="ai-comp-card__drop" aria-hidden="true">
+        {{ dropHint }}
+      </div>
     </div>
   </footer>
 </template>
@@ -27,7 +39,7 @@ withDefaults(
     dropHint?: string
   }>(),
   {
-    dropHint: '松开以添加文本 / 代码附件',
+    dropHint: '松手以添加文本 / 代码附件',
   },
 )
 
@@ -57,28 +69,85 @@ function onDrop(e: DragEvent) {
 </script>
 
 <style scoped>
-.ai-comp-shell {
+.ai-comp-dock {
+  flex-shrink: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 20px 14px;
+  background: var(--mc-bg-elevated);
+}
+
+.ai-comp-card {
   position: relative;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 9px 14px 12px;
-  border-top: 1px solid var(--mc-divider-regular);
+  gap: 4px;
+  padding: 10px 12px 9px;
+  border-radius: var(--mc-radius-xl);
+  border: 1px solid var(--mc-border);
   background: var(--mc-bg-elevated);
-  transition: border-color 0.15s ease, background 0.15s ease;
+  box-shadow: var(--mc-shadow-md);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 
-.ai-comp-shell.is-dragging {
-  border-top-color: var(--mc-primary);
-  background: color-mix(in srgb, var(--mc-primary-light-5) 60%, var(--mc-bg-elevated));
+.ai-comp-card:hover {
+  border-color: var(--mc-border-hover);
 }
 
-.ai-comp-shell__drop {
+.ai-comp-card:focus-within {
+  border-color: var(--mc-primary-light-3);
+  box-shadow: var(--mc-shadow-md), 0 0 0 3px var(--mc-field-ring);
+}
+
+.ai-comp-card.is-dragging {
+  border-color: var(--mc-primary);
+  background: color-mix(in srgb, var(--mc-primary-light-5) 50%, var(--mc-bg-elevated));
+  transform: scale(1.004);
+}
+
+.ai-comp-card__queue {
+  margin: -10px -12px 4px;
+  overflow: hidden;
+  border-radius: var(--mc-radius-xl) var(--mc-radius-xl) 0 0;
+}
+
+.ai-comp-card__queue :deep(.ai-queue) {
+  border-radius: 0;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+}
+
+.ai-comp-card__preview {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.ai-comp-card__preview:empty {
+  display: none;
+}
+
+.ai-comp-card__body {
+  min-width: 0;
+}
+
+.ai-comp-card__toolbar {
+  padding-top: 2px;
+}
+
+.ai-comp-card__drop {
   position: absolute;
-  inset: 6px;
-  border-radius: var(--mc-radius-lg);
+  inset: 0;
+  border-radius: inherit;
   border: 2px dashed var(--mc-primary);
-  background: color-mix(in srgb, var(--mc-primary-light-5) 90%, transparent);
+  background: color-mix(in srgb, var(--mc-primary-light-5) 92%, transparent);
   color: var(--mc-primary);
   display: flex;
   align-items: center;
@@ -87,5 +156,16 @@ function onDrop(e: DragEvent) {
   font-weight: 600;
   pointer-events: none;
   z-index: 10;
+}
+
+@media (max-width: 720px) {
+  .ai-comp-dock {
+    padding: 6px 12px 10px;
+  }
+
+  .ai-comp-card {
+    padding: 8px 10px;
+    border-radius: var(--mc-radius-lg);
+  }
 }
 </style>

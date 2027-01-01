@@ -12,23 +12,21 @@
         <LoaderCircle v-if="streaming" :size="13" />
         <Brain v-else :size="13" />
       </span>
-      <span class="ai-thinking__title">{{ streaming ? '深度思考中…' : '深度思考过程' }}</span>
-      <span v-if="model" class="ai-thinking__model">{{ model }}</span>
+      <span class="ai-thinking__title">{{ streaming ? '深度思考中…' : '已深度思考' }}</span>
+      <span v-if="elapsedLabel" class="ai-thinking__time">{{ elapsedLabel }}</span>
       <span v-if="!expanded && previewLine" class="ai-thinking__preview">{{ previewLine }}</span>
-      <span class="ai-thinking__meta">
-        <span v-if="elapsedLabel" class="ai-thinking__time">{{ elapsedLabel }}</span>
-        <span class="ai-thinking__len">{{ text.length }} 字</span>
-      </span>
-      <ChevronDown :size="13" class="ai-thinking__chev" :class="{ 'is-rot': expanded }" />
+      <ChevronRight :size="13" class="ai-thinking__chev" :class="{ 'is-open': expanded }" />
     </button>
 
-    <div v-if="expanded" class="ai-thinking__body markdown-body" v-html="renderedHtml" />
+    <div v-if="expanded" class="ai-thinking__rail">
+      <div class="ai-thinking__body markdown-body" v-html="renderedHtml" />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Brain, ChevronDown, LoaderCircle } from 'lucide-vue-next'
+import { Brain, ChevronRight, LoaderCircle } from 'lucide-vue-next'
 import { renderMarkdown } from '../markdown/render'
 
 const props = withDefaults(
@@ -105,7 +103,7 @@ const previewLine = computed(() => {
   const lines = props.text.split(/\r?\n/)
   for (const raw of lines) {
     const clean = raw.replace(/^\s*(?:>+|#+|[-*+]|\d+\.)\s+/, '').replace(/\*\*/g, '').trim()
-    if (clean) return clean.slice(0, 80)
+    if (clean) return clean.slice(0, 72)
   }
   return ''
 })
@@ -121,47 +119,49 @@ onBeforeUnmount(stopTimer)
 
 <style scoped>
 .ai-thinking {
-  border: 1px dashed var(--mc-border-hover);
-  border-radius: var(--mc-radius);
-  background: var(--mc-bg-soft);
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   max-width: 100%;
 }
 
-.ai-thinking.is-streaming {
-  border-color: var(--mc-primary-light-3);
-  background: color-mix(in srgb, var(--mc-primary-light-5) 55%, var(--mc-bg-soft));
-}
-
 .ai-thinking__head {
-  width: 100%;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 6px;
+  margin-left: -6px;
   border: none;
+  border-radius: var(--mc-radius-sm);
   background: transparent;
   cursor: pointer;
-  font-size: 12px;
-  color: var(--mc-text-secondary);
+  font-size: 12.5px;
+  color: var(--mc-text-muted);
   text-align: left;
-  transition: background 0.15s ease;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .ai-thinking__head:hover {
   background: var(--mc-state-hover);
+  color: var(--mc-text-secondary);
 }
 
 .ai-thinking__head:focus-visible {
   outline: 2px solid var(--mc-primary);
-  outline-offset: -2px;
+  outline-offset: 1px;
 }
 
 .ai-thinking__icon {
   display: inline-flex;
   align-items: center;
-  color: var(--mc-primary);
+  color: var(--mc-text-muted);
   flex-shrink: 0;
+}
+
+.ai-thinking.is-streaming .ai-thinking__icon {
+  color: var(--mc-primary);
 }
 
 .ai-thinking__icon.is-spin {
@@ -169,40 +169,25 @@ onBeforeUnmount(stopTimer)
 }
 
 .ai-thinking__title {
-  font-weight: 600;
-  color: var(--mc-text-primary);
+  font-weight: 500;
+  color: var(--mc-text-secondary);
   flex-shrink: 0;
 }
 
-.ai-thinking__model {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 10.5px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--mc-fill);
+.ai-thinking__time {
+  font-size: 11.5px;
   color: var(--mc-text-muted);
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 
 .ai-thinking__preview {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11.5px;
-  color: var(--mc-text-muted);
-}
-
-.ai-thinking__meta {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  font-size: 11px;
-  color: var(--mc-text-muted);
-  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--mc-text-disabled);
 }
 
 .ai-thinking__chev {
@@ -211,17 +196,22 @@ onBeforeUnmount(stopTimer)
   flex-shrink: 0;
 }
 
-.ai-thinking__chev.is-rot {
-  transform: rotate(180deg);
+.ai-thinking__chev.is-open {
+  transform: rotate(90deg);
+}
+
+.ai-thinking__rail {
+  margin-left: 6px;
+  padding-left: 12px;
+  border-left: 2px solid var(--mc-border-hover);
 }
 
 .ai-thinking__body {
-  padding: 8px 12px 10px;
-  border-top: 1px dashed var(--mc-divider-regular);
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--mc-text-secondary);
-  max-height: 280px;
+  padding: 2px 0 4px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--mc-text-muted);
+  max-height: 240px;
   overflow-y: auto;
 }
 
