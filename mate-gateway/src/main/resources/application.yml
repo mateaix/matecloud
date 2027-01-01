@@ -82,6 +82,7 @@ mate:
         # 分别由下游 ImCallbackTokenSigner(HMAC-SHA256 短时令牌)、X-Alertmanager-Token 与 X-Bridge-Token(常量时间比对)强校验。
         - /api/v1/agent/approvals/im-callback/**
         - /api/v1/agent/connectors/oauth/callback
+        - /api/v1/agent/public/shares/**
         - /api/v1/agent/incidents/webhook/**
         - /api/v1/agent/im/inbound/webhook/**
         - /ws/agent/bridge

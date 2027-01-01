@@ -537,6 +537,62 @@ public class AgentTaskCommandService {
         return postMessageAsync(taskId, lastUserMsg, options);
     }
 
+    /**
+     * Resumes a chat turn after a human-approved tool (or MCP call) has executed,
+     * feeding the real tool output back into the streaming LLM loop instead of stopping
+     * with a static canned message.
+     */
+    public void continueChatAfterApprovedTool(String taskId, String approvalId, String toolName,
+                                              AgentStepEntity toolStep, boolean async) {
+        String outputSummary = toolStep == null || toolStep.getContentSummary() == null
+                ? "" : toolStep.getContentSummary();
+        String continuationPrompt = "[已通过人工审批并执行工具 `" + toolName + "`（审批单 " + approvalId
+                + "），真实返回结果如下]:\n" + outputSummary
+                + "\n\n请基于以上执行结果给出简洁准确的中文总结与后续建议，不要重复调用同一工具。";
+        AgentAuthContext.AuthSnapshot snap = AgentAuthContext.capture();
+        Runnable work = () -> AgentAuthContext.runWithSnapshot(snap, () -> {
+            if (cancellationRegistry != null) {
+                cancellationRegistry.register(taskId);
+            }
+            try {
+                AgentTaskAggregate task = taskRepository.findById(taskId).orElse(null);
+                if (task == null || task.getStatus().isTerminal()) {
+                    return;
+                }
+                AgentProfileAggregate profile = profileRepository.findById(task.getAgentId()).orElse(null);
+                if (profile == null) {
+                    return;
+                }
+                TurnContextOptions opts = TurnContextOptions.empty();
+                AssembledContext ctx = new AssembledContext(
+                        "## 审批后自动续跑\n" + continuationPrompt,
+                        "",
+                        List.of(), List.of(), List.of(), List.of(), List.of()
+                );
+                executeChatTurn(task, profile, continuationPrompt, opts, ctx);
+            } catch (Exception e) {
+                log.warn("[mate-agent-approval] post-approval resume failed for {}: {}", taskId, e.getMessage());
+                taskRepository.findById(taskId).ifPresent(t -> {
+                    if (!t.getStatus().isTerminal()) {
+                        t.succeed("已通过人工审批并执行工具 `" + toolName + "`（续跑摘要失败：" + e.getMessage() + "）。");
+                        taskRepository.update(t);
+                        publishTaskEvent(t, "task.status", t.getAgentId(), t.getAgentCode(),
+                                Map.of("status", t.getStatus().name(), "summary", t.getSummary()));
+                    }
+                });
+            } finally {
+                if (cancellationRegistry != null) {
+                    cancellationRegistry.clear(taskId);
+                }
+            }
+        });
+        if (async) {
+            runAfterCommit(() -> asyncExecutor.submit(work));
+        } else {
+            work.run();
+        }
+    }
+
     private void executeTurnInBackground(String taskId, String profileId, String text,
                                          TurnContextOptions opts, AgentAuthContext.AuthSnapshot snap) {
         AgentAuthContext.runWithSnapshot(snap, () -> {

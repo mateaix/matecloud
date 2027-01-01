@@ -25,6 +25,7 @@ public class AgentWebConfig implements WebMvcConfigurer {
                         "/api/v1/agent/approvals/im-callback/**",
                         "/api/v1/agent/incidents/webhook/**",
                         "/api/v1/agent/im/inbound/webhook/**",
-                        "/api/v1/agent/connectors/oauth/callback");
+                        "/api/v1/agent/connectors/oauth/callback",
+                        "/api/v1/agent/public/shares/**");
     }
 }

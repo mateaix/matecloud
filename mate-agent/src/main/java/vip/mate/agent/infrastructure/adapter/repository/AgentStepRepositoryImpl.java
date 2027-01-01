@@ -42,4 +42,18 @@ public class AgentStepRepositoryImpl implements IAgentStepRepository {
         dao.insert(po);
         step.setId(po.getId());
     }
+
+    @Override
+    public List<AgentStepEntity> searchByTaskIdsAndKeyword(List<String> taskIds, String keyword, int limit) {
+        if (taskIds == null || taskIds.isEmpty() || keyword == null || keyword.isBlank()) {
+            return List.of();
+        }
+        int cap = Math.min(Math.max(limit, 1), 100);
+        return dao.selectList(new LambdaQueryWrapper<AgentStepPO>()
+                        .in(AgentStepPO::getTaskId, taskIds)
+                        .like(AgentStepPO::getContentSummary, keyword.trim())
+                        .orderByDesc(AgentStepPO::getCreatedAt)
+                        .last("LIMIT " + cap))
+                .stream().map(convertor::toStepDomain).toList();
+    }
 }

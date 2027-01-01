@@ -12,4 +12,5 @@ public interface IAgentTaskRepository {
     void save(AgentTaskAggregate task);
     void update(AgentTaskAggregate task);
     default void deleteById(String id) {}
+    default List<AgentTaskAggregate> searchByKeyword(String tenantId, String keyword, int limit) { return List.of(); }
 }

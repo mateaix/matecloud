@@ -112,7 +112,18 @@ public interface IAgentTaskQueryService {
             List<TeamDelegationView> delegations
     ) {}
 
+    record TaskSearchHit(
+            String taskId,
+            String taskTitle,
+            String agentCode,
+            String status,
+            String matchedStepId,
+            String snippet,
+            LocalDateTime updatedAt
+    ) {}
+
     List<AgentTaskView> listRecent(TaskStatus status, int limit);
     AgentTaskDetailView detail(String taskId);
     List<ApprovalGateView> listApprovals(ApprovalStatus status);
+    List<TaskSearchHit> search(String query, int limit);
 }

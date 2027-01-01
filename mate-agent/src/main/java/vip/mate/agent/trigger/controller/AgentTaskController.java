@@ -19,9 +19,12 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import vip.mate.agent.application.command.AgentContextAssemblerService.TurnContextOptions;
 import vip.mate.agent.application.command.AgentTaskCommandService;
 import vip.mate.agent.application.command.AgentTaskCommandService.CreateTaskCommand;
+import vip.mate.agent.application.command.TaskShareCommandService;
+import vip.mate.agent.application.command.TaskShareCommandService.TaskShareView;
 import vip.mate.agent.application.query.IAgentTaskQueryService;
 import vip.mate.agent.application.query.IAgentTaskQueryService.AgentTaskDetailView;
 import vip.mate.agent.application.query.IAgentTaskQueryService.AgentTaskView;
+import vip.mate.agent.application.query.IAgentTaskQueryService.TaskSearchHit;
 import vip.mate.agent.infrastructure.adapter.port.SseAgentEventPublisher;
 import vip.mate.agent.types.enums.HitlPolicy;
 import vip.mate.agent.types.enums.TaskMode;
@@ -38,6 +41,7 @@ public class AgentTaskController {
     private final AgentTaskCommandService commandService;
     private final IAgentTaskQueryService queryService;
     private final SseAgentEventPublisher eventPublisher;
+    private final TaskShareCommandService shareService;
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record CreateTaskRequest(
@@ -95,6 +99,36 @@ public class AgentTaskController {
             @RequestParam(required = false) TaskStatus status,
             @RequestParam(defaultValue = "30") int limit) {
         return Result.ok(queryService.listRecent(status, limit));
+    }
+
+    @GetMapping("/search")
+    @SaCheckPermission(value = {"agent:task:list", "agent:chat:view"}, mode = SaMode.OR)
+    public Result<List<TaskSearchHit>> search(
+            @RequestParam(required = false, defaultValue = "") String q,
+            @RequestParam(defaultValue = "20") int limit) {
+        return Result.ok(queryService.search(q, limit));
+    }
+
+    public record CreateShareRequest(Integer expireHours) {}
+
+    @PostMapping("/{id}/share")
+    @SaCheckPermission("agent:chat:view")
+    public Result<TaskShareView> createShare(@PathVariable String id,
+                                             @RequestBody(required = false) CreateShareRequest req) {
+        return Result.ok(shareService.createShare(id, req == null ? 168 : req.expireHours()));
+    }
+
+    @GetMapping("/{id}/shares")
+    @SaCheckPermission("agent:chat:view")
+    public Result<List<TaskShareView>> listShares(@PathVariable String id) {
+        return Result.ok(shareService.listShares(id));
+    }
+
+    @DeleteMapping("/shares/{shareId}")
+    @SaCheckPermission("agent:chat:view")
+    public Result<Void> revokeShare(@PathVariable String shareId) {
+        shareService.revokeShare(shareId);
+        return Result.ok();
     }
 
     @GetMapping("/{id}")

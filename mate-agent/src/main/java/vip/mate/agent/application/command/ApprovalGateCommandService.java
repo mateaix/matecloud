@@ -10,9 +10,11 @@ import vip.mate.agent.domain.adapter.repository.IApprovalGateRepository;
 import vip.mate.agent.domain.model.aggregate.AgentProfileAggregate;
 import vip.mate.agent.domain.model.aggregate.AgentTaskAggregate;
 import vip.mate.agent.domain.model.aggregate.ApprovalGateAggregate;
+import vip.mate.agent.domain.model.entity.AgentStepEntity;
 import vip.mate.agent.domain.model.valobj.AgentStreamEvent;
 import vip.mate.agent.infrastructure.support.AgentAuthContext;
 import vip.mate.agent.infrastructure.support.ImCallbackTokenSigner;
+import vip.mate.agent.types.enums.TaskMode;
 import vip.mate.agent.types.exception.AgentErrorCode;
 import vip.mate.base.exception.BizException;
 
@@ -40,13 +42,23 @@ public class ApprovalGateCommandService {
                 task.resumeAfterApproval();
                 taskRepository.update(task);
                 Map<String, Object> args = taskCommandService.parseJsonMap(gate.getPayloadJson());
-                taskCommandService.executeApprovedToolInternal(task, profile, gate.getToolName(), gate.getRiskLevel(), args);
-                task.succeed("已通过人工审批并执行工具 `" + gate.getToolName() + "`。");
-                taskRepository.update(task);
+                AgentStepEntity toolStep = taskCommandService.executeApprovedToolInternal(
+                        task, profile, gate.getToolName(), gate.getRiskLevel(), args);
+                boolean shouldResumeChat = task.getMode() == TaskMode.CHAT
+                        || (gate.getToolName() != null && gate.getToolName().startsWith("mcp:"));
+                if (!shouldResumeChat) {
+                    task.succeed("已通过人工审批并执行工具 `" + gate.getToolName() + "`。");
+                    taskRepository.update(task);
+                }
                 eventPublisher.publish(AgentStreamEvent.of(task.getId(), "approval.decided",
                         profile.getId(), profile.getName(),
                         Map.of("approvalId", gate.getId(), "status", gate.getStatus().name(),
-                                "taskStatus", task.getStatus().name())));
+                                "taskStatus", task.getStatus().name(),
+                                "resuming", shouldResumeChat)));
+                if (shouldResumeChat) {
+                    taskCommandService.continueChatAfterApprovedTool(
+                            task.getId(), gate.getId(), gate.getToolName(), toolStep, true);
+                }
             });
         });
         return gate;
@@ -90,13 +102,23 @@ public class ApprovalGateCommandService {
                     task.resumeAfterApproval();
                     taskRepository.update(task);
                     Map<String, Object> args = taskCommandService.parseJsonMap(gate.getPayloadJson());
-                    taskCommandService.executeApprovedToolInternal(task, profile, gate.getToolName(), gate.getRiskLevel(), args);
-                    task.succeed("已通过 IM 审批 (" + actor + ") 并执行工具 `" + gate.getToolName() + "`。");
-                    taskRepository.update(task);
+                    AgentStepEntity toolStep = taskCommandService.executeApprovedToolInternal(
+                            task, profile, gate.getToolName(), gate.getRiskLevel(), args);
+                    boolean shouldResumeChat = task.getMode() == TaskMode.CHAT
+                            || (gate.getToolName() != null && gate.getToolName().startsWith("mcp:"));
+                    if (!shouldResumeChat) {
+                        task.succeed("已通过 IM 审批 (" + actor + ") 并执行工具 `" + gate.getToolName() + "`。");
+                        taskRepository.update(task);
+                    }
                     eventPublisher.publish(AgentStreamEvent.of(task.getId(), "approval.decided",
                             profile.getId(), profile.getName(),
                             Map.of("approvalId", gate.getId(), "status", gate.getStatus().name(),
-                                    "actor", actor, "taskStatus", task.getStatus().name())));
+                                    "actor", actor, "taskStatus", task.getStatus().name(),
+                                    "resuming", shouldResumeChat)));
+                    if (shouldResumeChat) {
+                        taskCommandService.continueChatAfterApprovedTool(
+                                task.getId(), gate.getId(), gate.getToolName(), toolStep, true);
+                    }
                 });
             });
         } else {

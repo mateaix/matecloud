@@ -59,4 +59,21 @@ public class AgentTaskRepositoryImpl implements IAgentTaskRepository {
     public void deleteById(String id) {
         dao.deleteById(id);
     }
+
+    @Override
+    public List<AgentTaskAggregate> searchByKeyword(String tenantId, String keyword, int limit) {
+        String resolved = tenantId == null || tenantId.isBlank() ? "0" : tenantId;
+        String kw = keyword == null ? "" : keyword.trim();
+        int cap = Math.min(Math.max(limit, 1), 50);
+        LambdaQueryWrapper<AgentTaskPO> q = new LambdaQueryWrapper<AgentTaskPO>()
+                .eq(AgentTaskPO::getTenantId, resolved);
+        if (!kw.isBlank()) {
+            q.and(w -> w.like(AgentTaskPO::getTitle, kw)
+                    .or().like(AgentTaskPO::getGoal, kw)
+                    .or().like(AgentTaskPO::getSummary, kw));
+        }
+        q.orderByDesc(AgentTaskPO::getCreatedAt);
+        Page<AgentTaskPO> page = dao.selectPage(new Page<>(1, cap), q);
+        return page.getRecords().stream().map(convertor::toTaskDomain).toList();
+    }
 }
