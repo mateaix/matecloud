@@ -33,4 +33,5 @@ public final class RpcConstants {
     public static final String GROUP_SYSTEM = "system";
     public static final String GROUP_ADMIN = "admin";
     public static final String GROUP_NOTICE = "notice";
+    public static final String GROUP_AUTHZ = "authz";
 }

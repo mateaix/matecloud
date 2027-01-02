@@ -403,3 +403,28 @@ mate:
   doc:
     enabled: true
     project-name: MateCloud API
+  # ── 自研 ReBAC (Google Zanzibar 风格) 细粒度关系授权 (RFC-065 v2) ──
+  rebac:
+    enabled: false
+    mode: ${mate.rpc.mode:dubbo}
+    default-consistency: MINIMIZE_LATENCY
+    zookie-secret: ${MATE_REBAC_ZOOKIE_SECRET:${mate.gateway.internal.secret}}
+    container-types:
+      - tenant
+      - dept
+      - group
+      - workspace
+    max-depth: 15
+    max-nodes-visited: 200
+    list-objects-max-limit: 1000
+    max-tuples-scanned: 5000
+    parallel-fanout-enabled: false
+    parallel-fanout-max-concurrency: 32
+    fail-mode: FAIL_CLOSED
+    cache:
+      l1-max-size: 100000
+      l1-ttl-seconds: 30
+      l2-ttl-seconds: 300
+      obj-rev-l1-max-size: 500000
+      obj-rev-ttl-seconds: 86400
+      subsets-ttl-seconds: 600

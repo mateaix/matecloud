@@ -106,6 +106,7 @@ Wave 11: 收口        049 -> 050                     (admin 合并 + 占位补�
 | 055 | [企业培训(LMS)产品](055-lms-enterprise-training-product.md) | Proposed | 12 | 独立可售卖垂直产品；单体/微服务双版本；AI 增值包护城河 |
 | 056 | [mate-sso-starter 身份接入](056-mate-sso-starter.md) | Proposed | 12 | 企业微信/钉钉/飞书/LDAP SSO+组织同步；SPI+模板方法+六边形端口，零侵入 mate-auth |
 | 062 | [运行时动态多数据源切换](062-tenant-dynamic-datasource.md) | Proposed | 12 | DATASOURCE 模式运行时按需注册租户库；Nacos 配置+分段锁+LRU/空闲驱逐+fail-closed；对标并改进 joolun-pro 分库 |
+| 065 | [自研 Zanzibar 风格 ReBAC 授权架构](065-rebac-zanzibar-authorization.md) | Accepted (v2) | 12 | 零外部中间件自研 Zanzibar 引擎（租户行锁序列防 MVCC 乱序 / HMAC 签名 Zookie / orgRev+objRev 双水位缓存 / JSqlParser 列表过滤 / Dubbo+Monolith 双模），先落 mate-system authz 子域 + mate-rebac-starter，首批试点 mate-agent |
 
 ## 量化统计（2026-04-25 RFC-052 收口后）
 

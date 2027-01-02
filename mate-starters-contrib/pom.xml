@@ -23,6 +23,7 @@
         <module>mate-gray-starter</module>
         <module>mate-flow-starter</module>
         <module>mate-rule-starter</module>
+        <module>mate-rebac-starter</module>
         <module>mate-ai-starter</module>
         <module>mate-model-starter</module>
         <module>mate-test-starter</module>

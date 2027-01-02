@@ -56,6 +56,13 @@ public final class AuthHeaders {
     public static final String TRACE_ID = "X-Trace-Id";
 
     /**
+     * ReBAC Zookie 一致性令牌 (RFC-065)。<b>不是</b>身份上下文头, 故<b>不</b>进
+     * {@link #ALL} (不破坏 {@code GatewaySignature} 固定字段签名顺序), 也不进
+     * {@link #INTERNAL} — 其完整性由自身 HMAC-SHA256 签名 ({@code ZookieSigner}) 保证。
+     */
+    public static final String AUTHZ_ZOOKIE = "X-Authz-Zookie";
+
+    /**
      * 网关对本次注入的整套身份头 + 时间戳做的 HMAC 签名 (见 {@code GatewaySignature})。
      * 下游据此证明请求「确实来自网关」, 防止绕过网关直连服务端口伪造 {@link #USER_ID}。
      * <b>不</b>进 {@link #ALL} (否则 canonicalize 会自引用), 但同样属「网关注入、入口须剥离」,

@@ -141,6 +141,11 @@
             </dependency>
             <dependency>
                 <groupId>vip.mate</groupId>
+                <artifactId>mate-rebac-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>vip.mate</groupId>
                 <artifactId>mate-ai-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
