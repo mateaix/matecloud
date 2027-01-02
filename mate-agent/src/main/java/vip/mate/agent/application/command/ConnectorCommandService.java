@@ -21,8 +21,10 @@ import vip.mate.agent.domain.service.ConnectorCatalogDomainService;
 import vip.mate.agent.domain.service.ConnectorSecurityPolicyService;
 import vip.mate.agent.domain.service.ConnectorSecurityPolicyService.ValidationResult;
 import vip.mate.agent.domain.service.ConnectorSpecFingerprintService;
+import vip.mate.agent.infrastructure.authz.AgentRebacGuard;
 import vip.mate.agent.infrastructure.support.AgentAuthContext;
 import vip.mate.agent.infrastructure.support.ConnectorCryptoService;
+import vip.mate.api.authz.dto.ListObjectsResponse;
 import vip.mate.agent.types.enums.ConnectorAuthKind;
 import vip.mate.agent.types.enums.ConnectorAuthStatus;
 import vip.mate.agent.types.enums.ConnectorMcpMode;
@@ -62,6 +64,7 @@ public class ConnectorCommandService {
     private final ObjectMapper objectMapper;
     private final ConnectorClusterSyncPort clusterSyncPort;
     private final ObjectProvider<ConnectorMcpClientPort> mcpClientPortProvider;
+    private AgentRebacGuard rebacGuard;
 
     @Value("${mate.agent.connector.allow-private-gateway:false}")
     private boolean allowPrivateGateway = false;
@@ -83,6 +86,15 @@ public class ConnectorCommandService {
         this.objectMapper = objectMapper;
         this.clusterSyncPort = clusterSyncPort;
         this.mcpClientPortProvider = mcpClientPortProvider;
+    }
+
+    @Autowired(required = false)
+    public void setRebacGuard(AgentRebacGuard rebacGuard) {
+        this.rebacGuard = rebacGuard;
+    }
+
+    private boolean isRebacActive() {
+        return rebacGuard != null && rebacGuard.isRebacActive();
     }
 
     /** Convenience constructor for unit tests without Spring context. */
@@ -250,18 +262,23 @@ public class ConnectorCommandService {
     }
 
     public List<ConnectorInstanceView> listInstances() {
-        String tenantId = AgentAuthContext.currentTenantId();
-        String userId = AgentAuthContext.currentUserId();
-        List<String> groups = AgentAuthContext.currentGroupIds();
-        boolean isAdmin = AgentAuthContext.isAdmin();
-        return repository.findByTenant(tenantId).stream()
-                .filter(c -> c.canBeAccessedBy(userId, groups, isAdmin))
+        return listAccessibleAggregates().stream()
                 .map(this::toMaskedView)
                 .toList();
     }
 
     public List<ConnectorInstanceView> listCustomMcps() {
         String tenantId = AgentAuthContext.currentTenantId();
+        if (isRebacActive()) {
+            ListObjectsResponse resp = rebacGuard.listUsableConnectorIds();
+            if (resp != null && !resp.isTruncated()) {
+                return repository.findByTenantAndIds(tenantId, resp.getObjectIds(), ConnectorInstanceAggregate.CUSTOM_MCP_KIND)
+                        .stream().map(this::toMaskedView).toList();
+            }
+            return rebacGuard.filterUsableConnectorsByBatchCheck(
+                            repository.findByTenantAndKind(tenantId, ConnectorInstanceAggregate.CUSTOM_MCP_KIND))
+                    .stream().map(this::toMaskedView).toList();
+        }
         String userId = AgentAuthContext.currentUserId();
         List<String> groups = AgentAuthContext.currentGroupIds();
         boolean isAdmin = AgentAuthContext.isAdmin();
@@ -347,6 +364,9 @@ public class ConnectorCommandService {
                 cmd.rateLimitQps()
         );
         repository.save(agg);
+        if (isRebacActive()) {
+            rebacGuard.syncConnectorCreated(agg, readList(agg.getGroupIdsJson()));
+        }
         broadcastEvict(agg, "CREATED");
         return toMaskedView(agg);
     }
@@ -394,12 +414,18 @@ public class ConnectorCommandService {
         if (cmd.defaultOpen() != null) {
             agg.updateDefaultOpen(cmd.defaultOpen());
         }
+        ConnectorVisibility oldVis = agg.getVisibility();
+        List<String> oldGroups = readList(agg.getGroupIdsJson());
         if (cmd.visibility() != null || cmd.groupIds() != null) {
             agg.updateVisibility(cmd.visibility(), cmd.groupIds() == null ? null : writeJson(sanitizeArgs(cmd.groupIds()), "[]"));
         }
         if (specChanged) {
             agg.updateCachedTools(0, "[]");
             agg.recordProbe("UNPROBED", "配置已变更，待重新探测");
+        }
+        if (isRebacActive() && (cmd.visibility() != null || cmd.groupIds() != null)) {
+            rebacGuard.syncConnectorVisibilityChanged(agg, oldVis, oldGroups,
+                    agg.getVisibility(), readList(agg.getGroupIdsJson()));
         }
         repository.update(agg);
         broadcastEvict(agg, "UPDATED");
@@ -518,9 +544,15 @@ public class ConnectorCommandService {
                 throw new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(),
                         "无效的可见性取值，仅支持 OWNER / ALL / GROUPS");
             }
+            ConnectorVisibility oldVis = agg.getVisibility();
+            List<String> oldGroups = readList(agg.getGroupIdsJson());
             List<String> groups = patch.get("groupIds") instanceof List<?> l
                     ? l.stream().map(String::valueOf).toList() : null;
             agg.updateVisibility(vis, groups == null ? null : writeJson(groups, "[]"));
+            if (isRebacActive()) {
+                rebacGuard.syncConnectorVisibilityChanged(agg, oldVis, oldGroups,
+                        agg.getVisibility(), readList(agg.getGroupIdsJson()));
+            }
             changed = true;
         }
         if (patch.containsKey("displayName") || patch.containsKey("description") || patch.containsKey("avatarIcon")) {
@@ -561,7 +593,13 @@ public class ConnectorCommandService {
     @Transactional(rollbackFor = Exception.class)
     public ConnectorInstanceView updateVisibility(String id, VisibilityUpdateCommand cmd) {
         ConnectorInstanceAggregate agg = mustMutate(id);
+        ConnectorVisibility oldVis = agg.getVisibility();
+        List<String> oldGroups = readList(agg.getGroupIdsJson());
         agg.updateVisibility(cmd.visibility(), writeJson(sanitizeArgs(cmd.groupIds()), "[]"));
+        if (isRebacActive()) {
+            rebacGuard.syncConnectorVisibilityChanged(agg, oldVis, oldGroups,
+                    agg.getVisibility(), readList(agg.getGroupIdsJson()));
+        }
         repository.update(agg);
         return toMaskedView(agg);
     }
@@ -663,6 +701,10 @@ public class ConnectorCommandService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(String id) {
         ConnectorInstanceAggregate agg = mustMutate(id);
+        // Revoke-First (RFC-065 P2-2): remove tuples synchronously BEFORE deleting DB row.
+        if (isRebacActive()) {
+            rebacGuard.revokeConnectorBeforeDelete(agg, readList(agg.getGroupIdsJson()));
+        }
         repository.deleteById(id);
         broadcastEvict(agg, "DELETED");
     }
@@ -690,6 +732,10 @@ public class ConnectorCommandService {
     public ConnectorInstanceAggregate mustRead(String id) {
         ConnectorInstanceAggregate agg = repository.findById(id)
                 .orElseThrow(() -> new BizException(AgentErrorCode.CONNECTOR_NOT_FOUND));
+        if (isRebacActive()) {
+            rebacGuard.requireConnectorUse(agg);
+            return agg;
+        }
         String tenantId = AgentAuthContext.currentTenantId();
         if (agg.getTenantId() != null && !agg.getTenantId().equals(tenantId)) {
             throw new BizException(AgentErrorCode.CONNECTOR_ACCESS_DENIED);
@@ -703,6 +749,10 @@ public class ConnectorCommandService {
     public ConnectorInstanceAggregate mustMutate(String id) {
         ConnectorInstanceAggregate agg = repository.findById(id)
                 .orElseThrow(() -> new BizException(AgentErrorCode.CONNECTOR_NOT_FOUND));
+        if (isRebacActive()) {
+            rebacGuard.requireConnectorEdit(agg);
+            return agg;
+        }
         String tenantId = AgentAuthContext.currentTenantId();
         if (agg.getTenantId() != null && !agg.getTenantId().equals(tenantId)) {
             throw new BizException(AgentErrorCode.CONNECTOR_ACCESS_DENIED);
@@ -715,6 +765,13 @@ public class ConnectorCommandService {
 
     public List<ConnectorInstanceAggregate> listAccessibleAggregates() {
         String tenantId = AgentAuthContext.currentTenantId();
+        if (isRebacActive()) {
+            ListObjectsResponse resp = rebacGuard.listUsableConnectorIds();
+            if (resp != null && !resp.isTruncated()) {
+                return repository.findByTenantAndIds(tenantId, resp.getObjectIds(), null);
+            }
+            return rebacGuard.filterUsableConnectorsByBatchCheck(repository.findByTenant(tenantId));
+        }
         String userId = AgentAuthContext.currentUserId();
         List<String> groups = AgentAuthContext.currentGroupIds();
         boolean isAdmin = AgentAuthContext.isAdmin();

@@ -13,6 +13,7 @@ import vip.mate.agent.infrastructure.dao.po.AgentProjectPO;
 import vip.mate.agent.infrastructure.dao.po.ProjectMemberPO;
 import vip.mate.agent.types.enums.ProjectMemberType;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,6 +44,19 @@ public class AgentProjectRepositoryImpl implements IAgentProjectRepository {
         String resolved = tenantId == null || tenantId.isBlank() ? "0" : tenantId;
         return projectDao.selectList(new LambdaQueryWrapper<AgentProjectPO>()
                         .and(w -> w.eq(AgentProjectPO::getTenantId, resolved).or().eq(AgentProjectPO::getTenantId, "0"))
+                        .orderByDesc(AgentProjectPO::getCreatedAt))
+                .stream().map(convertor::toProjectDomain).toList();
+    }
+
+    @Override
+    public List<AgentProjectAggregate> findByTenantAndIds(String tenantId, Collection<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        String resolved = tenantId == null || tenantId.isBlank() ? "0" : tenantId;
+        return projectDao.selectList(new LambdaQueryWrapper<AgentProjectPO>()
+                        .and(w -> w.eq(AgentProjectPO::getTenantId, resolved).or().eq(AgentProjectPO::getTenantId, "0"))
+                        .in(AgentProjectPO::getId, ids)
                         .orderByDesc(AgentProjectPO::getCreatedAt))
                 .stream().map(convertor::toProjectDomain).toList();
     }

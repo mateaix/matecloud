@@ -9,6 +9,7 @@ import vip.mate.agent.infrastructure.adapter.repository.convertor.AgentInfraConv
 import vip.mate.agent.infrastructure.dao.ConnectorInstanceDao;
 import vip.mate.agent.infrastructure.dao.po.ConnectorInstancePO;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,6 +41,22 @@ public class ConnectorInstanceRepositoryImpl implements IConnectorInstanceReposi
                         .eq(ConnectorInstancePO::getTenantId, resolved)
                         .eq(ConnectorInstancePO::getKind, kind)
                         .orderByDesc(ConnectorInstancePO::getCreatedAt))
+                .stream().map(convertor::toConnectorDomain).toList();
+    }
+
+    @Override
+    public List<ConnectorInstanceAggregate> findByTenantAndIds(String tenantId, Collection<String> ids, String kind) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        String resolved = normalizeTenant(tenantId);
+        LambdaQueryWrapper<ConnectorInstancePO> q = new LambdaQueryWrapper<ConnectorInstancePO>()
+                .eq(ConnectorInstancePO::getTenantId, resolved)
+                .in(ConnectorInstancePO::getId, ids);
+        if (kind != null && !kind.isBlank()) {
+            q.eq(ConnectorInstancePO::getKind, kind);
+        }
+        return dao.selectList(q.orderByDesc(ConnectorInstancePO::getCreatedAt))
                 .stream().map(convertor::toConnectorDomain).toList();
     }
 

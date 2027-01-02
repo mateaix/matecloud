@@ -1,26 +1,44 @@
 package vip.mate.agent.application.command;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vip.mate.agent.domain.adapter.repository.IAgentProjectRepository;
 import vip.mate.agent.domain.model.aggregate.AgentProjectAggregate;
 import vip.mate.agent.domain.model.entity.ProjectMemberEntity;
+import vip.mate.agent.infrastructure.authz.AgentRebacGuard;
 import vip.mate.agent.infrastructure.support.AgentAuthContext;
 import vip.mate.agent.types.enums.ProjectMemberType;
 import vip.mate.agent.types.enums.ProjectRole;
 import vip.mate.agent.types.enums.ProjectStatus;
 import vip.mate.agent.types.exception.AgentErrorCode;
+import vip.mate.api.authz.dto.ListObjectsResponse;
 import vip.mate.base.exception.BizException;
 import vip.mate.starter.distribute.util.SnowflakeUtil;
 
 import java.util.List;
 
 @Service
-@RequiredArgsConstructor
 public class AgentProjectCommandService {
 
     private final IAgentProjectRepository repository;
+    private final AgentRebacGuard rebacGuard;
+
+    @Autowired
+    public AgentProjectCommandService(IAgentProjectRepository repository,
+                                      ObjectProvider<AgentRebacGuard> rebacGuardProvider) {
+        this(repository, rebacGuardProvider == null ? null : rebacGuardProvider.getIfAvailable());
+    }
+
+    public AgentProjectCommandService(IAgentProjectRepository repository) {
+        this(repository, (AgentRebacGuard) null);
+    }
+
+    public AgentProjectCommandService(IAgentProjectRepository repository, AgentRebacGuard rebacGuard) {
+        this.repository = repository;
+        this.rebacGuard = rebacGuard;
+    }
 
     public record CreateProjectCommand(String projectCode, String name, String description,
                                        String repoUrl, String defaultBranch, String defaultAgentCode) {}
@@ -30,7 +48,16 @@ public class AgentProjectCommandService {
     public record ProjectDetailView(AgentProjectAggregate project, List<ProjectMemberEntity> members) {}
 
     public List<AgentProjectAggregate> listProjects() {
-        return repository.findByTenant(AgentAuthContext.currentTenantId());
+        String tenantId = AgentAuthContext.currentTenantId();
+        if (isRebacActive()) {
+            ListObjectsResponse resp = rebacGuard.listReadableProjectIds();
+            if (resp != null && !resp.isTruncated()) {
+                return repository.findByTenantAndIds(tenantId, resp.getObjectIds());
+            }
+            // Strategy B fallback when listObjects exceeds budget.
+            return rebacGuard.filterReadableProjectsByBatchCheck(repository.findByTenant(tenantId));
+        }
+        return repository.findByTenant(tenantId);
     }
 
     public ProjectDetailView getDetail(String id) {
@@ -58,6 +85,9 @@ public class AgentProjectCommandService {
                 .memberRef(ownerId)
                 .role(ProjectRole.OWNER)
                 .build());
+        if (isRebacActive()) {
+            rebacGuard.syncProjectCreated(agg, ownerId, AgentAuthContext.currentWorkspaceId());
+        }
         return agg;
     }
 
@@ -79,7 +109,7 @@ public class AgentProjectCommandService {
 
     @Transactional(rollbackFor = Exception.class)
     public ProjectMemberEntity addMember(String projectId, AddMemberCommand cmd) {
-        mustOwn(projectId);
+        AgentProjectAggregate project = mustOwn(projectId);
         if (cmd.memberRef() == null || cmd.memberRef().isBlank()) {
             throw new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(), "memberRef is required");
         }
@@ -97,12 +127,15 @@ public class AgentProjectCommandService {
                 .role(role)
                 .build();
         repository.saveMember(member);
+        if (isRebacActive()) {
+            rebacGuard.syncProjectMemberAdded(project, member);
+        }
         return member;
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void removeMember(String projectId, String memberId) {
-        mustOwn(projectId);
+        AgentProjectAggregate project = mustOwn(projectId);
         ProjectMemberEntity target = repository.findMemberById(memberId)
                 .orElseThrow(() -> new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(), "Member not found"));
         if (!projectId.equals(target.getProjectId())) {
@@ -116,6 +149,10 @@ public class AgentProjectCommandService {
                         "Cannot remove the last project OWNER");
             }
         }
+        // Revoke-First (RFC-065 P2-2): revoke tuple synchronously BEFORE deleting DB row.
+        if (isRebacActive()) {
+            rebacGuard.revokeProjectMemberBeforeCommit(project, target);
+        }
         repository.deleteMemberById(memberId);
     }
 
@@ -126,12 +163,19 @@ public class AgentProjectCommandService {
             throw new BizException(AgentErrorCode.INVALID_TASK_STATE.getCode(),
                     "Archive the project before deleting it");
         }
+        if (isRebacActive()) {
+            rebacGuard.revokeProjectAllBeforeDelete(agg, repository.findMembers(id));
+        }
         repository.deleteById(id);
     }
 
     private AgentProjectAggregate mustReadable(String id) {
         AgentProjectAggregate agg = repository.findById(id)
                 .orElseThrow(() -> new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(), "Project not found"));
+        if (isRebacActive()) {
+            rebacGuard.requireProjectRead(agg);
+            return agg;
+        }
         String tenant = AgentAuthContext.currentTenantId();
         if (!tenant.equals(agg.getTenantId()) && !"0".equals(agg.getTenantId())) {
             throw new BizException(AgentErrorCode.TASK_OWNER_MISMATCH);
@@ -142,9 +186,27 @@ public class AgentProjectCommandService {
     private AgentProjectAggregate mustOwn(String id) {
         AgentProjectAggregate agg = repository.findById(id)
                 .orElseThrow(() -> new BizException(AgentErrorCode.INVALID_ARGUMENT.getCode(), "Project not found"));
+        if (isRebacActive()) {
+            rebacGuard.requireProjectManage(agg);
+            return agg;
+        }
         if (!AgentAuthContext.currentTenantId().equals(agg.getTenantId())) {
             throw new BizException(AgentErrorCode.TASK_OWNER_MISMATCH);
         }
+        // Fallback member-role enforcement when HTTP user is present and ReBAC is disabled.
+        String currentUser = AgentAuthContext.currentUserId();
+        if (currentUser != null && !currentUser.isBlank() && !AgentAuthContext.isAdmin()) {
+            boolean isOwner = repository.findMember(id, ProjectMemberType.USER, currentUser.trim())
+                    .map(m -> m.getRole() == ProjectRole.OWNER)
+                    .orElse(false);
+            if (!isOwner) {
+                throw new BizException(AgentErrorCode.TASK_OWNER_MISMATCH);
+            }
+        }
         return agg;
+    }
+
+    private boolean isRebacActive() {
+        return rebacGuard != null && rebacGuard.isRebacActive();
     }
 }

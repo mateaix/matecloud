@@ -72,6 +72,10 @@
         </dependency>
         <dependency>
             <groupId>vip.mate</groupId>
+            <artifactId>mate-rebac-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>vip.mate</groupId>
             <artifactId>mate-ai-starter</artifactId>
         </dependency>
         <dependency>

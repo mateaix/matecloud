@@ -3,7 +3,9 @@ package vip.mate.agent.infrastructure.support;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import vip.mate.base.authz.SubjectRef;
 import vip.mate.base.constant.AuthHeaders;
+import vip.mate.starter.rebac.context.RebacPrincipal;
 
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -24,9 +26,39 @@ public final class AgentAuthContext {
             boolean admin
     ) {}
 
+    /** Default tenant id aligned with {@code SaTokenIssuer} / {@code mate-system} (RFC-065 P0-4). */
+    public static final String DEFAULT_REBAC_TENANT_ID = "1";
+
     private static final ThreadLocal<AuthSnapshot> OVERRIDE = new ThreadLocal<>();
 
     private AgentAuthContext() {}
+
+    /**
+     * Normalizes legacy/seed tenant placeholder {@code "0"} (or blank) to {@code "1"}
+     * so ReBAC checks match {@code mate-system} / {@code SaTokenIssuer} tenant scoping.
+     */
+    public static String resolveRebacTenantId(String raw) {
+        if (raw == null || raw.isBlank() || "0".equals(raw.trim())) {
+            return DEFAULT_REBAC_TENANT_ID;
+        }
+        return raw.trim();
+    }
+
+    public static String currentRebacTenantId() {
+        return resolveRebacTenantId(currentTenantId());
+    }
+
+    /**
+     * Returns the explicit user principal if present, or {@code null} when unauthenticated
+     * (never fabricates an admin principal — callers must fail closed).
+     */
+    public static RebacPrincipal toRebacPrincipal() {
+        String userId = currentUserId();
+        if (userId == null || userId.isBlank()) {
+            return null;
+        }
+        return new RebacPrincipal(currentRebacTenantId(), SubjectRef.of("user", userId.trim()));
+    }
 
     public static AuthSnapshot capture() {
         return new AuthSnapshot(
