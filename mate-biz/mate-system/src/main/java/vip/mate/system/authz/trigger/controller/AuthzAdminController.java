@@ -21,10 +21,15 @@ import vip.mate.api.authz.dto.WriteTuplesResponse;
 import vip.mate.base.result.Result;
 import vip.mate.starter.tenant.core.TenantContext;
 import vip.mate.system.authz.application.command.AuthzCommandService;
+import vip.mate.system.authz.application.command.AuthzOrgSyncService;
 import vip.mate.system.authz.application.query.AuthzQueryService;
 import vip.mate.system.authz.domain.model.AuthzModel;
+import vip.mate.system.authz.infrastructure.dao.AuthzChangelogDao;
 import vip.mate.system.authz.infrastructure.dao.AuthzModelDao;
+import vip.mate.system.authz.infrastructure.dao.AuthzTupleDao;
+import vip.mate.system.authz.infrastructure.dao.po.AuthzChangelogPO;
 import vip.mate.system.authz.infrastructure.dao.po.AuthzModelPO;
+import vip.mate.system.authz.infrastructure.dao.po.AuthzTuplePO;
 
 import java.util.List;
 
@@ -41,7 +46,10 @@ public class AuthzAdminController {
 
     private final AuthzCommandService commandService;
     private final AuthzQueryService queryService;
+    private final AuthzOrgSyncService orgSyncService;
     private final AuthzModelDao modelDao;
+    private final AuthzTupleDao tupleDao;
+    private final AuthzChangelogDao changelogDao;
 
     public record SaveModelPayload(String modelVersion, String dslText, String remark) {
     }
@@ -94,6 +102,28 @@ public class AuthzAdminController {
     public Result<ExpandResponse> expand(@RequestBody ExpandRequest request) {
         request.setTenantId(resolveTenant(request.getTenantId()));
         return Result.ok(queryService.expand(request));
+    }
+
+    @GetMapping("/tuples")
+    public Result<List<AuthzTuplePO>> listTuples(@RequestParam(required = false) String tenantId,
+                                                 @RequestParam(required = false) String objectType,
+                                                 @RequestParam(required = false) String objectId,
+                                                 @RequestParam(required = false) String relation,
+                                                 @RequestParam(defaultValue = "200") int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 200));
+        return Result.ok(tupleDao.listRecent(resolveTenant(tenantId), objectType, objectId, relation, safeLimit));
+    }
+
+    @GetMapping("/changelogs")
+    public Result<List<AuthzChangelogPO>> listChangelogs(@RequestParam(required = false) String tenantId,
+                                                         @RequestParam(defaultValue = "100") int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 200));
+        return Result.ok(changelogDao.listRecent(resolveTenant(tenantId), safeLimit));
+    }
+
+    @PostMapping("/org/sync")
+    public Result<AuthzOrgSyncService.OrgSyncResult> syncOrg(@RequestParam(required = false) String tenantId) {
+        return Result.ok(orgSyncService.fullSyncOrgFromDatabase(resolveTenant(tenantId)));
     }
 
     private static String resolveTenant(String explicit) {

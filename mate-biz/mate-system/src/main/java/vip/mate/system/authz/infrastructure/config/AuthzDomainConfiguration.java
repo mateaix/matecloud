@@ -9,7 +9,10 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import vip.mate.system.admin.domain.permission.adapter.repository.AdminRepository;
+import vip.mate.system.admin.domain.permission.adapter.repository.DeptRepository;
 import vip.mate.system.authz.application.command.AuthzCommandService;
+import vip.mate.system.authz.application.command.AuthzOrgSyncService;
 import vip.mate.system.authz.application.query.AuthzQueryService;
 import vip.mate.system.authz.domain.adapter.port.BuiltinConditionEvaluator;
 import vip.mate.system.authz.domain.adapter.port.ConditionEvaluator;
@@ -155,5 +158,15 @@ public class AuthzDomainConfiguration {
                                                AuthzMetrics metrics) {
         return new AuthzQueryService(properties, modelCache, watermarkManager, checkCache,
                 checkEvaluator, batchCheckEvaluator, expandEvaluator, listObjectsEvaluator, metrics);
+    }
+
+    @Bean
+    public AuthzOrgSyncService authzOrgSyncService(AuthzCommandService authzCommandService,
+                                                   ObjectProvider<DeptRepository> deptRepositoryProvider,
+                                                   ObjectProvider<AdminRepository> adminRepositoryProvider) {
+        return new AuthzOrgSyncService(
+                authzCommandService,
+                deptRepositoryProvider.getIfAvailable(),
+                adminRepositoryProvider.getIfAvailable());
     }
 }

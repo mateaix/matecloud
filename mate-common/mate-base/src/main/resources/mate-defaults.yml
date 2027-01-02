@@ -405,7 +405,7 @@ mate:
     project-name: MateCloud API
   # ── 自研 ReBAC (Google Zanzibar 风格) 细粒度关系授权 (RFC-065 v2) ──
   rebac:
-    enabled: false
+    enabled: ${MATE_REBAC_ENABLED:false}
     mode: ${mate.rpc.mode:dubbo}
     default-consistency: MINIMIZE_LATENCY
     zookie-secret: ${MATE_REBAC_ZOOKIE_SECRET:${mate.gateway.internal.secret}}

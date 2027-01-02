@@ -41,6 +41,21 @@ export type {
 } from './types/admin'
 export { configApi } from './api/modules/config'
 export type { ConfigItem, ConfigQuery } from './api/modules/config'
+export { authzApi } from './api/modules/authz'
+export type {
+  AuthzConsistencyLevel,
+  AuthzModelItem,
+  AuthzTupleItem,
+  AuthzChangelogItem,
+  AuthzWriteTuplesReq,
+  AuthzWriteTuplesResp,
+  AuthzCheckReq,
+  AuthzCheckResp,
+  AuthzExpandReq,
+  AuthzExpandResp,
+  UsersetTreeNode,
+  OrgSyncResult,
+} from './api/modules/authz'
 export { gatewayApi } from './api/modules/gateway'
 export type {
   RouteMode,

@@ -19,6 +19,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vip.mate.system.admin.domain.permission.adapter.repository.AdminRepository;
 import vip.mate.system.admin.domain.permission.model.aggregate.AdminAggregate;
 import vip.mate.system.admin.domain.permission.model.entity.Admin;
+import vip.mate.system.admin.trigger.event.AdminDeptChangedEvent;
 import vip.mate.system.admin.types.excel.AdminImportRow;
 import vip.mate.system.admin.types.exception.AdminErrorCode;
 import vip.mate.base.exception.BizException;
@@ -51,6 +53,9 @@ public class AdminCommandService {
 
     private final AdminRepository adminRepository;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+    @Autowired(required = false)
+    private ApplicationEventPublisher eventPublisher;
 
     /**
      * Self-reference for {@link #importBatch} so each row hits its own
@@ -108,6 +113,7 @@ public class AdminCommandService {
                             String mobile, String email, String realName) {
         AdminAggregate agg = findOrThrow(id);
         Admin admin = agg.getAdmin();
+        String oldDeptId = admin.getDeptId();
         admin.setNickName(nickName);
         admin.setAvatar(avatar);
         admin.setDeptId(deptId);
@@ -115,6 +121,12 @@ public class AdminCommandService {
         admin.setEmail(email);
         admin.setRealName(realName);
         adminRepository.update(agg);
+        if (eventPublisher != null && !java.util.Objects.equals(oldDeptId, deptId)) {
+            String tenant = (admin.getTenantId() == null || admin.getTenantId().isBlank())
+                    ? resolveCurrentTenant() : admin.getTenantId();
+            eventPublisher.publishEvent(new AdminDeptChangedEvent(
+                    tenant, id, oldDeptId, deptId, AdminDeptChangedEvent.Op.UPSERT));
+        }
     }
 
     @Transactional
@@ -139,10 +151,17 @@ public class AdminCommandService {
 
     @Transactional
     public void deleteAdmin(String id) {
-        findOrThrow(id);
+        AdminAggregate agg = findOrThrow(id);
+        String oldDeptId = agg.getAdmin().getDeptId();
+        String tenant = (agg.getAdmin().getTenantId() == null || agg.getAdmin().getTenantId().isBlank())
+                ? resolveCurrentTenant() : agg.getAdmin().getTenantId();
         // Real logical delete (deleted=1). The previous update(emptyAdmin) path
         // only reset status to 0 via toPO's null-coalescing and never deleted.
         adminRepository.delete(id);
+        if (eventPublisher != null && oldDeptId != null && !oldDeptId.isBlank()) {
+            eventPublisher.publishEvent(new AdminDeptChangedEvent(
+                    tenant, id, oldDeptId, null, AdminDeptChangedEvent.Op.DELETE));
+        }
     }
 
     /**

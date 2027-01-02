@@ -97,4 +97,19 @@ public interface AuthzTupleDao extends BaseMapper<AuthzTuplePO> {
                      @Param("subjectType") String subjectType,
                      @Param("subjectId") String subjectId,
                      @Param("subjectRelation") String subjectRelation);
+
+    @Select("<script>" +
+            "SELECT id, tenant_id, object_type, object_id, relation, subject_type, subject_id, subject_relation, " +
+            "condition_name, condition_context_json, created_revision, created_at " +
+            "FROM mate_authz_tuple WHERE tenant_id = #{tenantId} " +
+            "<if test='objectType != null and objectType != \"\"'> AND object_type = #{objectType}</if>" +
+            "<if test='objectId != null and objectId != \"\"'> AND object_id = #{objectId}</if>" +
+            "<if test='relation != null and relation != \"\"'> AND relation = #{relation}</if>" +
+            " ORDER BY created_revision DESC, created_at DESC LIMIT #{limit}" +
+            "</script>")
+    List<AuthzTuplePO> listRecent(@Param("tenantId") String tenantId,
+                                  @Param("objectType") String objectType,
+                                  @Param("objectId") String objectId,
+                                  @Param("relation") String relation,
+                                  @Param("limit") int limit);
 }

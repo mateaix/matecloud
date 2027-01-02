@@ -40,7 +40,7 @@ spring:
             - id: mate-system
               uri: lb://mate-system
               predicates:
-                - Path=/api/v1/users/**,/api/v1/departments/**,/api/v1/admin/**,/api/v1/sso/**
+                - Path=/api/v1/users/**,/api/v1/departments/**,/api/v1/admin/**,/api/v1/sso/**,/api/v1/authz/**
 
             - id: mate-notice
               uri: lb://mate-notice

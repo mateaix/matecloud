@@ -64,6 +64,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'system/identity', name: 'IdentityConfig', component: () => import('@/views/system/IdentityConfig.vue'), meta: { title: 'menu.identityConfig', cache: 'IdentityConfigView' } },
       { path: 'system/model-config', name: 'ModelConfig', component: () => import('@/views/system/ModelConfig.vue'), meta: { title: 'menu.modelConfig', cache: 'ModelConfigView' } },
       { path: 'system/material', name: 'Material', component: () => import('@/views/system/Material.vue'), meta: { title: 'menu.material', cache: 'MaterialView' } },
+      { path: 'system/rebac', name: 'RebacAuthz', component: () => import('@/views/system/RebacAuthz.vue'), meta: { title: 'ReBAC 关系授权', cache: 'RebacAuthzView' } },
       { path: 'admin/admins', name: 'AdminList', component: () => import('@/views/admin/AdminList.vue'), meta: { title: 'menu.admin', cache: 'AdminListView' } },
       { path: 'admin/roles', name: 'RoleListAdmin', component: () => import('@/views/admin/RoleList.vue'), meta: { title: 'menu.role', cache: 'RoleListView' } },
       { path: 'admin/menus', name: 'MenuTreeAdmin', component: () => import('@/views/admin/MenuTree.vue'), meta: { title: 'menu.menu', cache: 'MenuTreeView' } },

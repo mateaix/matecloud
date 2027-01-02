@@ -15,18 +15,33 @@
  */
 package vip.mate.system.admin.application.command;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vip.mate.base.exception.BizException;
+import vip.mate.starter.tenant.core.TenantContext;
 import vip.mate.system.admin.domain.permission.adapter.repository.DeptRepository;
 import vip.mate.system.admin.domain.permission.model.entity.Dept;
-import vip.mate.base.exception.BizException;
+import vip.mate.system.admin.trigger.event.OrgDeptChangedEvent;
 
 @Service
-@RequiredArgsConstructor
 public class DeptCommandService {
 
+    private static final String SYSTEM_TENANT_ID = "1";
+
     private final DeptRepository deptRepository;
+    private ApplicationEventPublisher eventPublisher;
+
+    @Autowired
+    public DeptCommandService(DeptRepository deptRepository) {
+        this.deptRepository = deptRepository;
+    }
+
+    @Autowired(required = false)
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
 
     @Transactional
     public String createDept(String parentId, String deptName, Integer sort,
@@ -34,6 +49,7 @@ public class DeptCommandService {
         String ancestors = resolveAncestors(parentId);
         Dept dept = Dept.create(parentId, deptName, ancestors, sort, leader, phone, email);
         deptRepository.save(dept);
+        publishDeptEvent(dept.getId(), null, dept.getParentId(), OrgDeptChangedEvent.Op.UPSERT);
         return dept.getId();
     }
 
@@ -41,6 +57,7 @@ public class DeptCommandService {
     public void updateDept(String id, String deptName, Integer sort,
                            String leader, String phone, String email, Integer status) {
         Dept dept = mustFind(id);
+        String oldParentId = dept.getParentId();
         dept.setDeptName(deptName);
         dept.setSort(sort);
         dept.setLeader(leader);
@@ -50,15 +67,26 @@ public class DeptCommandService {
             dept.setStatus(status);
         }
         deptRepository.update(dept);
+        publishDeptEvent(dept.getId(), oldParentId, dept.getParentId(), OrgDeptChangedEvent.Op.UPSERT);
     }
 
     @Transactional
     public void deleteDept(String id) {
-        mustFind(id);
+        Dept dept = mustFind(id);
         if (deptRepository.hasChildren(id)) {
             throw new BizException("DEPT_HAS_CHILDREN", "存在子部门，无法删除");
         }
         deptRepository.deleteById(id);
+        publishDeptEvent(id, dept.getParentId(), null, OrgDeptChangedEvent.Op.DELETE);
+    }
+
+    private void publishDeptEvent(String deptId, String oldParentId, String newParentId,
+                                  OrgDeptChangedEvent.Op op) {
+        if (eventPublisher != null) {
+            String tenantId = TenantContext.getTenantId();
+            String resolved = (tenantId == null || tenantId.isBlank()) ? SYSTEM_TENANT_ID : tenantId.trim();
+            eventPublisher.publishEvent(new OrgDeptChangedEvent(resolved, deptId, oldParentId, newParentId, op));
+        }
     }
 
     /**
