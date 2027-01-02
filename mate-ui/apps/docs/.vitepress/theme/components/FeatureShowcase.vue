@@ -81,9 +81,9 @@ const SHOWCASE: ShowcaseItem[] = [
   {
     key: 'models',
     tab: '模型管理',
-    badge: '18 大厂商预设',
+    badge: '19 大厂商预设',
     title: '多协议模型供应商管理与实时 Playground',
-    desc: '内置 OpenAI、Anthropic、DeepSeek、通义千问、智谱 GLM、MiniMax、月之暗面、Gemini、火山引擎、腾讯混元、讯飞星火、Groq、魔搭、硅基流动、OpenRouter 与本地 Ollama。',
+    desc: '内置 OpenAI、Anthropic、DeepSeek、通义千问、智谱 GLM、MiniMax、月之暗面、Gemini、火山引擎、腾讯混元、讯飞星火、Groq、魔搭、硅基流动、OpenRouter、AI/ML API 与本地 Ollama。',
     caption: '模型管理页面：默认模型池横幅（DeepSeek deepseek-flash）、密钥加密与 18 大主流厂商预设',
     src: '/screenshots/agent-models.png',
     docLink: '/agent/models',

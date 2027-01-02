@@ -79,7 +79,7 @@ import { MateBadge, MateCatalogCard } from '@matecloud/ui'
 import type { LlmProviderPreset } from '@matecloud/core'
 import { getProviderLogo } from '@/utils/providerIcons'
 
-const FEATURED_CODES = new Set(['deepseek', 'qwen', 'openai', 'anthropic', 'gemini', 'siliconflow'])
+const FEATURED_CODES = new Set(['deepseek', 'qwen', 'openai', 'anthropic', 'gemini', 'siliconflow', 'aimlapi'])
 
 const props = defineProps<{
   mode: 'CHAT' | 'EMBEDDING'

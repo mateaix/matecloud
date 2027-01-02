@@ -21,7 +21,7 @@
         </div>
         <h3>MateCloud</h3>
         <p class="eco-desc">
-          Java 21 + Spring Boot 4.2 + DDD 多租户微服务脚手架，内置独立智能体平台 <code>mate-agent</code>，提供 18 大厂商模型池、多专家协同、RAG 与 HITL 审批运维。
+          Java 21 + Spring Boot 4.2 + DDD 多租户微服务脚手架，内置独立智能体平台 <code>mate-agent</code>，提供 19 大厂商模型池、多专家协同、RAG 与 HITL 审批运维。
         </p>
         <ul class="eco-points">
           <li>微服务集群 / 单体双形态一键切换</li>
